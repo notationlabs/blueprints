@@ -3,13 +3,13 @@ import type { Field } from "../../schema/index.d.ts";
 import { immutableIsNotReplaced } from "../../cli/lib/checks/fields.ts";
 import { schemaErrors } from "../../cli/lib/checks/schema.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
-import { blueprint, field, file } from "./fixtures.ts";
+import { evidence, blueprint, field, file } from "./fixtures.ts";
 
 const UPDATE = "PATCH /things/{id}";
 
 const immutable: NonNullable<Field["immutable"]> = {
   note: "A PATCH keeps it.",
-  proof: { source: "https://example.com/docs" },
+  ...evidence,
 };
 
 const input = (parts: Partial<Field>) => field("name", parts);
@@ -54,9 +54,9 @@ test("an input is refused the properties of an output, and an output those of an
   expect(errors(input({ immutable }))).toEqual([outputOnly]);
 });
 
-test("immutable needs a proof", () => {
+test("immutable needs evidence", () => {
   expect(errors(output({ immutable: {} as never }))).toEqual([
-    expect.stringMatching(/^fields\[1\]\.immutable\.proof: /),
+    expect.stringMatching(/^fields\[1\]\.immutable\.claims: /),
   ]);
   expect(errors(output({ immutable: true as never }))).toEqual([
     expect.stringMatching(/^fields\[1\]\.immutable: /),

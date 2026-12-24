@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/sfn/state-machine-version",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "Step Functions",
   "name": "StateMachineVersion",
@@ -13,39 +13,37 @@
       {
         "behaviour": "Step Functions appends a colon and a positive integer to the parent ARN. Numbering starts at 1 and deleting a version does not release its number.",
         "status": "verified",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-state-machine-version.html",
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Version lists page newest first and deletion leaves a gap when the revision is published again",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "A version ARN is the state machine ARN, a colon and a number. Numbers start at 1 and aren't reused.",
+            "provider": ["S1"]
+          },
+          "first": {
+            "statement": "The first publication got the parent ARN with `:1`.",
+            "tests": ["T1"]
+          },
+          "gap": {
+            "statement": "After version 2 was deleted, the next publication got `:3`.",
+            "tests": ["T2"]
+          }
         }
       },
       {
         "behaviour": "DescribeStateMachine accepts the version ARN and returns it as stateMachineArn. It returns the parent name, the version creation time and the settings captured at publication.",
         "status": "verified",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeStateMachine.html",
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/sfn/state-machine/encryption.test.ts",
-              "name": "Metadata reads bypass decryption for machines, versions and executions but require it for labelled Map processors",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "DescribeStateMachine with a version ARN returns details of that version, the version ARN and its creation date.",
+            "provider": ["S2"]
+          },
+          "snapshot": {
+            "statement": "DescribeStateMachine on a version ARN returned the settings captured at publication.",
+            "tests": ["T1"]
+          },
+          "metadata": {
+            "statement": "Metadata reads of a version didn't need decryption.",
+            "tests": ["T3"]
+          }
         }
       }
     ]
@@ -78,14 +76,11 @@
       "requiredBy": [
         {
           "call": "DeleteStateMachineVersion",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "DeleteStateMachineVersion without stateMachineVersionArn was refused with ValidationException.",
+              "tests": ["T4"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -112,42 +107,33 @@
             "kind": "not found"
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                  "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "missing": {
+                "statement": "PublishStateMachineVersion for a state machine that doesn't exist was refused.",
+                "tests": ["T4"]
+              }
             }
           }
         },
         "whenDeleted": {
           "behaviour": "Deleting the state machine also removes published versions.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine/deletion.test.ts",
-                "name": "Deletion rejects changes and starts, removes versions and aliases, then frees the name",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "removed": {
+              "statement": "Deleting the state machine removed its versions.",
+              "tests": ["T5"]
+            }
           }
         }
       },
       "requiredBy": [
         {
           "call": "PublishStateMachineVersion",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "PublishStateMachineVersion without stateMachineArn was refused with ValidationException.",
+              "tests": ["T4"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -157,14 +143,11 @@
         },
         {
           "call": "ListStateMachineVersions",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "ListStateMachineVersions without stateMachineArn was refused with ValidationException.",
+              "tests": ["T4"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -191,14 +174,11 @@
       "constraints": "Up to 256 characters.",
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A version published without a description read without one.",
+            "tests": ["T1"]
+          }
         }
       },
       "createOnly": true,
@@ -415,15 +395,15 @@
           "kind": "refused",
           "message": "Failed to publish the State Machine version for revision {revisionId}. The current State Machine revision is {currentRevisionId}."
         },
-        "proof": {
-          "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_PublishStateMachineVersion.html",
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "PublishStateMachineVersion publishes only if the current revision ID matches revisionId, and returns ConflictException otherwise.",
+            "provider": ["S3"]
+          },
+          "stale": {
+            "statement": "A stale or wrong revisionId was refused with ConflictException.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -514,52 +494,47 @@
         }
       ],
       "permission": "states:PublishStateMachineVersion",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_PublishStateMachineVersion.html",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-            "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-            "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "PublishStateMachineVersion creates a version from the current revision of the state machine and is idempotent.",
+          "provider": ["S4"]
+        },
+        "observed": {
+          "statement": "Repeating it returned the same version.",
+          "tests": ["T1"]
+        },
+        "parent": {
+          "statement": "PublishStateMachineVersion needed an existing state machine ARN without a qualifier.",
+          "tests": ["T4"]
+        }
       },
       "notes": [
         {
           "behaviour": "Use INITIAL for a machine whose DescribeStateMachine result has no revisionId. Omitting revisionId selects the current revision.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_PublishStateMachineVersion.html",
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Specify INITIAL for a state machine that has no revision ID. Without revisionId the current revision is published.",
+              "provider": ["S5"]
+            },
+            "observed": {
+              "statement": "INITIAL was accepted for a new state machine, and an omitted revisionId published the current revision.",
+              "tests": ["T1"]
+            }
           }
         },
         {
           "behaviour": "Alias and version suffixes return InvalidArn. A Map label returns StateMachineDoesNotExist.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/sfn/state-machine/qualified.test.ts",
-                "name": "A labelled ARN reads the Map processor even with metadata only and cannot start or change the parent",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "qualifier": {
+              "statement": "A version or alias ARN was refused with InvalidArn.",
+              "tests": ["T4"]
+            },
+            "label": {
+              "statement": "PublishStateMachineVersion with an ARN that has a Map label answered StateMachineDoesNotExist.",
+              "tests": ["T6"]
+            }
           }
         }
       ]
@@ -599,56 +574,50 @@
       ],
       "pageParameter": "nextToken",
       "permission": "states:ListStateMachineVersions",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListStateMachineVersions.html",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-            "name": "Version lists page newest first and deletion leaves a gap when the revision is published again",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-            "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "ListStateMachineVersions lists the versions of a state machine.",
+          "provider": ["S6"]
+        },
+        "pages": {
+          "statement": "ListStateMachineVersions paged with maxResults and nextToken.",
+          "tests": ["T2"]
+        },
+        "absent": {
+          "statement": "ListStateMachineVersions listed no versions for a state machine that doesn't exist.",
+          "tests": ["T4"]
+        }
       },
       "notes": [
         {
           "behaviour": "Use the unqualified parent ARN. Results are newest first. Alias, version and Map label suffixes each yielded an empty page.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListStateMachineVersions.html",
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Version lists page newest first and deletion leaves a gap when the revision is published again",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/sfn/state-machine/qualified.test.ts",
-                "name": "A labelled ARN reads the Map processor even with metadata only and cannot start or change the parent",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The versions are sorted in descending order of creation time.",
+              "provider": ["S7"]
+            },
+            "observed": {
+              "statement": "The newest version was listed first.",
+              "tests": ["T2"]
+            },
+            "qualified": {
+              "statement": "Alias and version ARNs gave an empty list.",
+              "tests": ["T4"]
+            },
+            "label": {
+              "statement": "An ARN with a Map label gave an empty list.",
+              "tests": ["T6"]
+            }
           }
         }
       ],
       "notFound": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "An absent state machine gave an empty stateMachineVersions.",
+            "tests": ["T4"]
+          }
         },
         "emptyListAt": "stateMachineVersions"
       }
@@ -663,70 +632,64 @@
       ],
       "returns": [],
       "permission": "states:DeleteStateMachineVersion",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_DeleteStateMachineVersion.html",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-            "name": "Version lists page newest first and deletion leaves a gap when the revision is published again",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/sfn/state-machine-version/deletion.test.ts",
-            "name": "Even a zero-weight alias route prevents deletion until the route is removed",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/sfn/state-machine-version/deletion.test.ts",
-            "name": "Deleting a version preserves its running execution but prevents new starts",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "DeleteStateMachineVersion deletes a version. A deleted version can't be started.",
+          "provider": ["S8"]
+        },
+        "repeat": {
+          "statement": "DeleteStateMachineVersion removed the version.",
+          "tests": ["T2"]
+        },
+        "alias": {
+          "statement": "An alias route prevented the delete.",
+          "tests": ["T7"]
+        },
+        "running": {
+          "statement": "A running execution of the version continued.",
+          "tests": ["T8"]
+        }
       },
       "notes": [
         {
           "behaviour": "An alias that routes to the version prevents deletion, including a route with zero weight. Remove every such route before deleting the version.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_DeleteStateMachineVersion.html",
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/deletion.test.ts",
-                "name": "Even a zero-weight alias route prevents deletion until the route is removed",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "A version that an alias references can't be deleted. Delete or repoint the alias first.",
+              "provider": ["S9"]
+            },
+            "zero": {
+              "statement": "A route with weight 0 also prevented deletion until it was removed.",
+              "tests": ["T7"]
+            }
           }
         },
         {
           "behaviour": "Existing executions keep running with the snapshot. A new start on the deleted ARN returns StateMachineDoesNotExist.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_DeleteStateMachineVersion.html",
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/deletion.test.ts",
-                "name": "Deleting a version preserves its running execution but prevents new starts",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Deleting a version does not terminate its executions, and the version ARN can no longer be started.",
+              "provider": ["S10"]
+            },
+            "observed": {
+              "statement": "The running execution continued, and a new start answered StateMachineDoesNotExist.",
+              "tests": ["T8"]
+            }
           }
         }
       ],
       "notFound": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Version lists page newest first and deletion leaves a gap when the revision is published again",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "again": {
+            "statement": "Deleting a deleted version succeeded.",
+            "tests": ["T2"]
+          },
+          "absent": {
+            "statement": "Deleting a version of an absent state machine succeeded.",
+            "tests": ["T4"]
+          }
         },
         "succeeds": true
       }
@@ -744,42 +707,39 @@
         {
           "behaviour": "CreateStateMachine and UpdateStateMachine can also publish with publish set to true. Their versionDescription becomes the description of the new version.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_UpdateStateMachine.html",
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Create and update publish versions alongside changes and reuse the published revision",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "UpdateStateMachine publishes a version when publish is true.",
+              "provider": ["S11"]
+            },
+            "observed": {
+              "statement": "CreateStateMachine and UpdateStateMachine with publish true published a version with versionDescription as its description.",
+              "tests": ["T9"]
+            }
           }
         },
         {
           "behaviour": "The publication key is the current revision of the parent. Repeating publication with a different description leaves the original description and creation time intact.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-stepfunctions-statemachineversion.html",
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-                "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "A published version uses the latest revision of the state machine.",
+              "provider": ["S12"]
+            },
+            "observed": {
+              "statement": "Publishing the same revision with another description kept the original description and creation time.",
+              "tests": ["T1"]
+            }
           }
         }
       ],
       "onCreateIfExists": {
         "sameInput": "kept",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "Publishing the same revision again returned the same version ARN and creation date, also with another description.",
+            "tests": ["T1"]
+          }
         },
         "differentInput": "kept"
       }
@@ -808,31 +768,40 @@
       "code": "ConflictException",
       "kind": "retry",
       "calls": ["PublishStateMachineVersion", "DeleteStateMachineVersion"],
-      "proof": {
-        "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_PublishStateMachineVersion.html",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine-version/race.test.ts",
-            "name": "Concurrent publication and deletion can both return retryable HTTP 400 conflicts",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "ConflictException occurs for concurrent deletes and publishes of versions.",
+          "provider": ["S13"]
+        },
+        "observed": {
+          "statement": "Concurrent publication and deletion answered ConflictException.",
+          "tests": ["T10"]
+        }
       },
       "notes": [
         {
           "behaviour": "Concurrent publication and deletion returned HTTP 400 on both calls. The API reference lists both 400 and 409 for this conflict. Check the current versions before retrying.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_PublishStateMachineVersion.html",
-            "contradicts": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
-            "tests": [
-              {
-                "path": "tests/aws/sfn/state-machine-version/race.test.ts",
-                "name": "Concurrent publication and deletion can both return retryable HTTP 400 conflicts",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          }
+          "claims": {
+            "documented": {
+              "statement": "The PublishStateMachineVersion page lists both 409 and 400 for ConflictException.",
+              "provider": ["S14"]
+            },
+            "model": {
+              "statement": "The API model gives ConflictException the HTTP status 409.",
+              "provider": ["S15"]
+            },
+            "observed": {
+              "statement": "The version calls that conflicted answered HTTP 400.",
+              "tests": ["T10"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "observed"],
+              "reason": "The model gives 409. The service answered 400."
+            }
+          ]
         }
       ]
     },
@@ -841,15 +810,15 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "model": {
+            "statement": "The API model declares InvalidArn for an ARN that isn't valid.",
+            "provider": ["S16"]
+          },
+          "observed": {
+            "statement": "The version calls refused the ARN `invalid` with InvalidArn.",
+            "tests": ["T4"]
+          }
         }
       }
     },
@@ -857,8 +826,11 @@
       "code": "ServiceQuotaExceededException",
       "kind": "quota",
       "calls": ["PublishStateMachineVersion"],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json"
+      "claims": {
+        "model": {
+          "statement": "ServiceQuotaExceededException means that the request would exceed a service quota.",
+          "provider": ["S17"]
+        }
       }
     },
     {
@@ -866,15 +838,15 @@
       "kind": "retry",
       "status": 400,
       "calls": ["PublishStateMachineVersion"],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine/deletion.test.ts",
-            "name": "Deletion rejects changes and starts, removes versions and aliases, then frees the name",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The specified state machine is being deleted.",
+          "provider": ["S18"]
+        },
+        "observed": {
+          "statement": "PublishStateMachineVersion for a state machine that was being deleted was refused with StateMachineDeleting.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -882,20 +854,15 @@
       "kind": "not found",
       "status": 400,
       "calls": ["PublishStateMachineVersion"],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-            "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/sfn/state-machine/qualified.test.ts",
-            "name": "A labelled ARN reads the Map processor even with metadata only and cannot start or change the parent",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The specified state machine does not exist.",
+          "provider": ["S19"]
+        },
+        "observed": {
+          "statement": "Publishing an absent state machine and using a labelled ARN answered StateMachineDoesNotExist.",
+          "tests": ["T4", "T6"]
+        }
       }
     },
     {
@@ -906,26 +873,24 @@
         {
           "behaviour": "When present, reason identifies the failed check. A generic request validation error can omit it.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json"
+          "claims": {
+            "model": {
+              "statement": "ValidationException has an optional reason member.",
+              "provider": ["S20"]
+            }
           }
         }
       ],
       "everyCall": {
-        "proof": {
-          "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Version lists page newest first and deletion leaves a gap when the revision is published again",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-              "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "model": {
+            "statement": "The API model declares ValidationException for input that doesn't satisfy its constraints.",
+            "provider": ["S21"]
+          },
+          "observed": {
+            "statement": "Page sizes out of range, a long description and missing fields were refused with ValidationException.",
+            "tests": ["T2", "T4"]
+          }
         }
       }
     },
@@ -934,15 +899,15 @@
       "kind": "invalid input",
       "status": 400,
       "calls": ["ListStateMachineVersions"],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-            "name": "Version lists page newest first and deletion leaves a gap when the revision is published again",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The provided token is not valid.",
+          "provider": ["S22"]
+        },
+        "observed": {
+          "statement": "ListStateMachineVersions refused an invalid nextToken.",
+          "tests": ["T2"]
+        }
       },
       "message": "Invalid Token: 'Invalid token'"
     },
@@ -952,16 +917,22 @@
       "message": "Failed to publish the State Machine version for revision {revisionId}. The current State Machine revision is {currentRevisionId}.",
       "status": 400,
       "calls": ["PublishStateMachineVersion"],
-      "proof": {
-        "contradicts": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
-            "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model gives ConflictException the HTTP status 409.",
+          "provider": ["S15"]
+        },
+        "observed": {
+          "statement": "A stale revision ID was refused with ConflictException and status 400.",
+          "tests": ["T1"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "observed"],
+          "reason": "The model gives 409. The service answered 400."
+        }
+      ],
       "reason": "The supplied revision ID does not match the current state machine revision."
     },
     {
@@ -970,16 +941,22 @@
       "message": "Version to be deleted must not be referenced by an alias. Current list of aliases referencing this version: [{aliases}]",
       "status": 400,
       "calls": ["DeleteStateMachineVersion"],
-      "proof": {
-        "contradicts": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
-        "tests": [
-          {
-            "path": "tests/aws/sfn/state-machine-version/deletion.test.ts",
-            "name": "Even a zero-weight alias route prevents deletion until the route is removed",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model gives ConflictException the HTTP status 409.",
+          "provider": ["S15"]
+        },
+        "observed": {
+          "statement": "Deleting a version that an alias routes to answered ConflictException with status 400.",
+          "tests": ["T7"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "observed"],
+          "reason": "The model gives 409. The service answered 400."
+        }
+      ],
       "reason": "An alias still routes to the version being deleted."
     },
     {
@@ -988,16 +965,22 @@
       "status": 400,
       "missingFromApiModel": true,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/sfn/state-machine/permissions.test.ts",
-              "name": "A caller with no Step Functions permissions is denied every action with valid inputs",
-              "verifiedAt": "2026-12-17"
-            }
-          ],
-          "contradicts": "https://docs.aws.amazon.com/step-functions/latest/apireference/CommonErrors.html"
-        }
+        "claims": {
+          "documented": {
+            "statement": "The common errors page lists AccessDeniedException with HTTP status 403.",
+            "provider": ["S23"]
+          },
+          "observed": {
+            "statement": "Every denied action answered AccessDeniedException with status 400.",
+            "tests": ["T11"]
+          }
+        },
+        "conflicts": [
+          {
+            "between": ["documented", "observed"],
+            "reason": "The documented status is 403. The service answered 400."
+          }
+        ]
       }
     }
   ],
@@ -1011,9 +994,155 @@
         "kind": "quota"
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+      "claims": {
+        "documented": {
+          "statement": "The default quota is 1,000 published versions per state machine, and it can be raised.",
+          "provider": ["S24"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-state-machine-version.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Versions, version numbers"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeStateMachine.html",
+      "basis": "specification",
+      "locations": {
+        "S2": "stateMachineArn, version ARN"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_PublishStateMachineVersion.html",
+      "basis": "specification",
+      "locations": {
+        "S3": "revisionId",
+        "S4": "Operation description",
+        "S5": "revisionId, INITIAL",
+        "S13": "ConflictException",
+        "S14": "ConflictException status"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListStateMachineVersions.html",
+      "basis": "specification",
+      "locations": {
+        "S6": "Operation description",
+        "S7": "Sort order"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_DeleteStateMachineVersion.html",
+      "basis": "specification",
+      "locations": {
+        "S8": "Operation description",
+        "S9": "Operation description, aliases",
+        "S10": "Operation description, executions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_UpdateStateMachine.html",
+      "basis": "specification",
+      "locations": {
+        "S11": "publish and versionDescription"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-stepfunctions-statemachineversion.html",
+      "basis": "specification",
+      "locations": {
+        "S12": "AWS::StepFunctions::StateMachineVersion"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
+      "basis": "specification",
+      "locations": {
+        "S15": "ConflictException httpError",
+        "S16": "InvalidArn",
+        "S17": "ServiceQuotaExceededException",
+        "S18": "StateMachineDeleting",
+        "S19": "StateMachineDoesNotExist",
+        "S20": "ValidationException.reason",
+        "S21": "ValidationException",
+        "S22": "InvalidToken"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/step-functions/latest/apireference/CommonErrors.html",
+      "basis": "specification",
+      "locations": {
+        "S23": "AccessDeniedException"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html",
+      "basis": "specification",
+      "locations": {
+        "S24": "Quotas related to versions and aliases"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
+      "name": "Publication pins the revision, checks INITIAL and ignores a new description on replay",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
+      "name": "Version lists page newest first and deletion leaves a gap when the revision is published again",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/aws/sfn/state-machine/encryption.test.ts",
+      "name": "Metadata reads bypass decryption for machines, versions and executions but require it for labelled Map processors",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
+      "name": "Publishing needs an existing unqualified parent but an absent parent lists no versions",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/aws/sfn/state-machine/deletion.test.ts",
+      "name": "Deletion rejects changes and starts, removes versions and aliases, then frees the name",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/aws/sfn/state-machine/qualified.test.ts",
+      "name": "A labelled ARN reads the Map processor even with metadata only and cannot start or change the parent",
+      "verifiedAt": "2026-12-17"
+    },
+    "T7": {
+      "path": "tests/aws/sfn/state-machine-version/deletion.test.ts",
+      "name": "Even a zero-weight alias route prevents deletion until the route is removed",
+      "verifiedAt": "2026-12-17"
+    },
+    "T8": {
+      "path": "tests/aws/sfn/state-machine-version/deletion.test.ts",
+      "name": "Deleting a version preserves its running execution but prevents new starts",
+      "verifiedAt": "2026-12-17"
+    },
+    "T9": {
+      "path": "tests/aws/sfn/state-machine-version/publication.test.ts",
+      "name": "Create and update publish versions alongside changes and reuse the published revision",
+      "verifiedAt": "2026-12-17"
+    },
+    "T10": {
+      "path": "tests/aws/sfn/state-machine-version/race.test.ts",
+      "name": "Concurrent publication and deletion can both return retryable HTTP 400 conflicts",
+      "verifiedAt": "2026-12-17"
+    },
+    "T11": {
+      "path": "tests/aws/sfn/state-machine/permissions.test.ts",
+      "name": "A caller with no Step Functions permissions is denied every action with valid inputs",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }

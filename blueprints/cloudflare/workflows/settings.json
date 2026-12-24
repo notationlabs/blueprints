@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workflows/settings",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "provider": "Cloudflare",
   "service": "Workflows",
   "name": "Settings",
@@ -21,27 +21,30 @@
       "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/workflows/settings",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1settings/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `GET /accounts/{account_id}/workflows/settings`.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "PATCH /accounts/{account_id}/workflows/settings",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1settings/patch"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `PATCH /accounts/{account_id}/workflows/settings`.",
+              "provider": ["S2"]
+            }
           }
         }
       ],
       "notes": [],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/settings/retention.test.ts",
-              "name": "account settings return millisecond durations and an empty patch preserves both defaults",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "The settings responses omitted `account_id`.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -84,22 +87,25 @@
         {
           "behaviour": "The configured account durations were whole numbers in milliseconds.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1settings/get",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/settings/retention.test.ts",
-                "name": "account settings return millisecond durations and an empty patch preserves both defaults",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The OpenAPI document describes a retention duration in milliseconds.",
+              "provider": ["S3"]
+            },
+            "observed": {
+              "statement": "The account durations that the GET returned were positive whole numbers of at most 30 days in milliseconds.",
+              "tests": ["T1"]
+            }
           }
         },
         {
           "behaviour": "Cloudflare documents the order for resolving each duration. Instance settings override workflow settings, which override account settings. The plan provides the default when all three omit it.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workflows/build/workers-api/#default-instance-retention"
+          "claims": {
+            "documented": {
+              "statement": "Cloudflare documents the order for resolving each duration. Instance settings override workflow settings, which override account settings. The plan provides the default when all three omit it.",
+              "provider": ["S4"]
+            }
           }
         }
       ]
@@ -123,15 +129,15 @@
         }
       ],
       "permission": "Workers Metadata Read-Only, Workers Editor, Workers Content Read-Only, Workers Admin, Individual Workers Metadata Read-Only, Individual Workers Editor, Individual Workers Content Read-Only, Individual Workers Admin, Workers Tail Read, Workers Scripts Write or Workers Scripts Read on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1settings/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/settings/retention.test.ts",
-            "name": "account settings return millisecond durations and an empty patch preserves both defaults",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `GET /accounts/{account_id}/workflows/settings` to read the account settings.",
+          "provider": ["S5"]
+        },
+        "observed": {
+          "statement": "The GET returned `default_retention` with `success_retention` and `error_retention`.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -155,20 +161,19 @@
         }
       ],
       "permission": "Workers Editor, Workers Admin, Individual Workers Editor, Individual Workers Admin or Workers Scripts Write on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1settings/patch",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/settings/retention.test.ts",
-            "name": "account settings return millisecond durations and an empty patch preserves both defaults",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/settings/retention.test.ts",
-            "name": "a settings PATCH with no request body fails without changing either account default",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `PATCH /accounts/{account_id}/workflows/settings` to update the account settings.",
+          "provider": ["S6"]
+        },
+        "empty": {
+          "statement": "A PATCH with no settings returned the same durations as the preceding read.",
+          "tests": ["T1"]
+        },
+        "noBody": {
+          "statement": "A PATCH without a request body was refused with 400 10002 and changed neither duration.",
+          "tests": ["T2"]
+        }
       },
       "notes": [
         {
@@ -180,20 +185,19 @@
         {
           "behaviour": "Cloudflare documents that PATCH updates only the supplied settings. An empty object returned the same durations as the preceding read. A request without a body failed validation.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1settings/patch",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/settings/retention.test.ts",
-                "name": "account settings return millisecond durations and an empty patch preserves both defaults",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/settings/retention.test.ts",
-                "name": "a settings PATCH with no request body fails without changing either account default",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The PATCH updates only the settings in the request body.",
+              "provider": ["S6"]
+            },
+            "empty": {
+              "statement": "An empty object returned the same durations as the preceding read.",
+              "tests": ["T1"]
+            },
+            "noBody": {
+              "statement": "A request without a body failed validation.",
+              "tests": ["T2"]
+            }
           }
         }
       ]
@@ -225,14 +229,11 @@
       "code": "10002",
       "status": 400,
       "message": "workflows.api.error.body",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/settings/retention.test.ts",
-            "name": "a settings PATCH with no request body fails without changing either account default",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "A PATCH without a request body was refused with 400 10002 `workflows.api.error.body`.",
+          "tests": ["T2"]
+        }
       }
     }
   ],
@@ -241,9 +242,57 @@
       "scope": "resource",
       "measure": "Retention of completed instance state",
       "max": "3 days on Workers Free and 30 days on Workers Paid. The paid plan defaults to 7 days for new workflows and 30 days for workflows created before the default changed.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/pricing/"
+      "claims": {
+        "documented": {
+          "statement": "Completed instance state is retained for at most 3 days on Workers Free and 30 days on Workers Paid. The paid plan defaults to 7 days for new workflows and 30 days for workflows created before the default changed.",
+          "provider": ["S7"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1settings/get",
+      "basis": "specification",
+      "locations": {
+        "S1": "GET /accounts/{account_id}/workflows/settings, account_id",
+        "S3": "default_retention",
+        "S5": "GET /accounts/{account_id}/workflows/settings"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1settings/patch",
+      "basis": "specification",
+      "locations": {
+        "S2": "PATCH /accounts/{account_id}/workflows/settings, account_id",
+        "S6": "PATCH /accounts/{account_id}/workflows/settings"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workflows/build/workers-api/#default-instance-retention",
+      "basis": "specification",
+      "locations": {
+        "S4": "default_retention"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workflows/reference/pricing/",
+      "basis": "specification",
+      "locations": {
+        "S7": "Retention of completed instance state"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/workflows/settings/retention.test.ts",
+      "name": "account settings return millisecond durations and an empty patch preserves both defaults",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/cloudflare/workflows/settings/retention.test.ts",
+      "name": "a settings PATCH with no request body fails without changing either account default",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }

@@ -1087,6 +1087,9 @@ test("a request's unmapped object without required is refused when a field mappe
           { path: "spec.size", field: "size" },
           { path: "page", type: "object", required: true },
           { path: "page.size", field: "size" },
+          // Without the list, no entry lacks a size.
+          { path: "list", type: "list<object>" },
+          { path: "list[].size", field: "size" },
         ],
         returns: [{ path: "things[].size", field: "size" }],
       }),

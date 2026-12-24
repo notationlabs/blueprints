@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/vectorize/index",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "provider": "Cloudflare",
   "service": "Vectorize",
   "name": "Index",
@@ -13,33 +13,25 @@
       {
         "behaviour": "After reusing a name, check that index info shows the new dimensions, a zero vector count and no prior mutation progress before relying on it.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/reuse.test.ts",
-              "name": "reusing a populated index name yields the new configuration without the old vectors, metadata indexes or progress",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "startsEmpty": {
+            "statement": "After a populated index was deleted and its name reused, polling the new index reached its own dimensions, a vector count of 0, no processed mutation, no metadata indexes and none of the old vectors.",
+            "tests": ["T2"]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "source": "https://developers.cloudflare.com/vectorize/best-practices/create-indexes/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/reuse.test.ts",
-            "name": "reusing a populated index name yields the new configuration without the old vectors, metadata indexes or progress",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "An index can be created with the name of an index that has been deleted.",
+          "provider": ["S1"]
+        },
+        "reusedAtOnce": {
+          "statement": "A create succeeded right after the delete of the index that had the same name.",
+          "tests": ["T1", "T2"]
+        }
       }
     }
   },
@@ -53,46 +45,58 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/vectorize/v2/indexes",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/vectorize/v2/indexes",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/info",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1info/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S5"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/vectorize/v2/indexes/{index_name}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S6"]
+            }
           }
         }
       ],
       "setOnCreateBy": ["POST /accounts/{account_id}/vectorize/v2/indexes"],
       "notes": [],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The create, get, list, info and delete responses contained neither `account_id` nor its value.",
+            "tests": ["T3"]
+          }
         }
       }
     },
@@ -113,39 +117,52 @@
           "error": {
             "code": "3001",
             "kind": "invalid input",
-            "message": "vectorize.index.invalid_name - Index name \"\""
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                "name": "an index name accepts an interior underscore and 64 bytes but rejects omission, uppercase, a period, a leading digit, a final hyphen, a single character and 65 bytes",
-                "verifiedAt": "2026-12-17"
+            "message": "vectorize.index.invalid_name - Index name \"\"",
+            "claims": {
+              "omitted": {
+                "statement": "A create without `name` failed with this error.",
+                "tests": ["T4"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "Creating an index requires `name`.",
+              "provider": ["S10"],
+              "tests": ["T4"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `index_name` in the path.",
+              "provider": ["S7"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/info",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1info/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `index_name` in the path.",
+              "provider": ["S8"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/vectorize/v2/indexes/{index_name}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `index_name` in the path.",
+              "provider": ["S9"]
+            }
           }
         }
       ],
       "notes": [],
-      "constraints": "Cloudflare specifies ^([a-z]+[a-z0-9_-]*[a-z0-9]+)$. An interior underscore is valid.",
+      "constraints": "Must match ^([a-z]+[a-z0-9_-]*[a-z0-9]+)$.",
       "rejectedInputs": [
         {
           "valueOrPattern": "Uppercase letters, a period, a leading digit, a trailing hyphen or a single character",
@@ -155,14 +172,11 @@
             "kind": "invalid input",
             "message": "vectorize.index.invalid_name - Index name \"{name}\""
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                "name": "an index name accepts an interior underscore and 64 bytes but rejects omission, uppercase, a period, a leading digit, a final hyphen, a single character and 65 bytes",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Names with uppercase letters, a period, a leading digit or a trailing hyphen and the name `q` each failed with this error.",
+              "tests": ["T4"]
+            }
           }
         },
         {
@@ -173,17 +187,24 @@
             "kind": "invalid input",
             "message": "vectorize.index.invalid_name - Index name \"{name}\" too long"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                "name": "an index name accepts an interior underscore and 64 bytes but rejects omission, uppercase, a period, a leading digit, a final hyphen, a single character and 65 bytes",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A name of 65 ASCII characters failed with this error.",
+              "tests": ["T4"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "pattern": {
+          "statement": "An index name matches `^([a-z]+[a-z0-9_-]*[a-z0-9]+)$`.",
+          "provider": ["S11"]
+        },
+        "accepted": {
+          "statement": "A name of 64 ASCII characters with an interior underscore was accepted and read back.",
+          "tests": ["T4"]
+        }
+      }
     },
     {
       "name": "description",
@@ -198,51 +219,36 @@
       ],
       "readWhenNeverSet": {
         "value": "",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "an existing index name conflicts with both identical and changed input without replacing the index",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "An index created without a description had an empty string in the create and get responses.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Cloudflare trims spaces from both ends of the description.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-                "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "Cloudflare answers PUT and PATCH requests for an index with status 405. Replace the index to change its description.",
-          "appliesTo": "createOnly",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-                "name": "the API refuses PUT and PATCH on an index and the description stays the same",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-                "name": "an existing index name conflicts with both identical and changed input without replacing the index",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "trimmed": {
+              "statement": "A description sent as `  test index  ` was returned as `test index` by create, get and list.",
+              "tests": ["T3"]
+            }
           }
         }
       ],
-      "createOnly": true
+      "createOnly": true,
+      "claims": {
+        "updateRefused": {
+          "statement": "PUT and PATCH requests for the index failed with status 405 on both the V2 and V1 paths, and the description stayed the same.",
+          "tests": ["T6"]
+        },
+        "recreateRefused": {
+          "statement": "A create with the same name and another description was refused and left the index unchanged.",
+          "tests": ["T5"]
+        }
+      }
     },
     {
       "name": "config",
@@ -269,34 +275,35 @@
             "error": {
               "code": "3003",
               "kind": "invalid input",
-              "message": "vectorize.index.invalid_config - Dimensions must be a positive integer"
-            },
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                  "name": "without a preset create requires config, dimensions and a valid metric, and rejects an unknown preset",
-                  "verifiedAt": "2026-12-17"
-                },
-                {
-                  "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                  "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-                  "verifiedAt": "2026-12-17"
+              "message": "vectorize.index.invalid_config - Dimensions must be a positive integer",
+              "claims": {
+                "omitted": {
+                  "statement": "A create whose configuration had only the metric `cosine` failed with this error.",
+                  "tests": ["T7"]
                 }
-              ]
+              }
+            },
+            "claims": {
+              "required": {
+                "statement": "A configuration without a preset requires `dimensions`.",
+                "provider": ["S14"],
+                "tests": ["T7"]
+              },
+              "presetSuffices": {
+                "statement": "A configuration needs only `preset`. Creates with each of the five presets succeeded without `dimensions`.",
+                "provider": ["S15"],
+                "tests": ["T8"]
+              }
             }
           },
           "readWhenNeverSet": {
             "assigned": true,
             "note": "Cloudflare derives the dimension count from the preset.",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                  "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "derived": {
+                "statement": "An index created from only a preset had the dimension count of that preset in the create, get, list and info responses.",
+                "tests": ["T8"]
+              }
             }
           },
           "notes": [],
@@ -310,16 +317,22 @@
                 "kind": "invalid input",
                 "message": "vectorize.index.invalid_config - Dimensions must be in range: [32, 1536]"
               },
-              "proof": {
-                "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-dimensions",
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                    "name": "32, 36 and 1536 dimensions work, 31 and 1537 are out of range and 33, 34 and 1532 are unsupported inside the range",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
-              }
+              "claims": {
+                "documentedMinimum": {
+                  "statement": "An index has from 1 to 1536 dimensions.",
+                  "provider": ["S16"]
+                },
+                "refused": {
+                  "statement": "Creates with 31 and 1537 dimensions failed with this error, which gives the range as 32 to 1536.",
+                  "tests": ["T9"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["documentedMinimum", "refused"],
+                  "reason": "The API model allows any count from 1, but Cloudflare refused 31."
+                }
+              ]
             },
             {
               "valueOrPattern": "33, 34 or 1532",
@@ -329,17 +342,20 @@
                 "kind": "invalid input",
                 "message": "vectorize.index.invalid_config - For an optimal trained index, vector dimensions {dimensions} is not supported"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                    "name": "32, 36 and 1536 dimensions work, 31 and 1537 are out of range and 33, 34 and 1532 are unsupported inside the range",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "Creates with 33, 34 and 1532 dimensions failed with this error.",
+                  "tests": ["T9"]
+                }
               }
             }
-          ]
+          ],
+          "claims": {
+            "accepted": {
+              "statement": "Indexes with 32, 36 and 1536 dimensions were created and read back.",
+              "tests": ["T9"]
+            }
+          }
         },
         {
           "name": "metric",
@@ -360,50 +376,67 @@
             "error": {
               "code": "3003",
               "kind": "invalid input",
-              "message": "vectorize.index.invalid_config - Unknown metric \"\""
-            },
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                  "name": "without a preset create requires config, dimensions and a valid metric, and rejects an unknown preset",
-                  "verifiedAt": "2026-12-17"
-                },
-                {
-                  "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                  "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-                  "verifiedAt": "2026-12-17"
+              "message": "vectorize.index.invalid_config - Unknown metric \"\"",
+              "claims": {
+                "omitted": {
+                  "statement": "A create whose configuration had only 32 `dimensions` failed with this error.",
+                  "tests": ["T7"]
                 }
-              ]
+              }
+            },
+            "claims": {
+              "required": {
+                "statement": "A configuration without a preset requires `metric`.",
+                "provider": ["S14"],
+                "tests": ["T7"]
+              },
+              "presetSuffices": {
+                "statement": "A configuration needs only `preset`. Creates with each of the five presets succeeded without `metric`.",
+                "provider": ["S15"],
+                "tests": ["T8"]
+              }
             }
           },
           "readWhenNeverSet": {
             "value": "cosine",
             "note": "With any of the five supported presets.",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                  "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "cosine": {
+                "statement": "An index created from only one of the five presets had the metric `cosine`.",
+                "tests": ["T8"]
+              }
             }
           },
           "notes": [
             {
               "behaviour": "Closer matches have higher cosine and dot-product scores and lower euclidean scores. The dot-product score is the dot product itself. Cloudflare's guide describes it as negative, with lower scores for closer matches.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/vectorize/vector/scores.test.ts",
-                    "name": "$metric queries return the closest vector first with its score",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ],
-                "contradicts": "https://developers.cloudflare.com/vectorize/best-practices/create-indexes/#distance-metrics"
-              }
+              "claims": {
+                "cosine": {
+                  "statement": "Cosine scores range from -1 for the most dissimilar vectors to 1 for identical ones. Matches came back in descending order of score.",
+                  "provider": ["S17"],
+                  "tests": ["T10"]
+                },
+                "euclidean": {
+                  "statement": "Euclidean scores are 0 for identical vectors and grow with the distance. Matches came back in ascending order of score.",
+                  "provider": ["S18"],
+                  "tests": ["T10"]
+                },
+                "documentedDotProduct": {
+                  "statement": "A `dot-product` score is the negative dot product, and lower scores denote more similar vectors.",
+                  "provider": ["S19"]
+                },
+                "observedDotProduct": {
+                  "statement": "Dot products of 6, 0 and -2 were returned as the scores 6, 0 and -2, in that order.",
+                  "tests": ["T10"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["documentedDotProduct", "observedDotProduct"],
+                  "reason": "The guide negates the dot product and ranks lower scores as closer. The query returned the dot product itself, highest first."
+                }
+              ]
             }
           ],
           "rejectedInputs": [
@@ -415,14 +448,11 @@
                 "kind": "invalid input",
                 "message": "vectorize.index.invalid_config - Unknown metric \"{metric}\""
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                    "name": "without a preset create requires config, dimensions and a valid metric, and rejects an unknown preset",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "A create with the metric `l1` failed with this error.",
+                  "tests": ["T7"]
+                }
               }
             }
           ]
@@ -448,30 +478,37 @@
           "createOnly": true,
           "readWhenNeverSet": {
             "omitted": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-                  "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "omitted": {
+                "statement": "An index created from dimensions and a metric had no `preset` in the create, get and list responses.",
+                "tests": ["T3"]
+              }
             }
           },
           "notes": [
             {
               "behaviour": "Cloudflare uses the preset even when the request includes conflicting dimensions and a metric. The BGE small, base and large presets use 384, 768 and 1024 dimensions respectively. The OpenAI preset uses 1536 and the Cohere preset uses 768.",
               "status": "verified",
-              "proof": {
-                "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-configuration",
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                    "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
-              }
+              "claims": {
+                "exclusive": {
+                  "statement": "A configuration has either dimensions and a metric or a preset. The two forms are alternatives in a `oneOf`.",
+                  "provider": ["S20"]
+                },
+                "overrides": {
+                  "statement": "A create with the BGE small preset, 32 dimensions and the metric `dot-product` made an index with 384 dimensions and the metric `cosine`.",
+                  "tests": ["T8"]
+                },
+                "presetDimensions": {
+                  "statement": "The BGE small, base and large presets gave 384, 768 and 1024 dimensions. The OpenAI preset gave 1536 and the Cohere preset 768.",
+                  "tests": ["T8"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["exclusive", "overrides"],
+                  "reason": "The API model lets a request match only one of the two forms, but Cloudflare accepted a request with both."
+                }
+              ]
             }
           ],
           "rejectedInputs": [
@@ -483,14 +520,11 @@
                 "kind": "invalid input",
                 "message": "vectorize.index.invalid_config - Unknown preset \"{preset}\""
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                    "name": "without a preset create requires config, dimensions and a valid metric, and rejects an unknown preset",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "A create with the preset `invalid` failed with this error.",
+                  "tests": ["T7"]
+                }
               }
             }
           ]
@@ -508,30 +542,25 @@
           "error": {
             "code": "3003",
             "kind": "invalid input",
-            "message": "vectorize.index.invalid_config - Config must be provided"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                "name": "without a preset create requires config, dimensions and a valid metric, and rejects an unknown preset",
-                "verifiedAt": "2026-12-17"
+            "message": "vectorize.index.invalid_config - Config must be provided",
+            "claims": {
+              "omitted": {
+                "statement": "A create without `config` failed with this error.",
+                "tests": ["T7"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "Creating an index requires `config`.",
+              "provider": ["S10"],
+              "tests": ["T7"]
+            }
           }
         }
       ],
       "createOnly": true,
-      "notes": [
-        {
-          "behaviour": "Changing the configuration requires replacing the index.",
-          "appliesTo": "createOnly",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/vectorize/best-practices/create-indexes/"
-          }
-        }
-      ],
+      "notes": [],
       "rejectedInputs": [
         {
           "valueOrPattern": "{}",
@@ -541,17 +570,32 @@
             "kind": "invalid input",
             "message": "vectorize.index.invalid_config - Config must be provided"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-                "name": "without a preset create requires config, dimensions and a valid metric, and rejects an unknown preset",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A create with an empty `config` failed with this error.",
+              "tests": ["T7"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "configurationFixed": {
+          "statement": "The configuration of an index cannot be changed after creation.",
+          "provider": ["S1"]
+        },
+        "dimensionsFixed": {
+          "statement": "The number of dimensions of an index cannot change.",
+          "provider": ["S12"]
+        },
+        "metricFixed": {
+          "statement": "The distance metric cannot be changed after index creation.",
+          "provider": ["S13"]
+        },
+        "recreateRefused": {
+          "statement": "A create with the same name but other dimensions and another metric was refused and left the index unchanged.",
+          "tests": ["T5"]
+        }
+      }
     },
     {
       "name": "created_on",
@@ -579,14 +623,11 @@
         {
           "behaviour": "The timestamp stays the same after Cloudflare processes a vector insert and a metadata index create.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/reuse.test.ts",
-                "name": "reusing a populated index name yields the new configuration without the old vectors, metadata indexes or progress",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "unchanged": {
+              "statement": "The get response, including `modified_on`, was the same as the create response after Cloudflare had processed a vector insert and a metadata index create.",
+              "tests": ["T2"]
+            }
           }
         }
       ]
@@ -603,14 +644,11 @@
       "readWhenNeverSet": {
         "value": "0",
         "note": "Before the first mutation on a new name.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "zero": {
+            "statement": "Info returned a vector count of 0 for a new index with a new name.",
+            "tests": ["T3"]
+          }
         }
       }
     },
@@ -624,39 +662,29 @@
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "Info left out `processedUpToMutation` before the first mutation.",
+            "tests": ["T3"]
+          }
         }
       },
       "notes": [
         {
-          "behaviour": "With no other writers, compare the last queued mutation ID with this value, then check the affected data. Cloudflare can process multiple requests together, so a reader can miss an intermediate ID.",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/vectorize/best-practices/insert-vectors/#improve-write-throughput",
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
-                "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-                "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
-                "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "behaviour": "With no other writers, wait until this value matches the last queued mutation ID, then check the affected data. Polling may never show an intermediate ID. This is inferred from the documented batching, and no test observed a skipped ID.",
+          "status": "assumed",
+          "claims": {
+            "batched": {
+              "statement": "Cloudflare combines multiple changes into a single batch.",
+              "provider": ["S21"]
+            },
+            "lastReached": {
+              "statement": "With no other writers, polling info reached the ID of the last queued mutation.",
+              "tests": ["T11", "T12", "T13"]
+            },
+            "skipped": {
+              "statement": "Polling may miss the ID of a mutation that Cloudflare processes in the same batch as a later one."
+            }
           }
         }
       ]
@@ -671,14 +699,11 @@
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "Info left out `processedUpToDatetime` before the first mutation.",
+            "tests": ["T3"]
+          }
         }
       },
       "notes": []
@@ -689,159 +714,314 @@
       "name": "POST /accounts/{account_id}/vectorize/v2/indexes",
       "clientFunction": "createIndex",
       "sends": [
-        { "path": "account_id", "field": "account_id", "in": "path" },
-        { "path": "name", "field": "name" },
-        { "path": "description", "field": "description" },
-        { "path": "config", "field": "config" }
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "description",
+          "field": "description"
+        },
+        {
+          "path": "config",
+          "field": "config"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.name", "field": "name" },
-        { "path": "result.description", "field": "description" },
-        { "path": "result.config", "field": "config" },
-        { "path": "result.created_on", "field": "created_on" },
-        { "path": "result.modified_on", "field": "modified_on" }
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.description",
+          "field": "description"
+        },
+        {
+          "path": "result.config",
+          "field": "config"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        }
       ],
       "permission": "Vectorize Write or Auto Rag Write Run Engine on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "an existing index name conflicts with both identical and changed input without replacing the index",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "request": {
+          "statement": "Create takes the account ID in the path and the name, description and configuration in the body.",
+          "provider": ["S22", "S23"]
+        },
+        "response": {
+          "statement": "Create returns the name, description, configuration and creation and modification times.",
+          "provider": ["S24"],
+          "tests": ["T3", "T8", "T5"]
+        },
+        "permission": {
+          "statement": "The call accepts an API token with Vectorize Write or Auto Rag Write Run Engine.",
+          "provider": ["S25"]
+        }
       }
     },
     {
       "name": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}",
       "clientFunction": "getIndex",
       "sends": [
-        { "path": "account_id", "field": "account_id", "in": "path" },
-        { "path": "index_name", "field": "name", "in": "path" }
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "name",
+          "in": "path"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.name", "field": "name" },
-        { "path": "result.description", "field": "description" },
-        { "path": "result.config", "field": "config" },
-        { "path": "result.created_on", "field": "created_on" },
-        { "path": "result.modified_on", "field": "modified_on" }
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.description",
+          "field": "description"
+        },
+        {
+          "path": "result.config",
+          "field": "config"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        }
       ],
       "permission": "Vectorize Read, Vectorize Write or Auto Rag Write Run Engine on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "an existing index name conflicts with both identical and changed input without replacing the index",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "notFound": {
-        "error": { "code": "3000", "kind": "not found" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "error": {
+          "code": "3000",
+          "kind": "not found"
+        },
+        "claims": {
+          "unknownName": {
+            "statement": "Get failed with this error for a name that had never been used.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "claims": {
+        "request": {
+          "statement": "Get takes the account ID and index name in the path.",
+          "provider": ["S26"]
+        },
+        "response": {
+          "statement": "Get returns the name, description, configuration and creation and modification times.",
+          "provider": ["S27"],
+          "tests": ["T3", "T8", "T5"]
+        },
+        "permission": {
+          "statement": "The call accepts an API token with Vectorize Read, Vectorize Write or Auto Rag Write Run Engine.",
+          "provider": ["S28"]
         }
       }
     },
     {
       "name": "GET /accounts/{account_id}/vectorize/v2/indexes",
       "clientFunction": "listIndexes",
-      "sends": [{ "path": "account_id", "field": "account_id", "in": "path" }],
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        }
+      ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result[].name", "field": "name" },
-        { "path": "result[].description", "field": "description" },
-        { "path": "result[].config", "field": "config" },
-        { "path": "result[].created_on", "field": "created_on" },
-        { "path": "result[].modified_on", "field": "modified_on" }
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result[].name",
+          "field": "name"
+        },
+        {
+          "path": "result[].description",
+          "field": "description"
+        },
+        {
+          "path": "result[].config",
+          "field": "config"
+        },
+        {
+          "path": "result[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result[].modified_on",
+          "field": "modified_on"
+        }
       ],
       "permission": "Vectorize Read, Vectorize Write or Auto Rag Write Run Engine on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "an existing index name conflicts with both identical and changed input without replacing the index",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "request": {
+          "statement": "List takes the account ID in the path.",
+          "provider": ["S29"]
+        },
+        "response": {
+          "statement": "List returns the name, description, configuration and creation and modification times of each index.",
+          "provider": ["S30"],
+          "tests": ["T3", "T8", "T5"]
+        },
+        "permission": {
+          "statement": "The call accepts an API token with Vectorize Read, Vectorize Write or Auto Rag Write Run Engine.",
+          "provider": ["S31"]
+        }
       }
     },
     {
       "name": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/info",
       "clientFunction": "getIndexInfo",
       "sends": [
-        { "path": "account_id", "field": "account_id", "in": "path" },
-        { "path": "index_name", "field": "name", "in": "path" }
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "name",
+          "in": "path"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.dimensions", "field": "config.dimensions" },
-        { "path": "result.vectorCount", "field": "vectorCount" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.dimensions",
+          "field": "config.dimensions"
+        },
+        {
+          "path": "result.vectorCount",
+          "field": "vectorCount"
+        },
         {
           "path": "result.processedUpToMutation",
           "field": "processedUpToMutation"
@@ -853,60 +1033,46 @@
         {
           "path": "result_info",
           "type": "object",
-          "nullWhen": "The request succeeds."
+          "nullWhen": "The request succeeds.",
+          "claims": {
+            "nullOnSuccess": {
+              "statement": "`result_info` was null in a successful response.",
+              "tests": ["T15"]
+            }
+          }
         }
       ],
       "permission": "Vectorize Read, Vectorize Write or Auto Rag Write Run Engine on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1info/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-            "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
-            "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
-            "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
-            "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
-            "name": "info, metadata and vector calls return null result_info on success",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "notFound": {
-        "error": { "code": "3000", "kind": "not found" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "error": {
+          "code": "3000",
+          "kind": "not found"
+        },
+        "claims": {
+          "unknownName": {
+            "statement": "Info failed with this error for a name that had never been used.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "claims": {
+        "request": {
+          "statement": "Info takes the account ID and index name in the path.",
+          "provider": ["S32"]
+        },
+        "response": {
+          "statement": "Info returns the dimensions and vector count.",
+          "provider": ["S33"],
+          "tests": ["T3", "T8", "T11", "T14", "T12", "T13"]
+        },
+        "permission": {
+          "statement": "The call accepts an API token with Vectorize Read, Vectorize Write or Auto Rag Write Run Engine.",
+          "provider": ["S34"]
+        },
+        "progress": {
+          "statement": "After a mutation was processed, info also returned `processedUpToMutation` and `processedUpToDatetime`.",
+          "provider": ["S33"],
+          "tests": ["T11", "T14", "T12", "T13"]
         }
       }
     },
@@ -914,50 +1080,83 @@
       "name": "DELETE /accounts/{account_id}/vectorize/v2/indexes/{index_name}",
       "clientFunction": "deleteIndex",
       "sends": [
-        { "path": "account_id", "field": "account_id", "in": "path" },
-        { "path": "index_name", "field": "name", "in": "path" }
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "name",
+          "in": "path"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result", "type": "object", "nullWhen": "Deletion succeeds." }
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "type": "object",
+          "nullWhen": "Deletion succeeds.",
+          "claims": {
+            "isNull": {
+              "statement": "A successful delete returned a null `result`.",
+              "tests": ["T3", "T1", "T2"]
+            }
+          }
+        }
       ],
       "permission": "Vectorize Write or Auto Rag Write Run Engine on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D/delete",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/reuse.test.ts",
-            "name": "reusing a populated index name yields the new configuration without the old vectors, metadata indexes or progress",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "notFound": {
-        "error": { "code": "3000", "kind": "not found" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "error": {
+          "code": "3000",
+          "kind": "not found"
+        },
+        "claims": {
+          "unknownName": {
+            "statement": "Delete failed with this error for a name that had never been used.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "claims": {
+        "request": {
+          "statement": "Delete takes the account ID and index name in the path.",
+          "provider": ["S35"]
+        },
+        "response": {
+          "statement": "Delete returns `result`, which can be null.",
+          "provider": ["S36"]
+        },
+        "permission": {
+          "statement": "The call accepts an API token with Vectorize Write or Auto Rag Write Run Engine.",
+          "provider": ["S37"]
         }
       }
     }
@@ -966,21 +1165,23 @@
     {
       "name": "create",
       "steps": [
-        { "oneOfCalls": ["POST /accounts/{account_id}/vectorize/v2/indexes"] }
+        {
+          "oneOfCalls": ["POST /accounts/{account_id}/vectorize/v2/indexes"]
+        }
       ],
       "notes": [],
       "onCreateIfExists": {
         "sameInput": "refused",
         "differentInput": "refused",
-        "error": { "code": "3002", "kind": "already exists" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "an existing index name conflicts with both identical and changed input without replacing the index",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "error": {
+          "code": "3002",
+          "kind": "already exists"
+        },
+        "claims": {
+          "bothRefused": {
+            "statement": "Repeating a create with the same input, and with another description and configuration, was refused.",
+            "tests": ["T5"]
+          }
         }
       }
     },
@@ -1004,7 +1205,9 @@
     {
       "name": "list",
       "steps": [
-        { "oneOfCalls": ["GET /accounts/{account_id}/vectorize/v2/indexes"] }
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/vectorize/v2/indexes"]
+        }
       ],
       "notes": []
     },
@@ -1032,19 +1235,15 @@
         "DELETE /accounts/{account_id}/vectorize/v2/indexes/{index_name}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "get, info and delete treat names that create rejects as missing",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "unknownName": {
+          "statement": "Get, info and delete failed with this error for a name that had never been used.",
+          "tests": ["T1"]
+        },
+        "invalidName": {
+          "statement": "Get, info and delete failed with this error, not an invalid name error, for an uppercase name, a name with a trailing hyphen and a name of 65 characters.",
+          "tests": ["T16"]
+        }
       }
     },
     {
@@ -1058,30 +1257,24 @@
         "DELETE /accounts/{account_id}/vectorize/v2/indexes/{index_name}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "These calls report a recently deleted name as gone, even when the account list already omits it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-                "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "goneFromList": {
+              "statement": "Once get, info and delete had failed with this error, the list no longer contained the index.",
+              "tests": ["T1"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "deletedName": {
+          "statement": "Get, info and delete failed with this error for a deleted index.",
+          "tests": ["T1"]
+        }
+      }
     },
     {
       "kind": "invalid input",
@@ -1090,19 +1283,11 @@
       "status": 400,
       "calls": ["POST /accounts/{account_id}/vectorize/v2/indexes"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "an index name accepts an interior underscore and 64 bytes but rejects omission, uppercase, a period, a leading digit, a final hyphen, a single character and 65 bytes",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "get, info and delete treat names that create rejects as missing",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "Creates without a name and with invalid names failed with this error.",
+          "tests": ["T4"]
+        }
       }
     },
     {
@@ -1112,25 +1297,19 @@
       "status": 409,
       "calls": ["POST /accounts/{account_id}/vectorize/v2/indexes"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-            "name": "an existing index name conflicts with both identical and changed input without replacing the index",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
-              "name": "an existing index name conflicts with both identical and changed input without replacing the index",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "After each refused create, get returned the original index. The list contained it once.",
+            "tests": ["T5"]
+          }
+        }
+      },
+      "claims": {
+        "refused": {
+          "statement": "Creates with the name of an existing index failed with this error.",
+          "tests": ["T5"]
         }
       }
     },
@@ -1141,19 +1320,11 @@
       "status": 400,
       "calls": ["POST /accounts/{account_id}/vectorize/v2/indexes"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "without a preset create requires config, dimensions and a valid metric, and rejects an unknown preset",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "32, 36 and 1536 dimensions work, 31 and 1537 are out of range and 33, 34 and 1532 are unsupported inside the range",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "Creates with a missing or empty configuration, missing dimensions or metric, an unknown metric or preset, or unsupported dimensions failed with this error.",
+          "tests": ["T7", "T9"]
+        }
       }
     }
   ],
@@ -1162,57 +1333,287 @@
       "scope": "resource",
       "measure": "Indexes per account",
       "max": "100 on Workers Free. The default limit on Workers Paid is 50,000.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/vectorize/platform/limits/"
+      "claims": {
+        "documented": {
+          "statement": "An account can have 100 indexes on the Free plan. The default limit on the Paid plan is 50,000.",
+          "provider": ["S38"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Index name",
       "max": "64 bytes",
-      "error": { "code": "3001", "kind": "invalid input" },
-      "proof": {
-        "source": "https://developers.cloudflare.com/vectorize/platform/limits/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "an index name accepts an interior underscore and 64 bytes but rejects omission, uppercase, a period, a leading digit, a final hyphen, a single character and 65 bytes",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "error": {
+        "code": "3001",
+        "kind": "invalid input"
+      },
+      "claims": {
+        "maximum": {
+          "statement": "An index name has at most 64 bytes. A name of 64 ASCII characters was accepted and one of 65 refused.",
+          "provider": ["S39"],
+          "tests": ["T4"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Dimensions per vector",
       "max": "1,536",
-      "error": { "code": "3003", "kind": "invalid input" },
-      "proof": {
-        "source": "https://developers.cloudflare.com/vectorize/platform/limits/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
-            "name": "32, 36 and 1536 dimensions work, 31 and 1537 are out of range and 33, 34 and 1532 are unsupported inside the range",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "error": {
+        "code": "3003",
+        "kind": "invalid input"
+      },
+      "claims": {
+        "maximum": {
+          "statement": "A vector has at most 1536 dimensions. An index with 1536 was created and one with 1537 refused.",
+          "provider": ["S40"],
+          "tests": ["T9"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Vectors per index",
       "max": "20,000,000",
-      "proof": {
-        "source": "https://developers.cloudflare.com/vectorize/platform/limits/"
+      "claims": {
+        "documented": {
+          "statement": "An index can have 20,000,000 vectors.",
+          "provider": ["S41"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Namespaces per index",
       "max": "1,000 on Workers Free and 50,000 on Workers Paid.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/vectorize/platform/limits/"
+      "claims": {
+        "byPlan": {
+          "statement": "An index can have 1,000 namespaces on the Free plan and 50,000 on the Paid plan.",
+          "provider": ["S42"]
+        },
+        "guide": {
+          "statement": "An index can have up to 1,000 namespaces.",
+          "provider": ["S43"]
+        }
+      },
+      "conflicts": [
+        {
+          "between": ["byPlan", "guide"],
+          "reason": "The guide gives 1,000 for every plan, while the limits page gives 50,000 for the Paid plan."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/vectorize/best-practices/create-indexes/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Introduction",
+        "S12": "Dimensions",
+        "S13": "Distance metrics",
+        "S17": "Distance metrics, cosine",
+        "S18": "Distance metrics, euclidean",
+        "S19": "Distance metrics, dot-product"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes/post",
+      "basis": "specification",
+      "locations": {
+        "S2": "parameters, account_id",
+        "S22": "parameters",
+        "S23": "requestBody",
+        "S24": "responses, 200",
+        "S25": "x-api-token-group"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D/get",
+      "basis": "specification",
+      "locations": {
+        "S3": "parameters, account_id",
+        "S7": "parameters, index_name",
+        "S26": "parameters",
+        "S27": "responses, 200",
+        "S28": "x-api-token-group"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes/get",
+      "basis": "specification",
+      "locations": {
+        "S4": "parameters, account_id",
+        "S29": "parameters",
+        "S30": "responses, 200",
+        "S31": "x-api-token-group"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1info/get",
+      "basis": "specification",
+      "locations": {
+        "S5": "parameters, account_id",
+        "S8": "parameters, index_name",
+        "S32": "parameters",
+        "S33": "responses, 200",
+        "S34": "x-api-token-group"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D/delete",
+      "basis": "specification",
+      "locations": {
+        "S6": "parameters, account_id",
+        "S9": "parameters, index_name",
+        "S35": "parameters",
+        "S36": "responses, 200",
+        "S37": "x-api-token-group"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_create-index-request",
+      "basis": "specification",
+      "locations": {
+        "S10": "required"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-name",
+      "basis": "specification",
+      "locations": {
+        "S11": "pattern"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-dimension-configuration",
+      "basis": "specification",
+      "locations": {
+        "S14": "required"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-preset-configuration",
+      "basis": "specification",
+      "locations": {
+        "S15": "required"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-dimensions",
+      "basis": "specification",
+      "locations": {
+        "S16": "minimum and maximum"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-configuration",
+      "basis": "specification",
+      "locations": {
+        "S20": "oneOf"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/vectorize/best-practices/insert-vectors/",
+      "basis": "specification",
+      "locations": {
+        "S21": "Improve Write Throughput",
+        "S43": "Namespaces"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/vectorize/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S38": "Limits table, Indexes per account",
+        "S39": "Limits table, Maximum index name length",
+        "S40": "Limits table, Maximum dimensions per vector",
+        "S41": "Limits table, Maximum vectors per index",
+        "S42": "Limits table, Maximum namespaces per index"
       }
     }
-  ]
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
+      "name": "get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/cloudflare/vectorize/index/reuse.test.ts",
+      "name": "reusing a populated index name yields the new configuration without the old vectors, metadata indexes or progress",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
+      "name": "create, get and list agree on an index with a trimmed description and info omits progress before any mutation",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
+      "name": "an index name accepts an interior underscore and 64 bytes but rejects omission, uppercase, a period, a leading digit, a final hyphen, a single character and 65 bytes",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
+      "name": "an existing index name conflicts with both identical and changed input without replacing the index",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/cloudflare/vectorize/index/lifecycle.test.ts",
+      "name": "the API refuses PUT and PATCH on an index and the description stays the same",
+      "verifiedAt": "2026-12-17"
+    },
+    "T7": {
+      "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
+      "name": "without a preset create requires config, dimensions and a valid metric, and rejects an unknown preset",
+      "verifiedAt": "2026-12-17"
+    },
+    "T8": {
+      "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
+      "name": "each preset reads back with its dimensions and cosine metric and a preset overrides conflicting settings",
+      "verifiedAt": "2026-12-17"
+    },
+    "T9": {
+      "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
+      "name": "32, 36 and 1536 dimensions work, 31 and 1537 are out of range and 33, 34 and 1532 are unsupported inside the range",
+      "verifiedAt": "2026-12-17"
+    },
+    "T10": {
+      "path": "tests/cloudflare/vectorize/vector/scores.test.ts",
+      "name": "$metric queries return the closest vector first with its score",
+      "verifiedAt": "2026-12-17"
+    },
+    "T11": {
+      "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+      "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+      "verifiedAt": "2026-12-17"
+    },
+    "T12": {
+      "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
+      "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
+      "verifiedAt": "2026-12-17"
+    },
+    "T13": {
+      "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+      "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+      "verifiedAt": "2026-12-17"
+    },
+    "T14": {
+      "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+      "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+      "verifiedAt": "2026-12-17"
+    },
+    "T15": {
+      "path": "tests/cloudflare/vectorize/index/responses.test.ts",
+      "name": "info, metadata and vector calls return null result_info on success",
+      "verifiedAt": "2026-12-17"
+    },
+    "T16": {
+      "path": "tests/cloudflare/vectorize/index/configuration.test.ts",
+      "name": "get, info and delete treat names that create rejects as missing",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }

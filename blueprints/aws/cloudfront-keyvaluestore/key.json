@@ -1,0 +1,2579 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "aws/cloudfront-keyvaluestore/key",
+  "version": "1.0.3",
+  "provider": "AWS",
+  "service": "CloudFront KeyValueStore",
+  "name": "Key",
+  "title": "CloudFront KeyValueStore key",
+  "summary": "A key and its value in a CloudFront KeyValueStore.",
+  "identity": {
+    "fields": ["KvsARN", "Key"],
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "aws/cloudfront/key-value-store",
+      "name": "KeyValueStore"
+    }
+  ],
+  "fields": [
+    {
+      "name": "KvsARN",
+      "type": "string",
+      "role": "input",
+      "description": "The ARN of the store, which ends in its Id.",
+      "constraints": "1 to 2,048 characters.",
+      "requiredBy": [
+        {
+          "call": "DescribeKeyValueStore",
+          "claims": {
+            "required": {
+              "statement": "DescribeKeyValueStore requires KvsARN.",
+              "provider": ["S1"]
+            }
+          }
+        },
+        {
+          "call": "GetKey",
+          "claims": {
+            "required": {
+              "statement": "GetKey requires KvsARN.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "ListKeys",
+          "claims": {
+            "required": {
+              "statement": "ListKeys requires KvsARN.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "PutKey",
+          "claims": {
+            "required": {
+              "statement": "PutKey requires KvsARN.",
+              "provider": ["S4"]
+            }
+          }
+        },
+        {
+          "call": "DeleteKey",
+          "claims": {
+            "required": {
+              "statement": "DeleteKey requires KvsARN.",
+              "provider": ["S5"]
+            }
+          }
+        },
+        {
+          "call": "UpdateKeys",
+          "claims": {
+            "required": {
+              "statement": "UpdateKeys requires KvsARN.",
+              "provider": ["S6"]
+            }
+          }
+        }
+      ],
+      "references": {
+        "resource": "aws/cloudfront/key-value-store",
+        "field": "ARN",
+        "whenMissing": {
+          "result": "refused",
+          "everySetter": {
+            "claims": {
+              "bothRefused": {
+                "statement": "PutKey and UpdateKeys each answered ResourceNotFoundException for a store that didn't exist.",
+                "tests": ["T1"]
+              }
+            }
+          },
+          "error": {
+            "code": "ResourceNotFoundException",
+            "kind": "not found",
+            "message": "No such Key-Value-Store exists"
+          },
+          "claims": {
+            "documentedError": {
+              "statement": "PutKey and UpdateKeys answer ResourceNotFoundException with status 404 if the store isn't found.",
+              "provider": ["S7", "S8"],
+              "tests": ["T1"]
+            }
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "Deleting a store deletes its pairs. Reads and writes of pairs then answer ResourceNotFoundException, but DescribeKeyValueStore answers ConflictException for at least a minute. To check that a store is gone, call DescribeKeyValueStore of CloudFront with its name.",
+          "status": "verified",
+          "claims": {
+            "pairCallsNotFound": {
+              "statement": "Right after a store was deleted, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys answered ResourceNotFoundException.",
+              "tests": ["T2"]
+            },
+            "describeConflict": {
+              "statement": "DescribeKeyValueStore answered ConflictException right after the store was deleted and again a minute later.",
+              "tests": ["T2"]
+            },
+            "conflictAfterDelete": {
+              "statement": "The KeyValueStore API can answer ConflictException for a store that has been deleted.",
+              "thirdParty": ["S9"],
+              "tests": ["T2"]
+            },
+            "cloudFrontNotFound": {
+              "statement": "DescribeKeyValueStore of CloudFront answered EntityNotFound for the name of a deleted store.",
+              "tests": ["T3"]
+            }
+          }
+        }
+      },
+      "setOnCreateBy": ["PutKey", "UpdateKeys"],
+      "createOnly": true,
+      "returnedBy": ["DescribeKeyValueStore"],
+      "claims": {
+        "length": {
+          "statement": "KvsARN has 1 to 2,048 characters.",
+          "provider": ["S10", "S11"]
+        },
+        "arnEndsInId": {
+          "statement": "The ARN of a store ends in its Id, which is a UUID.",
+          "provider": ["S12"],
+          "tests": ["T4"]
+        },
+        "returned": {
+          "statement": "DescribeKeyValueStore accepted the ARN that CloudFront had assigned to the store, and returned it.",
+          "tests": ["T5"]
+        },
+        "arnEndsInName": {
+          "statement": "The ARN that CreateKeyValueStore returns includes the store's name, as in `key-value-store/keyvaluestore1`.",
+          "provider": ["S13"]
+        },
+        "nameSuffixNotFound": {
+          "statement": "All six calls answered ResourceNotFoundException when the ARN of an existing store ended in its name instead of its Id.",
+          "tests": ["T1"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The SDK resolves the endpoint from KvsARN. For malformed ARNs or ARNs from other services it fails before sending a request, without an HTTP status.",
+          "status": "verified",
+          "claims": {
+            "refusedForArn": {
+              "statement": "A KvsARN that isn't the ARN of a CloudFront resource is refused before a request is sent.",
+              "provider": ["S14"],
+              "tests": ["T6"]
+            },
+            "endpointRules": {
+              "statement": "The endpoint is resolved from KvsARN. The endpoint rules give the errors `KVS ARN must be a valid ARN` and `Provided ARN is not a valid CloudFront Service ARN`.",
+              "provider": ["S14"]
+            },
+            "refusedBySdk": {
+              "statement": "All six calls threw an error without a status for `bogus` and for the ARN of an S3 bucket. The message said that the ARN wasn't valid.",
+              "tests": ["T6"]
+            }
+          }
+        }
+      ],
+      "conflicts": [
+        {
+          "between": ["arnEndsInName", "arnEndsInId"],
+          "reason": "The developer guide gives two forms of the ARN for the same resource."
+        },
+        {
+          "between": ["arnEndsInName", "nameSuffixNotFound"],
+          "reason": "The guide presents the ARN with the name as the one to work with, but the calls didn't find a store by it."
+        }
+      ]
+    },
+    {
+      "name": "Key",
+      "type": "string",
+      "role": "input",
+      "constraints": "1 to 512 UTF-16 code units. Case-sensitive, and not only whitespace. Keys that differ in Unicode normalization or percent-encoding are different.",
+      "requiredBy": [
+        {
+          "call": "GetKey",
+          "claims": {
+            "required": {
+              "statement": "GetKey requires Key.",
+              "provider": ["S15"]
+            }
+          }
+        },
+        {
+          "call": "PutKey",
+          "claims": {
+            "required": {
+              "statement": "PutKey requires Key.",
+              "provider": ["S16"]
+            }
+          }
+        },
+        {
+          "call": "DeleteKey",
+          "claims": {
+            "required": {
+              "statement": "DeleteKey requires Key.",
+              "provider": ["S17"]
+            }
+          }
+        },
+        {
+          "call": "UpdateKeys",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'puts.{n}.member.key' failed to satisfy constraint: Member must not be null",
+            "claims": {
+              "omitted": {
+                "statement": "UpdateKeys with a put without Key failed with this ValidationException error. A delete without Key failed with the same error for `deletes.{n}.member.key`.",
+                "tests": ["T7"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "UpdateKeys requires Key in each entry of Puts and Deletes.",
+              "provider": ["S18"],
+              "tests": ["T7"]
+            }
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "More than 512 UTF-16 code units",
+          "calls": ["PutKey", "UpdateKeys"],
+          "error": {
+            "code": "ServiceQuotaExceededException",
+            "kind": "quota",
+            "message": "Limit exceeded: Maximum size of a key in a key value pair"
+          },
+          "claims": {
+            "modelMaximum": {
+              "statement": "A key has 1 to 1,024 characters.",
+              "provider": ["S19", "S20"]
+            },
+            "quotaInBytes": {
+              "statement": "A key can have up to 512 bytes.",
+              "provider": ["S21"]
+            },
+            "unitsAccepted": {
+              "statement": "PutKey and UpdateKeys stored keys of 512 two-byte letters, which have 1,024 bytes in UTF-8, and of 256 emoji.",
+              "tests": ["T8"]
+            },
+            "refused": {
+              "statement": "PutKey and UpdateKeys failed with this error for keys of 513 ASCII letters, 513 two-byte letters and 257 emoji.",
+              "tests": ["T8"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["modelMaximum", "quotaInBytes"],
+              "reason": "The API model and reference allow 1,024 characters, and the quota page allows 512 bytes."
+            },
+            {
+              "between": ["modelMaximum", "refused"],
+              "reason": "Keys of 513 characters are within the length in the API model, but they were refused."
+            },
+            {
+              "between": ["quotaInBytes", "unitsAccepted"],
+              "reason": "The keys of two-byte letters are twice the documented size in bytes, but they were stored."
+            }
+          ]
+        },
+        {
+          "valueOrPattern": "Only whitespace, such as a space or a line break",
+          "calls": ["PutKey", "DeleteKey", "UpdateKeys"],
+          "error": {
+            "code": "InternalServerException",
+            "kind": "unknown",
+            "message": "Internal Server Error occured"
+          },
+          "claims": {
+            "refused": {
+              "statement": "PutKey, DeleteKey and UpdateKeys with a put failed with this InternalServerException error for a key of one space and a key of one line break.",
+              "tests": ["T9"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "An empty key in Puts",
+          "calls": ["UpdateKeys"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '' at 'puts.{n}.member.key' failed to satisfy constraint: Member must have length greater than or equal to 1"
+          },
+          "claims": {
+            "minimum": {
+              "statement": "A key in Puts has at least 1 character.",
+              "provider": ["S19", "S22"],
+              "tests": ["T10"]
+            },
+            "refused": {
+              "statement": "UpdateKeys failed with this ValidationException error for an empty key in Puts.",
+              "tests": ["T10"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "An empty key in Deletes",
+          "calls": ["UpdateKeys"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '' at 'deletes.{n}.member.key' failed to satisfy constraint: Member must have length greater than or equal to 1"
+          },
+          "claims": {
+            "minimum": {
+              "statement": "A key in Deletes has at least 1 character.",
+              "provider": ["S19", "S23"],
+              "tests": ["T10"]
+            },
+            "refused": {
+              "statement": "UpdateKeys failed with this ValidationException error for an empty key in Deletes.",
+              "tests": ["T10"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "Two identical puts, two deletes of the same key, or a key in both Puts and Deletes",
+          "calls": ["UpdateKeys"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Validation error during update keys. Payload contains multiple updates for the same key."
+          },
+          "claims": {
+            "uniqueItems": {
+              "statement": "UpdateKeys doesn't allow two identical entries in Puts or two identical entries in Deletes.",
+              "provider": ["S24"],
+              "tests": ["T11"]
+            },
+            "refused": {
+              "statement": "UpdateKeys failed with this ValidationException error for two identical puts, for two deletes of the same key, and for a key in both Puts and Deletes.",
+              "tests": ["T11"]
+            },
+            "differentValues": {
+              "statement": "UpdateKeys refuses two puts of the same key with different values. The uniqueness rule of the API model doesn't cover this case."
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": ["PutKey", "UpdateKeys"],
+      "createOnly": true,
+      "returnedBy": ["GetKey", "ListKeys"],
+      "claims": {
+        "unitsAccepted": {
+          "statement": "PutKey and UpdateKeys stored keys of 512 ASCII letters, 512 two-byte letters and 256 emoji, which are 512 UTF-16 code units each.",
+          "tests": ["T8"]
+        },
+        "formsDistinct": {
+          "statement": "`k` and `K`, `é` and its decomposed form, and `a/b` and `a%2Fb` were stored as different keys.",
+          "tests": ["T12"]
+        },
+        "onlyWhitespaceRefused": {
+          "statement": "PutKey, DeleteKey and UpdateKeys with a put failed for a key of one space and a key of one line break.",
+          "tests": ["T9"]
+        },
+        "spacesStored": {
+          "statement": "The keys ` k ` and `a b` were stored with their spaces.",
+          "tests": ["T12"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "Use UpdateKeys and ListKeys for `.` and `..`. PutKey and DeleteKey return HTTP 404. GetKey fails with InvalidSignatureException even with valid credentials.",
+          "status": "verified",
+          "claims": {
+            "batchAndListWork": {
+              "statement": "UpdateKeys put and deleted the keys `.` and `..`, and ListKeys returned them.",
+              "tests": ["T13"]
+            },
+            "singleWritesFail": {
+              "statement": "PutKey and DeleteKey failed with status 404 for the keys `.` and `..`.",
+              "tests": ["T13"]
+            },
+            "getFails": {
+              "statement": "GetKey failed with InvalidSignatureException and status 403 for the keys `.` and `..`.",
+              "tests": ["T13"]
+            },
+            "xmlBody": {
+              "statement": "The body of the answer is XML without an error code, which the SDK can't parse. A comment in the test says so, but the test doesn't check the body."
+            }
+          }
+        },
+        {
+          "behaviour": "Reject empty keys before calling GetKey. It succeeds without any required response fields. PutKey and DeleteKey return HTTP 404.",
+          "status": "verified",
+          "claims": {
+            "minimum": {
+              "statement": "A key has at least 1 character.",
+              "provider": ["S19"]
+            },
+            "responseMembers": {
+              "statement": "Key, Value, ItemCount and TotalSizeInBytes are required members of the GetKey response.",
+              "provider": ["S25"]
+            },
+            "getSucceeded": {
+              "statement": "GetKey with an empty key succeeded with an answer that had none of its fields.",
+              "tests": ["T10"]
+            },
+            "singleWritesFail": {
+              "statement": "PutKey and DeleteKey with an empty key failed with status 404.",
+              "tests": ["T10"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["minimum", "getSucceeded"],
+              "reason": "The API model doesn't allow an empty key, but the call succeeded."
+            },
+            {
+              "between": ["responseMembers", "getSucceeded"],
+              "reason": "The API model requires these members in the answer, but they were absent."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Value",
+      "type": "string",
+      "role": "input",
+      "constraints": "0 to 1,024 UTF-16 code units.",
+      "requiredBy": [
+        {
+          "call": "PutKey",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value at 'value' failed to satisfy constraint: Member must not be null",
+            "claims": {
+              "omitted": {
+                "statement": "PutKey without Value failed with this ValidationException error.",
+                "tests": ["T7"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "PutKey requires Value.",
+              "provider": ["S26"],
+              "tests": ["T7"]
+            }
+          }
+        },
+        {
+          "call": "UpdateKeys",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value at 'puts.{n}.member.value' failed to satisfy constraint: Member must not be null",
+            "claims": {
+              "omitted": {
+                "statement": "UpdateKeys without Value failed with this ValidationException error.",
+                "tests": ["T7"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "UpdateKeys requires Value in each entry of Puts.",
+              "provider": ["S27"],
+              "tests": ["T7"]
+            }
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "More than 1,024 UTF-16 code units",
+          "everySetter": {
+            "claims": {
+              "bothRefused": {
+                "statement": "PutKey and UpdateKeys each refused values of more than 1,024 UTF-16 code units.",
+                "tests": ["T8"]
+              }
+            }
+          },
+          "error": {
+            "code": "ServiceQuotaExceededException",
+            "kind": "quota",
+            "message": "Limit exceeded: Maximum size of the value in a key value pair"
+          },
+          "claims": {
+            "quotaInBytes": {
+              "statement": "A value can have up to 1 KB.",
+              "provider": ["S28"]
+            },
+            "unitsAccepted": {
+              "statement": "A value of 1,024 two-byte letters, which has 2,048 bytes in UTF-8, was stored.",
+              "tests": ["T8"]
+            },
+            "refused": {
+              "statement": "Values of 1,025 ASCII letters, 1,025 two-byte letters and 513 emoji failed with this error.",
+              "tests": ["T8"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["quotaInBytes", "unitsAccepted"],
+              "reason": "The value is twice the documented size in bytes, but it was stored."
+            }
+          ]
+        }
+      ],
+      "setOnCreateBy": ["PutKey", "UpdateKeys"],
+      "updatedBy": ["PutKey", "UpdateKeys"],
+      "returnedBy": ["GetKey", "ListKeys"],
+      "claims": {
+        "unitsAccepted": {
+          "statement": "PutKey and UpdateKeys stored values of 1,024 ASCII letters, 1,024 two-byte letters and 512 emoji, which are 1,024 UTF-16 code units each.",
+          "tests": ["T8"]
+        },
+        "emptyAccepted": {
+          "statement": "PutKey stored an empty value.",
+          "tests": ["T5"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "GetKey preserves JSON text and control characters. An empty value returns an empty string. A missing key raises ResourceNotFoundException.",
+          "status": "verified",
+          "claims": {
+            "formats": {
+              "statement": "A value can be a string or JSON.",
+              "provider": ["S29"],
+              "tests": ["T12"]
+            },
+            "byteEncoded": {
+              "statement": "A value can be a byte-encoded string.",
+              "provider": ["S29"]
+            },
+            "stringType": {
+              "statement": "Value is a string in the API model.",
+              "provider": ["S30"]
+            },
+            "keptUnchanged": {
+              "statement": "A value of `{\"a\": [1]}` and a value with U+0000 and a line break were returned unchanged.",
+              "tests": ["T12"]
+            },
+            "emptyKept": {
+              "statement": "GetKey returned an empty value for a key that had one, and answered ResourceNotFoundException for a deleted key.",
+              "tests": ["T5"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ETag",
+      "type": "string",
+      "role": "output",
+      "description": "The version of all pairs in the store. The store itself has another ETag, for its comment and deletion.",
+      "requiredBy": [
+        {
+          "call": "PutKey",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null",
+            "claims": {
+              "omitted": {
+                "statement": "PutKey without If-Match failed with this ValidationException error.",
+                "tests": ["T14"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "PutKey requires If-Match.",
+              "provider": ["S31"],
+              "tests": ["T14"]
+            }
+          }
+        },
+        {
+          "call": "DeleteKey",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null",
+            "claims": {
+              "omitted": {
+                "statement": "DeleteKey without If-Match failed with this ValidationException error.",
+                "tests": ["T14"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "DeleteKey requires If-Match.",
+              "provider": ["S32"],
+              "tests": ["T14"]
+            }
+          }
+        },
+        {
+          "call": "UpdateKeys",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null",
+            "claims": {
+              "omitted": {
+                "statement": "UpdateKeys without If-Match failed with this ValidationException error.",
+                "tests": ["T14"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "UpdateKeys requires If-Match.",
+              "provider": ["S33"],
+              "tests": ["T14"]
+            }
+          }
+        }
+      ],
+      "precondition": {
+        "calls": ["PutKey", "DeleteKey", "UpdateKeys"],
+        "error": {
+          "code": "ValidationException",
+          "kind": "refused",
+          "message": "Pre-Condition failed during update of Key-Value-Store"
+        },
+        "claims": {
+          "currentVersion": {
+            "statement": "If-Match is the current version of the store, which DescribeKeyValueStore returns.",
+            "provider": ["S34"],
+            "tests": ["T14"]
+          },
+          "staleRefused": {
+            "statement": "PutKey, DeleteKey and UpdateKeys failed with ValidationException, status 400 and this message for an ETag that earlier writes had replaced.",
+            "tests": ["T14"]
+          },
+          "oneOfConcurrent": {
+            "statement": "Of three concurrent PutKey calls with different keys and the same ETag, one was applied and the others failed with the same error as for a stale ETag.",
+            "tests": ["T15"]
+          }
+        }
+      },
+      "changedBy": ["PutKey", "DeleteKey", "UpdateKeys"],
+      "returnedBy": [
+        "DescribeKeyValueStore",
+        "PutKey",
+        "DeleteKey",
+        "UpdateKeys"
+      ],
+      "claims": {
+        "version": {
+          "statement": "The ETag is the identifier of the current version of the store in the KeyValueStore API.",
+          "provider": ["S35"]
+        },
+        "notInterchangeable": {
+          "statement": "The ETag of the CloudFront API and the ETag of the KeyValueStore API aren't interchangeable.",
+          "provider": ["S36"],
+          "tests": ["T14"]
+        },
+        "storeEtagRefused": {
+          "statement": "PutKey, DeleteKey and UpdateKeys refused the ETag that the CloudFront API returned for the store.",
+          "tests": ["T14"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "Serialize writes per store. Even writing the same value changes the ETag. Restoring a value also changes the ETag. Deleting only absent keys leaves it unchanged. After a lost response, reread the pair before retrying.",
+          "status": "verified",
+          "claims": {
+            "chained": {
+              "statement": "Each write that put or removed a key returned a new ETag, which the next write accepted, in a mixed sequence of ten PutKey, DeleteKey and UpdateKeys calls.",
+              "tests": ["T14"]
+            },
+            "oneOfConcurrent": {
+              "statement": "Of three concurrent PutKey calls with different keys and the same ETag, one was applied and the others failed with the same error as for a stale ETag.",
+              "tests": ["T15"]
+            },
+            "changedBySameValue": {
+              "statement": "PutKey and UpdateKeys returned a new ETag when they put the value that was already stored.",
+              "tests": ["T16"]
+            },
+            "keptOnAbsentDelete": {
+              "statement": "DeleteKey and UpdateKeys returned the same ETag when they deleted only an absent key.",
+              "tests": ["T17"]
+            },
+            "notRestored": {
+              "statement": "After a value was changed and then restored, the ETag differed from every earlier ETag.",
+              "tests": ["T16"]
+            },
+            "earlierRefused": {
+              "statement": "PutKey refused each of three earlier ETags after the value had been restored.",
+              "tests": ["T16"]
+            }
+          }
+        },
+        {
+          "behaviour": "Check KvsARN before writing. Stores with different pairs can share an ETag, so a write to the wrong store can succeed.",
+          "status": "verified",
+          "claims": {
+            "sameAfterOneBatch": {
+              "statement": "Two new stores had the same ETag after one UpdateKeys call each, with different pairs and a different number of pairs.",
+              "tests": ["T18"]
+            },
+            "acceptedByOther": {
+              "statement": "PutKey on one of the stores succeeded with the ETag that the write to the other had returned.",
+              "tests": ["T18"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "DescribeKeyValueStore",
+      "sends": [
+        {
+          "path": "KvsARN",
+          "field": "KvsARN"
+        }
+      ],
+      "returns": [
+        {
+          "path": "KvsARN",
+          "field": "KvsARN"
+        },
+        {
+          "path": "ETag",
+          "field": "ETag"
+        },
+        {
+          "path": "ItemCount",
+          "type": "integer",
+          "text": "Pairs in the store.",
+          "claims": {
+            "documentedCount": {
+              "statement": "ItemCount is the number of pairs in the store.",
+              "provider": ["S37"],
+              "tests": ["T5"]
+            }
+          }
+        },
+        {
+          "path": "TotalSizeInBytes",
+          "type": "long",
+          "text": "Total size of the keys and values. AWS specifies bytes. The tests for this call do not distinguish bytes from UTF-16 code units.",
+          "claims": {
+            "inBytes": {
+              "statement": "TotalSizeInBytes is the total size of the store in bytes.",
+              "provider": ["S38", "S39"]
+            },
+            "asciiTotal": {
+              "statement": "For a pair of ASCII text, TotalSizeInBytes was the number of characters in the key and the value.",
+              "tests": ["T5"]
+            },
+            "inCodeUnits": {
+              "statement": "TotalSizeInBytes in the answer of DescribeKeyValueStore counts UTF-16 code units. The tests compared it only for ASCII text, which has the same number of bytes."
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["inBytes", "inCodeUnits"],
+              "reason": "The documented unit is bytes, but the blueprint records UTF-16 code units. Tests confirmed code units only in the answers of PutKey and UpdateKeys."
+            }
+          ]
+        },
+        {
+          "path": "Created",
+          "type": "timestamp"
+        },
+        {
+          "path": "LastModified",
+          "type": "timestamp",
+          "text": "When a pair last changed.",
+          "claims": {
+            "documentedMeaning": {
+              "statement": "LastModified is when the pairs of the store were last modified.",
+              "provider": ["S40"],
+              "tests": ["T5"]
+            },
+            "movedByDelete": {
+              "statement": "LastModified moved forward when a pair was deleted.",
+              "tests": ["T5"]
+            }
+          }
+        },
+        {
+          "path": "Status",
+          "type": "string",
+          "text": "READY or IMPORT_FAILURE in tests.",
+          "claims": {
+            "readyExample": {
+              "statement": "`READY` is a value of Status.",
+              "provider": ["S41"],
+              "tests": ["T5"]
+            },
+            "failureExample": {
+              "statement": "`IMPORT_FAILURE` is a value of Status.",
+              "provider": ["S42"],
+              "tests": ["T19"]
+            }
+          }
+        },
+        {
+          "path": "FailureReason",
+          "type": "string",
+          "text": "Why the import failed. It doesn't name the pair.",
+          "omittedFromResponseWhen": "The import didn't fail.",
+          "claims": {
+            "documentedMeaning": {
+              "statement": "FailureReason is why the store wasn't created.",
+              "provider": ["S43"]
+            },
+            "readyExample": {
+              "statement": "DescribeKeyValueStore leaves out FailureReason for a store that is READY.",
+              "provider": ["S41"],
+              "tests": ["T5"]
+            },
+            "general": {
+              "statement": "For an oversized key and for an oversized value, FailureReason was the same general message about the format of the source. It didn't name the pair.",
+              "tests": ["T19"]
+            }
+          }
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "ResourceNotFoundException",
+          "kind": "not found",
+          "message": "No such Key-Value-Store exists"
+        },
+        "claims": {
+          "documentedError": {
+            "statement": "DescribeKeyValueStore answers ResourceNotFoundException with status 404 if the store isn't found.",
+            "provider": ["S7", "S44"],
+            "tests": ["T1"]
+          }
+        }
+      },
+      "permission": "cloudfront-keyvaluestore:DescribeKeyValueStore",
+      "claims": {
+        "request": {
+          "statement": "DescribeKeyValueStore takes KvsARN.",
+          "provider": ["S45"]
+        },
+        "response": {
+          "statement": "DescribeKeyValueStore returns Created, FailureReason, ItemCount, KvsARN, LastModified, Status and TotalSizeInBytes, and the header ETag.",
+          "provider": ["S46"],
+          "tests": ["T5", "T19"]
+        },
+        "failedImport": {
+          "statement": "For a store whose import had failed, DescribeKeyValueStore returned the status, FailureReason and an ItemCount of 0.",
+          "tests": ["T19"]
+        },
+        "action": {
+          "statement": "DescribeKeyValueStore is authorized by the IAM action cloudfront-keyvaluestore:DescribeKeyValueStore.",
+          "provider": ["S47"],
+          "tests": ["T20"]
+        },
+        "patternWithId": {
+          "statement": "In IAM policies for this API, the ARN of a store is `arn:${Partition}:cloudfront::${Account}:key-value-store/${ResourceId}`.",
+          "provider": ["S48"],
+          "tests": ["T20"]
+        },
+        "nameDenied": {
+          "statement": "DescribeKeyValueStore was refused for a role whose policy named an ARN ending in the store's name. The refusal named the action cloudfront-keyvaluestore:DescribeKeyValueStore and the ARN with the Id.",
+          "tests": ["T20"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "For key writes, call DescribeKeyValueStore by ARN. CloudFront’s call by name returns a separate ETag that key writes reject and leave unchanged.",
+          "status": "verified",
+          "claims": {
+            "twoOperations": {
+              "statement": "Both the CloudFront API and the KeyValueStore API have a DescribeKeyValueStore operation, and each returns a different ETag.",
+              "provider": ["S49"]
+            },
+            "byName": {
+              "statement": "DescribeKeyValueStore of CloudFront takes the store's name.",
+              "provider": ["S50"]
+            },
+            "storeEtagRefused": {
+              "statement": "Writes to keys refused the ETag that CloudFront returned for the store.",
+              "tests": ["T14"]
+            },
+            "storeEtagKept": {
+              "statement": "Writes to keys didn't change the ETag that DescribeKeyValueStore of CloudFront returned.",
+              "tests": ["T21"]
+            }
+          }
+        },
+        {
+          "behaviour": "With or without an import, this API can report READY and accept writes while CloudFront still reports PROVISIONING.",
+          "status": "verified",
+          "claims": {
+            "documentedError": {
+              "statement": "ConflictException means that the resource isn't in the expected state.",
+              "provider": ["S51", "S52"]
+            },
+            "conflictDuringImport": {
+              "statement": "While an import of 4,500 pairs ran, all six calls answered ConflictException. CloudFront reported PROVISIONING right after them.",
+              "tests": ["T22"]
+            },
+            "readyBeforeCloudFront": {
+              "statement": "After DescribeKeyValueStore of this API had returned READY and a pair had been put, CloudFront still reported PROVISIONING. This was the same with and without an import.",
+              "tests": ["T23"]
+            }
+          }
+        },
+        {
+          "behaviour": "During polling just after CreateKeyValueStore, ResourceNotFoundException may be temporary.",
+          "status": "assumed",
+          "claims": {
+            "pollSucceeded": {
+              "statement": "Polls right after CreateKeyValueStore that ignored ResourceNotFoundException reached a store that was importing or READY. The tests don't record whether the error occurred.",
+              "tests": ["T22", "T23"]
+            },
+            "briefAbsence": {
+              "statement": "DescribeKeyValueStore can answer ResourceNotFoundException for a moment after CreateKeyValueStore."
+            },
+            "retryReport": {
+              "statement": "The provider retries calls for new stores on ResourceNotFoundException and ConflictException.",
+              "thirdParty": ["S53"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "GetKey",
+      "sends": [
+        {
+          "path": "KvsARN",
+          "field": "KvsARN"
+        },
+        {
+          "path": "Key",
+          "field": "Key"
+        }
+      ],
+      "returns": [
+        {
+          "path": "Key",
+          "field": "Key"
+        },
+        {
+          "path": "Value",
+          "field": "Value"
+        },
+        {
+          "path": "ItemCount",
+          "type": "integer",
+          "text": "Pairs in the store.",
+          "claims": {
+            "documentedCount": {
+              "statement": "ItemCount is the number of pairs in the store.",
+              "provider": ["S54"],
+              "tests": ["T5"]
+            }
+          }
+        },
+        {
+          "path": "TotalSizeInBytes",
+          "type": "long",
+          "text": "Total size of the keys and values. AWS specifies bytes. The tests for this call do not distinguish bytes from UTF-16 code units.",
+          "claims": {
+            "inBytes": {
+              "statement": "TotalSizeInBytes is the total size of the store in bytes.",
+              "provider": ["S55"]
+            },
+            "asciiTotal": {
+              "statement": "For a pair of ASCII text, TotalSizeInBytes was the number of characters in the key and the value.",
+              "tests": ["T5"]
+            },
+            "inCodeUnits": {
+              "statement": "TotalSizeInBytes in the answer of GetKey counts UTF-16 code units. The tests compared it only for ASCII text, which has the same number of bytes."
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["inBytes", "inCodeUnits"],
+              "reason": "The documented unit is bytes, but the blueprint records UTF-16 code units. Tests confirmed code units only in the answers of PutKey and UpdateKeys."
+            }
+          ]
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "ResourceNotFoundException",
+          "kind": "not found",
+          "message": "No such Key exists"
+        },
+        "claims": {
+          "documentedError": {
+            "statement": "GetKey can fail with ResourceNotFoundException and status 404.",
+            "provider": ["S7", "S56"],
+            "tests": ["T1", "T5"]
+          },
+          "absentKey": {
+            "statement": "GetKey answered ResourceNotFoundException with this message for a key that had been deleted.",
+            "tests": ["T5"]
+          }
+        }
+      },
+      "permission": "cloudfront-keyvaluestore:GetKey",
+      "claims": {
+        "request": {
+          "statement": "GetKey takes KvsARN and Key.",
+          "provider": ["S57"]
+        },
+        "response": {
+          "statement": "GetKey returns Key, Value, ItemCount and TotalSizeInBytes.",
+          "provider": ["S58", "S59"],
+          "tests": ["T5"]
+        },
+        "action": {
+          "statement": "GetKey is authorized by the IAM action cloudfront-keyvaluestore:GetKey.",
+          "provider": ["S60"],
+          "tests": ["T20"]
+        },
+        "patternWithId": {
+          "statement": "In IAM policies for this API, the ARN of a store is `arn:${Partition}:cloudfront::${Account}:key-value-store/${ResourceId}`.",
+          "provider": ["S48"],
+          "tests": ["T20"]
+        },
+        "nameDenied": {
+          "statement": "GetKey was refused for a role whose policy named an ARN ending in the store's name. The refusal named the action cloudfront-keyvaluestore:GetKey and the ARN with the Id.",
+          "tests": ["T20"]
+        }
+      }
+    },
+    {
+      "name": "ListKeys",
+      "sends": [
+        {
+          "path": "KvsARN",
+          "field": "KvsARN"
+        },
+        {
+          "path": "NextToken",
+          "type": "string",
+          "text": "NextToken of the previous page, for the same store.",
+          "claims": {
+            "documentedToken": {
+              "statement": "If an answer has a NextToken, the next call with that token returns the next page.",
+              "provider": ["S61"],
+              "tests": ["T24"]
+            },
+            "otherStoreRefused": {
+              "statement": "ListKeys refused a token that another store had returned.",
+              "tests": ["T25"]
+            },
+            "otherPageSize": {
+              "statement": "A token worked with another page size than the one that returned it.",
+              "tests": ["T24"]
+            }
+          }
+        },
+        {
+          "path": "MaxResults",
+          "type": "integer",
+          "text": "Pairs per page, from 1 to 50. The default is 10.",
+          "claims": {
+            "documentedRange": {
+              "statement": "MaxResults is 10 by default, with a minimum of 1 and a maximum of 50.",
+              "provider": ["S62"],
+              "tests": ["T24", "T25"]
+            }
+          }
+        }
+      ],
+      "returns": [
+        {
+          "path": "Items[].Key",
+          "field": "Key"
+        },
+        {
+          "path": "Items[].Value",
+          "field": "Value"
+        },
+        {
+          "path": "NextToken",
+          "type": "string",
+          "omittedFromResponseWhen": "There is no next page.",
+          "claims": {
+            "moreResults": {
+              "statement": "If NextToken is in the answer, there are more results.",
+              "provider": ["S63"],
+              "tests": ["T24"]
+            },
+            "omittedOnLastPage": {
+              "statement": "The last of three pages had no NextToken.",
+              "tests": ["T24"]
+            }
+          }
+        }
+      ],
+      "pageParameter": "NextToken",
+      "permission": "cloudfront-keyvaluestore:ListKeys",
+      "claims": {
+        "request": {
+          "statement": "ListKeys takes KvsARN, NextToken and MaxResults.",
+          "provider": ["S64", "S65"]
+        },
+        "response": {
+          "statement": "ListKeys returns Items, which each have Key and Value, and NextToken.",
+          "provider": ["S66"],
+          "tests": ["T24"]
+        },
+        "invalidRefused": {
+          "statement": "ListKeys refused page sizes of 0, -1 and 51, the token `bogus` and a token from another store.",
+          "tests": ["T25"]
+        },
+        "action": {
+          "statement": "ListKeys is authorized by the IAM action cloudfront-keyvaluestore:ListKeys.",
+          "provider": ["S67"],
+          "tests": ["T20"]
+        },
+        "patternWithId": {
+          "statement": "In IAM policies for this API, the ARN of a store is `arn:${Partition}:cloudfront::${Account}:key-value-store/${ResourceId}`.",
+          "provider": ["S48"],
+          "tests": ["T20"]
+        },
+        "nameDenied": {
+          "statement": "ListKeys was refused for a role whose policy named an ARN ending in the store's name. The refusal named the action cloudfront-keyvaluestore:ListKeys and the ARN with the Id.",
+          "tests": ["T20"]
+        },
+        "idAllowed": {
+          "statement": "ListKeys was allowed for a role whose policy named the ARN with the Id.",
+          "tests": ["T20"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "ListKeys resumes after the last key in sort order and reflects intervening changes. Compare ETags before and after a scan to detect writes.",
+          "status": "verified",
+          "claims": {
+            "keyOrder": {
+              "statement": "ListKeys returned 24 ASCII keys in ascending order, although they were put in the reverse order.",
+              "tests": ["T24"]
+            },
+            "laterChangesShown": {
+              "statement": "After a page had been read, a key was added and another deleted. The next page had the added key and left out the deleted one. It also left out a new key that sorts before the first page.",
+              "tests": ["T24"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "PutKey",
+      "sends": [
+        {
+          "path": "KvsARN",
+          "field": "KvsARN"
+        },
+        {
+          "path": "Key",
+          "field": "Key"
+        },
+        {
+          "path": "Value",
+          "field": "Value"
+        },
+        {
+          "path": "IfMatch",
+          "field": "ETag"
+        }
+      ],
+      "returns": [
+        {
+          "path": "ETag",
+          "field": "ETag"
+        },
+        {
+          "path": "ItemCount",
+          "type": "integer",
+          "text": "Pairs in the store.",
+          "claims": {
+            "documentedCount": {
+              "statement": "ItemCount is the number of pairs in the store after the write.",
+              "provider": ["S68"],
+              "tests": ["T5"]
+            }
+          }
+        },
+        {
+          "path": "TotalSizeInBytes",
+          "type": "long",
+          "text": "UTF-16 code units in all keys and values of the store, not bytes.",
+          "claims": {
+            "inBytes": {
+              "statement": "TotalSizeInBytes is the total size of the store after the write, in bytes.",
+              "provider": ["S69", "S70"]
+            },
+            "inCodeUnits": {
+              "statement": "PutKey put a key of 512 and a value of 1,024 two-byte letters, and TotalSizeInBytes grew by 1,536. A key of 256 and a value of 512 emoji also added 1,536.",
+              "tests": ["T8"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["inBytes", "inCodeUnits"],
+              "reason": "The two-byte letters have 3,072 bytes in UTF-8, but they were counted as 1,536."
+            }
+          ]
+        }
+      ],
+      "permission": "cloudfront-keyvaluestore:PutKey",
+      "claims": {
+        "request": {
+          "statement": "PutKey takes KvsARN, Key, Value and If-Match.",
+          "provider": ["S71"]
+        },
+        "response": {
+          "statement": "PutKey returns the ETag, ItemCount and TotalSizeInBytes of the store after the write.",
+          "provider": ["S72", "S73"],
+          "tests": ["T5"]
+        },
+        "effect": {
+          "statement": "PutKey creates a pair, or replaces the value of an existing key.",
+          "provider": ["S74"],
+          "tests": ["T5"]
+        },
+        "etagAccepted": {
+          "statement": "PutKey accepted the ETag that DescribeKeyValueStore or the previous write had returned.",
+          "tests": ["T14"]
+        },
+        "action": {
+          "statement": "PutKey is authorized by the IAM action cloudfront-keyvaluestore:PutKey.",
+          "provider": ["S75"],
+          "tests": ["T20", "T26"]
+        },
+        "patternWithId": {
+          "statement": "In IAM policies for this API, the ARN of a store is `arn:${Partition}:cloudfront::${Account}:key-value-store/${ResourceId}`.",
+          "provider": ["S48"],
+          "tests": ["T20", "T26"]
+        },
+        "nameDenied": {
+          "statement": "PutKey was refused for a role whose policy named an ARN ending in the store's name. The refusal named the action cloudfront-keyvaluestore:PutKey and the ARN with the Id.",
+          "tests": ["T20"]
+        },
+        "idAllowed": {
+          "statement": "PutKey was allowed for a role whose policy named the ARN with the Id.",
+          "tests": ["T20"]
+        },
+        "denyApplied": {
+          "statement": "PutKey was refused for a role with an explicit deny for it, and allowed for a role that had only the actions PutKey and DeleteKey.",
+          "tests": ["T26"]
+        }
+      }
+    },
+    {
+      "name": "DeleteKey",
+      "sends": [
+        {
+          "path": "KvsARN",
+          "field": "KvsARN"
+        },
+        {
+          "path": "Key",
+          "field": "Key"
+        },
+        {
+          "path": "IfMatch",
+          "field": "ETag"
+        }
+      ],
+      "returns": [
+        {
+          "path": "ETag",
+          "field": "ETag"
+        },
+        {
+          "path": "ItemCount",
+          "type": "integer",
+          "text": "Pairs in the store.",
+          "claims": {
+            "documentedCount": {
+              "statement": "ItemCount is the number of pairs in the store after the write.",
+              "provider": ["S76"],
+              "tests": ["T5"]
+            }
+          }
+        },
+        {
+          "path": "TotalSizeInBytes",
+          "type": "long",
+          "text": "Total size of the keys and values. AWS specifies bytes. The tests for this call do not distinguish bytes from UTF-16 code units.",
+          "claims": {
+            "inBytes": {
+              "statement": "TotalSizeInBytes is the total size of the store after the write, in bytes.",
+              "provider": ["S77"]
+            },
+            "emptyTotal": {
+              "statement": "DeleteKey returned a TotalSizeInBytes of 0 after it removed the only pair of a store.",
+              "tests": ["T5"]
+            },
+            "inCodeUnits": {
+              "statement": "TotalSizeInBytes in the answer of DeleteKey counts UTF-16 code units. The test read it only for an empty store."
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["inBytes", "inCodeUnits"],
+              "reason": "The documented unit is bytes, but the blueprint records UTF-16 code units. Tests confirmed code units only in the answers of PutKey and UpdateKeys."
+            }
+          ]
+        }
+      ],
+      "notFound": {
+        "succeeds": true,
+        "claims": {
+          "absentKeySucceeds": {
+            "statement": "DeleteKey for an absent key succeeded and returned the same ETag and totals.",
+            "tests": ["T17"]
+          }
+        }
+      },
+      "permission": "cloudfront-keyvaluestore:DeleteKey",
+      "claims": {
+        "request": {
+          "statement": "DeleteKey takes KvsARN, Key and If-Match.",
+          "provider": ["S78"]
+        },
+        "response": {
+          "statement": "DeleteKey returns the ETag, ItemCount and TotalSizeInBytes of the store after the write.",
+          "provider": ["S79", "S80"],
+          "tests": ["T5"]
+        },
+        "effect": {
+          "statement": "DeleteKey deletes the pair with the key.",
+          "provider": ["S81"],
+          "tests": ["T5"]
+        },
+        "etagAccepted": {
+          "statement": "DeleteKey accepted the ETag that the previous write had returned.",
+          "tests": ["T14"]
+        },
+        "action": {
+          "statement": "DeleteKey is authorized by the IAM action cloudfront-keyvaluestore:DeleteKey.",
+          "provider": ["S82"],
+          "tests": ["T20", "T26"]
+        },
+        "patternWithId": {
+          "statement": "In IAM policies for this API, the ARN of a store is `arn:${Partition}:cloudfront::${Account}:key-value-store/${ResourceId}`.",
+          "provider": ["S48"],
+          "tests": ["T20"]
+        },
+        "nameDenied": {
+          "statement": "DeleteKey was refused for a role whose policy named an ARN ending in the store's name. The refusal named the action cloudfront-keyvaluestore:DeleteKey and the ARN with the Id.",
+          "tests": ["T20"]
+        },
+        "idAllowed": {
+          "statement": "DeleteKey was allowed for a role whose policy named the ARN with the Id.",
+          "tests": ["T20"]
+        },
+        "denyApplied": {
+          "statement": "DeleteKey was refused for a role with an explicit deny for it.",
+          "tests": ["T26"]
+        }
+      }
+    },
+    {
+      "name": "UpdateKeys",
+      "sends": [
+        {
+          "path": "KvsARN",
+          "field": "KvsARN"
+        },
+        {
+          "path": "IfMatch",
+          "field": "ETag"
+        },
+        {
+          "path": "Puts",
+          "type": "list<object>"
+        },
+        {
+          "path": "Puts[].Key",
+          "field": "Key"
+        },
+        {
+          "path": "Puts[].Value",
+          "field": "Value"
+        },
+        {
+          "path": "Deletes",
+          "type": "list<object>"
+        },
+        {
+          "path": "Deletes[].Key",
+          "type": "string",
+          "required": true,
+          "text": "The Key of a pair to remove.",
+          "claims": {
+            "required": {
+              "statement": "Each entry of Deletes requires Key.",
+              "provider": ["S83"],
+              "tests": ["T7"]
+            },
+            "omitted": {
+              "statement": "UpdateKeys with a delete without Key failed with ValidationException.",
+              "tests": ["T7"]
+            }
+          }
+        }
+      ],
+      "requiresAtLeastOneOf": ["Puts", "Deletes"],
+      "returns": [
+        {
+          "path": "ETag",
+          "field": "ETag"
+        },
+        {
+          "path": "ItemCount",
+          "type": "integer",
+          "text": "Pairs in the store.",
+          "claims": {
+            "documentedCount": {
+              "statement": "ItemCount is the number of pairs in the store after the write.",
+              "provider": ["S84"],
+              "tests": ["T11"]
+            }
+          }
+        },
+        {
+          "path": "TotalSizeInBytes",
+          "type": "long",
+          "text": "UTF-16 code units in all keys and values of the store, not bytes.",
+          "claims": {
+            "inBytes": {
+              "statement": "TotalSizeInBytes is the total size of the store after the write, in bytes.",
+              "provider": ["S85"]
+            },
+            "inCodeUnits": {
+              "statement": "UpdateKeys put a key of 512 and a value of 1,024 two-byte letters, and TotalSizeInBytes grew by 1,536. A key of 256 and a value of 512 emoji also added 1,536.",
+              "tests": ["T8"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["inBytes", "inCodeUnits"],
+              "reason": "The two-byte letters have 3,072 bytes in UTF-8, but they were counted as 1,536."
+            }
+          ]
+        }
+      ],
+      "notFound": {
+        "succeeds": true,
+        "claims": {
+          "absentKeySucceeds": {
+            "statement": "UpdateKeys with a delete of an absent key succeeded, alone and together with a put.",
+            "tests": ["T17"]
+          }
+        }
+      },
+      "permission": "cloudfront-keyvaluestore:UpdateKeys. A policy that denies PutKey and DeleteKey doesn't restrict it.",
+      "claims": {
+        "request": {
+          "statement": "UpdateKeys takes KvsARN, If-Match, Puts and Deletes.",
+          "provider": ["S86"]
+        },
+        "response": {
+          "statement": "UpdateKeys returns the ETag, ItemCount and TotalSizeInBytes of the store after the write.",
+          "provider": ["S87", "S88"],
+          "tests": ["T11"]
+        },
+        "effect": {
+          "statement": "UpdateKeys puts or deletes several pairs in one all-or-nothing operation.",
+          "provider": ["S89", "S90"],
+          "tests": ["T11", "T10"]
+        },
+        "etagAccepted": {
+          "statement": "UpdateKeys accepted the ETag that the previous write had returned.",
+          "tests": ["T14"]
+        },
+        "listsOptional": {
+          "statement": "An UpdateKeys request can leave out Puts or Deletes.",
+          "provider": ["S91"],
+          "tests": ["T14", "T17"]
+        },
+        "noUpdateRefused": {
+          "statement": "UpdateKeys without Puts and Deletes was refused with a message that the payload doesn't contain any update.",
+          "tests": ["T11"]
+        },
+        "action": {
+          "statement": "UpdateKeys is authorized by the IAM action cloudfront-keyvaluestore:UpdateKeys.",
+          "provider": ["S92"],
+          "tests": ["T20", "T26"]
+        },
+        "patternWithId": {
+          "statement": "In IAM policies for this API, the ARN of a store is `arn:${Partition}:cloudfront::${Account}:key-value-store/${ResourceId}`.",
+          "provider": ["S48"],
+          "tests": ["T20", "T26"]
+        },
+        "nameDenied": {
+          "statement": "UpdateKeys was refused for a role whose policy named an ARN ending in the store's name. The refusal named the action cloudfront-keyvaluestore:UpdateKeys and the ARN with the Id.",
+          "tests": ["T20"]
+        },
+        "idAllowed": {
+          "statement": "UpdateKeys was allowed for a role whose policy named the ARN with the Id.",
+          "tests": ["T26"]
+        },
+        "separateFromSingleWrites": {
+          "statement": "A role that was allowed UpdateKeys and denied PutKey and DeleteKey could put and delete pairs with UpdateKeys. A role with only PutKey and DeleteKey was refused UpdateKeys.",
+          "tests": ["T26"]
+        },
+        "refused": {
+          "statement": "UpdateKeys was refused without both lists, with an empty Puts, and with both lists empty.",
+          "tests": ["T11"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "UpdateKeys applies all puts and deletes together or rejects the entire batch.",
+          "status": "verified",
+          "claims": {
+            "allOrNothing": {
+              "statement": "UpdateKeys is an all-or-nothing operation.",
+              "provider": ["S89", "S90"],
+              "tests": ["T11", "T10"]
+            },
+            "appliedTogether": {
+              "statement": "A put and a delete in the same request both took effect.",
+              "tests": ["T11"]
+            },
+            "repeatedKeyNone": {
+              "statement": "After requests with a valid put and a repeated key were refused, the pairs and the ETag were unchanged.",
+              "tests": ["T11"]
+            },
+            "tooManyNone": {
+              "statement": "After requests with 51 changes were refused, the ETag from before them was still accepted.",
+              "tests": ["T27"]
+            },
+            "emptyKeyNone": {
+              "statement": "After requests with a valid entry and an empty key were refused, the pairs were unchanged.",
+              "tests": ["T10"]
+            }
+          }
+        },
+        {
+          "behaviour": "UpdateKeys accepted 3 MiB plus 1 byte despite the documented 3 MB limit. Almost all the bytes were trailing whitespace.",
+          "status": "verified",
+          "claims": {
+            "payloadLimit": {
+              "statement": "An UpdateKeys request can have 50 keys or a payload of 3 MB, whichever is reached first.",
+              "provider": ["S93"]
+            },
+            "largerAccepted": {
+              "statement": "UpdateKeys accepted a body of 3,145,729 bytes with one small pair. The rest was whitespace after the JSON.",
+              "tests": ["T28"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": ["PutKey", "UpdateKeys"],
+          "dependsOn": {
+            "calls": ["DescribeKeyValueStore"],
+            "claims": {
+              "fromDescribe": {
+                "statement": "If-Match is the current version of the store, which DescribeKeyValueStore returns.",
+                "provider": ["S34"],
+                "tests": ["T14"]
+              },
+              "othersRefused": {
+                "statement": "Writes without an ETag, with a malformed ETag or with a stale ETag were refused.",
+                "tests": ["T14"]
+              }
+            }
+          }
+        },
+        {
+          "oneOfCalls": ["DescribeKeyValueStore"],
+          "when": "You don't have the current ETag, such as from the previous write."
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "claims": {
+          "documentedReplace": {
+            "statement": "PutKey creates a pair, or replaces the value of an existing key.",
+            "provider": ["S74", "S90"],
+            "tests": ["T5"]
+          },
+          "batchReplaced": {
+            "statement": "UpdateKeys with an existing key and another value replaced the value.",
+            "tests": ["T11"]
+          },
+          "sameKept": {
+            "statement": "PutKey and UpdateKeys with the key and value that were already stored succeeded and left the pair as it was.",
+            "tests": ["T16"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "readAtOnce": {
+            "statement": "GetKey, ListKeys and DescribeKeyValueStore showed each of 16 PutKey writes right after it.",
+            "tests": ["T5"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "TestFunction can still read the old value after GetKey returns the new value. Functions pick up changes without republishing.",
+          "status": "verified",
+          "claims": {
+            "edgePropagation": {
+              "statement": "Updates take time to reach the edge. The time of the last sync that `meta()` returns doesn't include it.",
+              "provider": ["S94"]
+            },
+            "noRepublish": {
+              "statement": "After pairs change, the store doesn't have to be associated again and the function doesn't have to be republished.",
+              "provider": ["S95"],
+              "tests": ["T29"]
+            },
+            "oldValueRead": {
+              "statement": "TestFunction read the old value after GetKey had returned the new one. It later read the new value, and the function hadn't been updated.",
+              "tests": ["T29"]
+            }
+          }
+        },
+        {
+          "behaviour": "Write required keys before publishing a function. Its `get()` call fails for missing keys.",
+          "status": "verified",
+          "claims": {
+            "documentedError": {
+              "statement": "`get()` returns an error when the key doesn't exist in the store.",
+              "provider": ["S96"],
+              "tests": ["T29"]
+            },
+            "observed": {
+              "statement": "`get()` failed with `KeyNotFound` for a key that hadn't been put.",
+              "tests": ["T29"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": ["GetKey"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": ["PutKey", "UpdateKeys"],
+          "dependsOn": {
+            "calls": ["DescribeKeyValueStore"],
+            "claims": {
+              "fromDescribe": {
+                "statement": "If-Match is the current version of the store, which DescribeKeyValueStore returns.",
+                "provider": ["S34"],
+                "tests": ["T14"]
+              },
+              "othersRefused": {
+                "statement": "Writes without an ETag, with a malformed ETag or with a stale ETag were refused.",
+                "tests": ["T14"]
+              }
+            }
+          }
+        },
+        {
+          "oneOfCalls": ["DescribeKeyValueStore"],
+          "when": "You don't have the current ETag, such as from the previous write."
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "readAtOnce": {
+            "statement": "GetKey, ListKeys and DescribeKeyValueStore showed each of 16 PutKey writes right after it.",
+            "tests": ["T5"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "At capacity, combine deletes and puts in UpdateKeys. Only the final size counts.",
+          "status": "verified",
+          "claims": {
+            "swapAtLimit": {
+              "statement": "In a store that was full, a put and a delete of pairs of the same size succeeded in one UpdateKeys call. A similar call, whose new key was one character longer, was refused for exceeding the limit.",
+              "tests": ["T30"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": ["DescribeKeyValueStore"],
+          "when": "You don't have the current ETag, such as from the previous write."
+        },
+        {
+          "oneOfCalls": ["DeleteKey", "UpdateKeys"],
+          "dependsOn": {
+            "calls": ["DescribeKeyValueStore"],
+            "claims": {
+              "fromDescribe": {
+                "statement": "If-Match is the current version of the store, which DescribeKeyValueStore returns.",
+                "provider": ["S34"],
+                "tests": ["T14"]
+              },
+              "othersRefused": {
+                "statement": "Writes without an ETag, with a malformed ETag or with a stale ETag were refused.",
+                "tests": ["T14"]
+              }
+            }
+          }
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "goneAtOnce": {
+            "statement": "GetKey and ListKeys no longer found a pair right after DeleteKey.",
+            "tests": ["T5"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A deleted key can be written again immediately.",
+          "status": "verified",
+          "claims": {
+            "writtenAgain": {
+              "statement": "PutKey put the same key again right after DeleteKey had removed it, and the reads returned the new value.",
+              "tests": ["T5"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": ["ListKeys"]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "AccessDeniedException",
+      "kind": "permission",
+      "status": 403,
+      "everyCall": {
+        "claims": {
+          "modelledForAll": {
+            "statement": "Each of the six calls can fail with AccessDeniedException and status 403.",
+            "provider": ["S97", "S98"],
+            "tests": ["T20"]
+          }
+        }
+      },
+      "claims": {
+        "modelled": {
+          "statement": "Each of the six calls can fail with AccessDeniedException and status 403.",
+          "provider": ["S97", "S98"],
+          "tests": ["T20"]
+        },
+        "observed": {
+          "statement": "Calls without a matching policy failed with AccessDeniedException and status 403.",
+          "tests": ["T20"]
+        }
+      }
+    },
+    {
+      "code": "ResourceNotFoundException",
+      "kind": "not found",
+      "status": 404,
+      "everyCall": {
+        "claims": {
+          "modelledForAll": {
+            "statement": "Each of the six calls can fail with ResourceNotFoundException and status 404.",
+            "provider": ["S7", "S98"],
+            "tests": ["T1"]
+          }
+        }
+      },
+      "claims": {
+        "modelled": {
+          "statement": "Each of the six calls can fail with ResourceNotFoundException and status 404.",
+          "provider": ["S7", "S98"],
+          "tests": ["T1"]
+        },
+        "absentStore": {
+          "statement": "Calls for a store that didn't exist failed with ResourceNotFoundException and status 404.",
+          "tests": ["T1"]
+        },
+        "absentKey": {
+          "statement": "GetKey failed with ResourceNotFoundException and status 404 for a key that had been deleted.",
+          "tests": ["T5"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A missing store returns `No such Key-Value-Store exists`. GetKey returns `No such Key exists` for a missing key.",
+          "status": "verified",
+          "claims": {
+            "storeMessage": {
+              "statement": "For a store that didn't exist, the message was `No such Key-Value-Store exists`.",
+              "tests": ["T1"]
+            },
+            "keyMessage": {
+              "statement": "For a key that didn't exist, GetKey gave the message `No such Key exists`.",
+              "tests": ["T5"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "ConflictException",
+      "kind": "refused",
+      "reason": "The store is still importing, its import failed, or it was just deleted.",
+      "status": 409,
+      "message": "Key-Value-Store was not in expected state",
+      "everyCall": {
+        "claims": {
+          "modelledForAll": {
+            "statement": "Each of the six calls can fail with ConflictException and status 409.",
+            "provider": ["S99", "S98"],
+            "tests": ["T22"]
+          }
+        }
+      },
+      "claims": {
+        "documentedMeaning": {
+          "statement": "ConflictException means that the resource isn't in the expected state.",
+          "provider": ["S51"]
+        },
+        "modelled": {
+          "statement": "Each of the six calls can fail with ConflictException and status 409.",
+          "provider": ["S99", "S98"],
+          "tests": ["T22"]
+        },
+        "duringImport": {
+          "statement": "While an import of 4,500 pairs ran, all six calls answered ConflictException. CloudFront reported PROVISIONING right after them.",
+          "tests": ["T22"]
+        },
+        "afterDelete": {
+          "statement": "DescribeKeyValueStore answered ConflictException with this message for a store that had just been deleted. The other calls answered ResourceNotFoundException.",
+          "tests": ["T2"]
+        },
+        "afterFailedImport": {
+          "statement": "GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys failed with ConflictException and this message for a store whose import had failed. DescribeKeyValueStore succeeded.",
+          "tests": ["T31"]
+        },
+        "importEnds": {
+          "statement": "While an import ran, the calls failed with this error. After the import, the store could be described.",
+          "tests": ["T22"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "code": "ValidationException",
+      "kind": "refused",
+      "reason": "The pairs have changed since the ETag was read, or the ETag isn't valid.",
+      "status": 400,
+      "message": "Pre-Condition failed during update of Key-Value-Store",
+      "calls": ["PutKey", "DeleteKey", "UpdateKeys"],
+      "claims": {
+        "modelled": {
+          "statement": "PutKey, DeleteKey and UpdateKeys can fail with ValidationException and status 400.",
+          "provider": ["S100", "S101"],
+          "tests": ["T14"]
+        },
+        "staleRefused": {
+          "statement": "A write with a stale ETag fails with a ValidationException whose message contains `Pre-Condition failed`.",
+          "thirdParty": ["S102"],
+          "tests": ["T14"]
+        },
+        "malformedRefused": {
+          "statement": "The three writes failed with the same error for an empty string, `bogus`, `*` and the current ETag in quotes.",
+          "tests": ["T14"]
+        }
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "claims": {
+          "unchanged": {
+            "statement": "After writes with wrong ETags were refused, the ETag was the same as before.",
+            "tests": ["T14"]
+          },
+          "losersNotApplied": {
+            "statement": "Of three concurrent PutKey calls with different keys, one succeeded, and the store then had exactly one pair.",
+            "tests": ["T15"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A malformed ETag can trigger this error even when the store is missing.",
+          "status": "verified",
+          "claims": {
+            "sameAnswer": {
+              "statement": "Stale and malformed ETags gave the same code, status and message.",
+              "tests": ["T14"]
+            },
+            "checkedBeforeStore": {
+              "statement": "Writes with the ETag `bogus` gave this error for a store that didn't exist. With a well-formed ETag, they answered ResourceNotFoundException.",
+              "tests": ["T1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "ValidationException",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["ListKeys", "PutKey", "DeleteKey", "UpdateKeys"],
+      "claims": {
+        "modelled": {
+          "statement": "ListKeys, PutKey, DeleteKey and UpdateKeys can fail with ValidationException and status 400.",
+          "provider": ["S100", "S101"],
+          "tests": ["T14", "T7", "T11", "T25"]
+        },
+        "putWithoutValue": {
+          "statement": "PutKey failed with ValidationException and status 400 without a value.",
+          "tests": ["T7"]
+        },
+        "updateWithoutValue": {
+          "statement": "UpdateKeys failed with ValidationException and status 400 for a put without a value.",
+          "tests": ["T7"]
+        },
+        "updateWithoutKey": {
+          "statement": "UpdateKeys failed with ValidationException and status 400 for a put and for a delete without a key.",
+          "tests": ["T7"]
+        },
+        "onMissingVersion": {
+          "statement": "PutKey, DeleteKey and UpdateKeys failed with ValidationException and status 400 without If-Match.",
+          "tests": ["T14"]
+        },
+        "updateRepeatedKey": {
+          "statement": "UpdateKeys failed with ValidationException and status 400 for a repeated key.",
+          "tests": ["T11"]
+        },
+        "updateWithoutChanges": {
+          "statement": "UpdateKeys failed with ValidationException and status 400 for a request without changes.",
+          "tests": ["T11"]
+        },
+        "listPageSize": {
+          "statement": "ListKeys failed with ValidationException and status 400 for page sizes of 0, -1 and 51.",
+          "tests": ["T25"]
+        },
+        "listToken": {
+          "statement": "ListKeys failed with ValidationException and status 400 for the token `bogus` and for a token of another store.",
+          "tests": ["T25"]
+        }
+      }
+    },
+    {
+      "code": "ServiceQuotaExceededException",
+      "kind": "quota",
+      "status": 402,
+      "calls": ["PutKey", "DeleteKey", "UpdateKeys"],
+      "claims": {
+        "modelled": {
+          "statement": "PutKey and UpdateKeys can fail with ServiceQuotaExceededException and status 402.",
+          "provider": ["S103", "S104"],
+          "tests": ["T8", "T27", "T30"]
+        },
+        "modelledForDelete": {
+          "statement": "DeleteKey can fail with ServiceQuotaExceededException and status 402.",
+          "provider": ["S103", "S104"]
+        },
+        "pairTooLarge": {
+          "statement": "PutKey and UpdateKeys failed with ServiceQuotaExceededException and status 402 for keys and values that were too long.",
+          "tests": ["T8"]
+        },
+        "tooManyChanges": {
+          "statement": "UpdateKeys failed with ServiceQuotaExceededException and status 402 for 51 changes.",
+          "tests": ["T27"]
+        },
+        "storeTooLarge": {
+          "statement": "PutKey and UpdateKeys failed with ServiceQuotaExceededException and status 402 when the store would have been too large.",
+          "tests": ["T30"]
+        }
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "claims": {
+          "etagStillValid": {
+            "statement": "After requests with 51 changes were refused, the ETag from before them was still accepted.",
+            "tests": ["T27"]
+          },
+          "swapNotApplied": {
+            "statement": "After a put and a delete that would have exceeded the store limit were refused, the pair to delete was still there.",
+            "tests": ["T30"]
+          }
+        }
+      }
+    },
+    {
+      "code": "InternalServerException",
+      "kind": "unknown",
+      "status": 500,
+      "message": "Internal Server Error occured",
+      "everyCall": {
+        "claims": {
+          "modelledForAll": {
+            "statement": "The API model lists InternalServerException, with status 500, for each of the six calls.",
+            "provider": ["S105", "S98"]
+          }
+        }
+      },
+      "claims": {
+        "modelled": {
+          "statement": "PutKey, DeleteKey and UpdateKeys can fail with InternalServerException and status 500.",
+          "provider": ["S105", "S98"],
+          "tests": ["T9"]
+        },
+        "modelledForReads": {
+          "statement": "DescribeKeyValueStore, GetKey and ListKeys can fail with InternalServerException and status 500.",
+          "provider": ["S105", "S98"]
+        },
+        "observed": {
+          "statement": "PutKey, DeleteKey and UpdateKeys with a put failed with this InternalServerException error for a key of one space and a key of one line break.",
+          "tests": ["T9"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "For a single space or line break, PutKey, DeleteKey and an UpdateKeys put failed without changing the pairs or ETag.",
+          "status": "verified",
+          "claims": {
+            "refused": {
+              "statement": "PutKey, DeleteKey and UpdateKeys with a put failed with this InternalServerException error for a key of one space and a key of one line break.",
+              "tests": ["T9"]
+            },
+            "notApplied": {
+              "statement": "After these writes failed, the pairs and the ETag were unchanged.",
+              "tests": ["T9"]
+            },
+            "retryFails": {
+              "statement": "Repeating the write with the same key gives the same error."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "InvalidSignatureException",
+      "kind": "unknown",
+      "status": 403,
+      "calls": ["GetKey"],
+      "missingFromApiModel": true,
+      "claims": {
+        "notInModel": {
+          "statement": "The API model doesn't list InvalidSignatureException for GetKey.",
+          "provider": ["S56"]
+        },
+        "observed": {
+          "statement": "GetKey failed with InvalidSignatureException and status 403 for the keys `.` and `..`.",
+          "tests": ["T13"]
+        },
+        "credentialsValid": {
+          "statement": "The same client could write and list the keys `.` and `..` with UpdateKeys and ListKeys.",
+          "tests": ["T13"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "kind": "invalid input",
+      "status": 404,
+      "calls": ["PutKey", "DeleteKey"],
+      "missingFromApiModel": true,
+      "claims": {
+        "notInModel": {
+          "statement": "The API model gives status 404 only to ResourceNotFoundException.",
+          "provider": ["S106"]
+        },
+        "dotKeys": {
+          "statement": "PutKey and DeleteKey failed with status 404 for the keys `.` and `..`.",
+          "tests": ["T13"]
+        },
+        "emptyKey": {
+          "statement": "PutKey and DeleteKey failed with status 404 for an empty key.",
+          "tests": ["T10"]
+        },
+        "keyInPath": {
+          "statement": "Key is part of the request path of PutKey and DeleteKey.",
+          "provider": ["S107"]
+        },
+        "pathChanged": {
+          "statement": "These keys change the path of the request, which causes the error."
+        },
+        "xmlBody": {
+          "statement": "The body of the answer is XML without an error code, which the SDK can't parse. A comment in the test says so, but the test doesn't check the body."
+        }
+      },
+      "notes": []
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "keys and values in a store",
+      "max": "5,242,880 UTF-16 code units",
+      "error": {
+        "code": "ServiceQuotaExceededException",
+        "kind": "quota",
+        "message": "Limit exceeded: Maximum size of an individual key value store"
+      },
+      "claims": {
+        "documentedMaximum": {
+          "statement": "A store can have up to 5 MB.",
+          "provider": ["S108"]
+        },
+        "enforcedInCodeUnits": {
+          "statement": "A store filled mostly with two-byte letters accepted 5,242,880 UTF-16 code units of keys and values and refused one more.",
+          "tests": ["T30"]
+        }
+      },
+      "conflicts": [
+        {
+          "between": ["documentedMaximum", "enforcedInCodeUnits"],
+          "reason": "The store had about 10 MB in UTF-8, twice the documented size, before a write was refused."
+        }
+      ]
+    },
+    {
+      "scope": "call",
+      "measure": "puts and deletes in an UpdateKeys request",
+      "max": "50 in total",
+      "error": {
+        "code": "ServiceQuotaExceededException",
+        "kind": "quota",
+        "message": "Limit exceeded: Maximum key values pairs that you can update in a single API request"
+      },
+      "claims": {
+        "documentedMaximum": {
+          "statement": "An UpdateKeys request can have up to 50 keys.",
+          "provider": ["S93"],
+          "tests": ["T27"]
+        },
+        "payloadMaximum": {
+          "statement": "An UpdateKeys request can have a payload of up to 3 MB.",
+          "provider": ["S93"]
+        },
+        "enforced": {
+          "statement": "UpdateKeys accepted 50 puts, and 25 puts with 25 deletes. It refused 51 puts, and 26 puts with 25 deletes.",
+          "tests": ["T27"]
+        }
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+      "name": "Every call reports a store that never existed as not found, but a write with a malformed ETag is refused for the ETag first",
+      "verifiedAt": "2026-12-21"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+      "name": "Once its store is deleted, a pair can't be read or written, and DescribeKeyValueStore answers ConflictException for at least a minute",
+      "verifiedAt": "2026-12-21"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+      "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+      "verifiedAt": "2026-12-21"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+      "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+      "verifiedAt": "2026-12-21"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+      "name": "PutKey adds or replaces a pair, DeleteKey removes it, and each write shows in every read by ARN at once",
+      "verifiedAt": "2026-12-21"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+      "name": "The SDK refuses a KvsARN that isn't the ARN of a KeyValueStore, without a call",
+      "verifiedAt": "2026-12-21"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+      "name": "Writes refuse a missing key or value",
+      "verifiedAt": "2026-12-21"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/limits.test.ts",
+      "name": "Keys have up to 512 and values up to 1,024 UTF-16 code units, in single and batch writes",
+      "verifiedAt": "2026-12-21"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+      "name": "Every write answers a key of only whitespace with InternalServerException and applies nothing",
+      "verifiedAt": "2026-12-21"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+      "name": "An empty key is refused by the writes, and GetKey succeeds with an answer that has none of its fields",
+      "verifiedAt": "2026-12-21"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+      "name": "UpdateKeys applies puts and deletes together, and refuses a repeated key without applying the rest",
+      "verifiedAt": "2026-12-21"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+      "name": "Keys and values keep case, spaces, path and escape characters, control characters and Unicode form",
+      "verifiedAt": "2026-12-21"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+      "name": "The keys . and .. can be written, listed and deleted only with UpdateKeys and ListKeys",
+      "verifiedAt": "2026-12-21"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+      "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+      "verifiedAt": "2026-12-21"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+      "name": "The ETag covers the whole store, so of concurrent writes to different keys only one is applied",
+      "verifiedAt": "2026-12-21"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+      "name": "Writing the same value again with PutKey or UpdateKeys and restoring earlier pairs give new ETags, so a write can't be repeated with its ETag",
+      "verifiedAt": "2026-12-21"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+      "name": "Deleting an absent key succeeds and keeps the ETag, alone or in a batch",
+      "verifiedAt": "2026-12-21"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+      "name": "Two new stores have the same ETag after one batch of different pairs each, and one store accepts the ETag of the other",
+      "verifiedAt": "2026-12-21"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+      "name": "A source with an oversized key or value is accepted, then the store stays in IMPORT_FAILURE without pairs and keeps its name",
+      "verifiedAt": "2026-12-21"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+      "name": "Each call needs its own action on the store's ARN with the Id",
+      "verifiedAt": "2026-12-21"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+      "name": "Writes to keys leave the store's own ETag and LastModifiedTime unchanged",
+      "verifiedAt": "2026-12-21"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+      "name": "While a large import runs, every call answers ConflictException",
+      "verifiedAt": "2026-12-21"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+      "name": "Pairs can be read and written once DescribeKeyValueStore by ARN is READY, while CloudFront still reports PROVISIONING, with or without an import",
+      "verifiedAt": "2026-12-21"
+    },
+    "T24": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
+      "name": "ListKeys returns pairs in key order, 10 a page by default and up to 50, with a token that reads later changes",
+      "verifiedAt": "2026-12-21"
+    },
+    "T25": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
+      "name": "ListKeys refuses a page size outside 1 to 50, a malformed token and a token of another store",
+      "verifiedAt": "2026-12-21"
+    },
+    "T26": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+      "name": "UpdateKeys puts and deletes pairs for a principal that is denied PutKey and DeleteKey, and can continue from the ETag it returns",
+      "verifiedAt": "2026-12-21"
+    },
+    "T27": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/limits.test.ts",
+      "name": "UpdateKeys takes 50 puts and deletes in total, and refuses 51 without applying any",
+      "verifiedAt": "2026-12-21"
+    },
+    "T28": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/limits.test.ts",
+      "name": "UpdateKeys accepts a request body over the documented 3 MB",
+      "verifiedAt": "2026-12-21"
+    },
+    "T29": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/function-read.test.ts",
+      "name": "TestFunction goes on reading the previous value for a while after GetKey returns a new one, then reads it without an update of the function",
+      "verifiedAt": "2026-12-21"
+    },
+    "T30": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/limits.test.ts",
+      "name": "A store has up to 5,242,880 UTF-16 code units of keys and values, counted after a batch's deletes",
+      "verifiedAt": "2026-12-21"
+    },
+    "T31": {
+      "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+      "name": "A store whose import failed refuses every call on its pairs with ConflictException",
+      "verifiedAt": "2026-12-21"
+    }
+  },
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "DescribeKeyValueStoreRequest, KvsARN, required",
+        "S2": "GetKeyRequest, KvsARN, required",
+        "S3": "ListKeysRequest, KvsARN, required",
+        "S4": "PutKeyRequest, KvsARN, required",
+        "S5": "DeleteKeyRequest, KvsARN, required",
+        "S6": "UpdateKeysRequest, KvsARN, required",
+        "S7": "ResourceNotFoundException, httpError",
+        "S8": "PutKey and UpdateKeys, errors",
+        "S10": "KvsARN, length",
+        "S14": "CloudFrontKeyValueStore, endpointRuleSet",
+        "S15": "GetKeyRequest, Key, required",
+        "S16": "PutKeyRequest, Key, required",
+        "S17": "DeleteKeyRequest, Key, required",
+        "S18": "PutKeyRequestListItem and DeleteKeyRequestListItem, Key, required",
+        "S19": "Key, length",
+        "S22": "PutKeyRequestListItem, Key",
+        "S23": "DeleteKeyRequestListItem, Key",
+        "S24": "PutKeyRequestsList and DeleteKeyRequestsList, uniqueItems",
+        "S25": "GetKeyResponse, members, required",
+        "S26": "PutKeyRequest, Value, required",
+        "S27": "PutKeyRequestListItem, Value, required",
+        "S30": "Value",
+        "S31": "PutKeyRequest, IfMatch, required",
+        "S32": "DeleteKeyRequest, IfMatch, required",
+        "S33": "UpdateKeysRequest, IfMatch, required",
+        "S34": "PutKeyRequest, DeleteKeyRequest and UpdateKeysRequest, IfMatch, documentation",
+        "S35": "DescribeKeyValueStoreResponse, ETag",
+        "S38": "DescribeKeyValueStoreResponse, TotalSizeInBytes",
+        "S44": "DescribeKeyValueStore, errors",
+        "S51": "ConflictException, documentation",
+        "S54": "GetKeyResponse, ItemCount",
+        "S55": "GetKeyResponse, TotalSizeInBytes",
+        "S56": "GetKey, errors",
+        "S57": "GetKeyRequest, members",
+        "S58": "GetKeyResponse, members",
+        "S61": "ListKeysRequest, NextToken, documentation",
+        "S62": "ListKeysRequest, MaxResults, default and range",
+        "S63": "ListKeysResponse, NextToken, documentation",
+        "S64": "ListKeysRequest, members",
+        "S66": "ListKeysResponse and ListKeysResponseListItem, members",
+        "S68": "PutKeyResponse, ItemCount",
+        "S69": "PutKeyResponse, TotalSizeInBytes",
+        "S71": "PutKeyRequest, members",
+        "S72": "PutKeyResponse, members",
+        "S76": "DeleteKeyResponse, ItemCount",
+        "S77": "DeleteKeyResponse, TotalSizeInBytes",
+        "S78": "DeleteKeyRequest, members",
+        "S79": "DeleteKeyResponse, members",
+        "S83": "DeleteKeyRequestListItem, Key, required",
+        "S84": "UpdateKeysResponse, ItemCount",
+        "S85": "UpdateKeysResponse, TotalSizeInBytes",
+        "S86": "UpdateKeysRequest, members",
+        "S87": "UpdateKeysResponse, members",
+        "S91": "UpdateKeysRequest, Puts and Deletes",
+        "S97": "AccessDeniedException, httpError",
+        "S98": "DescribeKeyValueStore, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
+        "S99": "ConflictException, httpError",
+        "S100": "ValidationException, httpError",
+        "S101": "ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
+        "S103": "ServiceQuotaExceededException, httpError",
+        "S104": "PutKey, DeleteKey and UpdateKeys, errors",
+        "S105": "InternalServerException, httpError",
+        "S106": "PutKey and DeleteKey, errors; ResourceNotFoundException, httpError",
+        "S107": "PutKey and DeleteKey, http; PutKeyRequest and DeleteKeyRequest, Key, httpLabel"
+      }
+    },
+    {
+      "url": "https://github.com/alchemy-run/alchemy/blob/dcfcb24b3ada848ae54df54cbb72deee9a065b05/packages/aws/src/CloudFront/KvRoutesUpdate.ts",
+      "basis": "implementation",
+      "locations": {
+        "S9": "Lines 295–296, comment on ConflictException"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_kvs_DescribeKeyValueStore.html",
+      "basis": "specification",
+      "locations": {
+        "S11": "URI Request Parameters, KvsARN, Length Constraints",
+        "S37": "Response Elements, ItemCount",
+        "S39": "Response Elements, TotalSizeInBytes",
+        "S40": "Response Elements, LastModified",
+        "S43": "Response Elements, FailureReason",
+        "S45": "URI Request Parameters",
+        "S46": "Response Elements",
+        "S52": "Errors, ConflictException"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-kvp.html",
+      "basis": "specification",
+      "locations": {
+        "S12": "Work with key-value pairs (API), Get a reference to a key value store",
+        "S36": "About the CloudFront KeyValueStore, Notes",
+        "S49": "About the CloudFront KeyValueStore",
+        "S90": "Change key-value pairs in a key value store"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-create.html",
+      "basis": "specification",
+      "locations": {
+        "S13": "Create a key value store, API, operation response"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_kvs_PutKey.html",
+      "basis": "specification",
+      "locations": {
+        "S20": "URI Request Parameters, Key, Length Constraints",
+        "S70": "Response Elements, TotalSizeInBytes",
+        "S73": "Response Elements",
+        "S74": "Introduction"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S21": "Quotas on key value stores, Maximum size of a key in a key-value pair",
+        "S28": "Quotas on key value stores, Maximum size of the value in a key-value pair",
+        "S93": "Quotas on key value stores, Maximum key values pairs that you can update in a single API request",
+        "S108": "Quotas on key value stores, Maximum size of an individual key value store"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions.html",
+      "basis": "specification",
+      "locations": {
+        "S29": "Supported formats for values"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-kvp.html",
+      "basis": "example",
+      "locations": {
+        "S41": "Work with key-value pairs (AWS CLI), Describe a key value store"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
+      "basis": "example",
+      "locations": {
+        "S42": "DescribeKeyValueStore, examples"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront-keyvaluestore.html",
+      "basis": "specification",
+      "locations": {
+        "S47": "API operations defined by Amazon CloudFront KeyValueStore, DescribeKeyValueStore",
+        "S48": "Resource types defined by Amazon CloudFront KeyValueStore, key-value-store",
+        "S60": "API operations defined by Amazon CloudFront KeyValueStore, GetKey",
+        "S67": "API operations defined by Amazon CloudFront KeyValueStore, ListKeys",
+        "S75": "API operations defined by Amazon CloudFront KeyValueStore, PutKey",
+        "S82": "API operations defined by Amazon CloudFront KeyValueStore, DeleteKey",
+        "S92": "API operations defined by Amazon CloudFront KeyValueStore, UpdateKeys"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_DescribeKeyValueStore.html",
+      "basis": "specification",
+      "locations": {
+        "S50": "URI Request Parameters, Name"
+      }
+    },
+    {
+      "url": "https://github.com/alchemy-run/alchemy/blob/dcfcb24b3ada848ae54df54cbb72deee9a065b05/packages/aws/src/CloudFront/common.ts",
+      "basis": "implementation",
+      "locations": {
+        "S53": "Lines 18–49, isKvsNotReady and retryForKvsReadiness",
+        "S102": "Lines 55–56, isKvsPreconditionFailed"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_kvs_GetKey.html",
+      "basis": "specification",
+      "locations": {
+        "S59": "Response Syntax"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_kvs_ListKeys.html",
+      "basis": "specification",
+      "locations": {
+        "S65": "URI Request Parameters"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_kvs_DeleteKey.html",
+      "basis": "specification",
+      "locations": {
+        "S80": "Response Elements",
+        "S81": "Introduction"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_kvs_UpdateKeys.html",
+      "basis": "specification",
+      "locations": {
+        "S88": "Response Elements",
+        "S89": "Introduction"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/functions-custom-methods.html",
+      "basis": "specification",
+      "locations": {
+        "S94": "meta() method, lastUpdatedDateTime",
+        "S96": "get() method, Error handling"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-associate.html",
+      "basis": "specification",
+      "locations": {
+        "S95": "Associate a key value store with a function, Notes"
+      }
+    }
+  ]
+}

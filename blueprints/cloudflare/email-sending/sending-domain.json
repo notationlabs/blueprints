@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/email-sending/sending-domain",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "Cloudflare",
   "service": "Email Sending",
   "name": "SendingDomain",
@@ -14,27 +14,21 @@
         "fields": ["zone_id", "name"],
         "via": "list",
         "unique": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-              "name": "a create in upper case stores the name in lower case, and a second create of the name is refused",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "lookup": {
+            "statement": "An enabled domain name is unique within the zone.",
+            "tests": ["T1"]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a DELETE removes the domain, every later call on its tag is refused, and a new create gives another tag",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "immediate": {
+          "statement": "The deleted domain name could be reused immediately.",
+          "tests": ["T2"]
+        }
       }
     },
     "notes": []
@@ -60,7 +54,7 @@
     },
     {
       "name": "tag",
-      "description": "The domain's identifier. Every response also has it as `id`, which the API model doesn't list.",
+      "description": "The domain's identifier. Every response also has it as `id`, which the API model doesn't list. Recreating a deleted domain gives it a new tag.",
       "type": "string",
       "role": "output",
       "returnedBy": [
@@ -69,25 +63,17 @@
         "GET /zones/{zone_id}/email/sending/subdomains",
         "PATCH /zones/{zone_id}/email/sending/subdomains/{subdomain_id}"
       ],
-      "notes": [
-        {
-          "behaviour": "A domain that is deleted and created again has another tag.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-                "name": "a DELETE removes the domain, every later call on its tag is refused, and a new create gives another tag",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+      "notes": [],
+      "claims": {
+        "newTag": {
+          "statement": "A domain that is deleted and created again has another tag.",
+          "tests": ["T2"]
         }
-      ]
+      }
     },
     {
       "name": "name",
-      "description": "The domain: the zone's name or a name below it.",
+      "description": "The domain: the zone's name or a name below it. The name is stored in lower case.",
       "type": "string",
       "role": "input",
       "setOnCreateBy": ["POST /zones/{zone_id}/email/sending/subdomains"],
@@ -104,16 +90,19 @@
           "error": {
             "code": "2007",
             "kind": "invalid input",
-            "message": "Invalid Input: {reason}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-                "name": "a create without a name, or with one outside the zone, relative or malformed, is refused",
-                "verifiedAt": "2026-12-19"
+            "message": "Invalid Input: {reason}",
+            "claims": {
+              "response": {
+                "statement": "Omitting `name` returned code 2007.",
+                "tests": ["T3"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "POST requires `name`.",
+              "tests": ["T3"]
+            }
           }
         }
       ],
@@ -123,26 +112,26 @@
           "error": {
             "code": "2007",
             "kind": "invalid input",
-            "message": "Invalid Input: {reason}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-                "name": "a create without a name, or with one outside the zone, relative or malformed, is refused",
-                "verifiedAt": "2026-12-19"
+            "message": "Invalid Input: {reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 2007.",
+                "tests": ["T3"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-                  "name": "a create without a name, or with one outside the zone, relative or malformed, is refused",
-                  "verifiedAt": "2026-12-19"
-                }
-              ]
+            "claims": {
+              "all": {
+                "statement": "Every call that sets `name` rejected this input.",
+                "tests": ["T3"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a relative name or a name outside the zone.",
+              "tests": ["T3"]
             }
           }
         },
@@ -151,26 +140,26 @@
           "error": {
             "code": "2007",
             "kind": "invalid input",
-            "message": "Invalid Input: {reason}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-                "name": "a create without a name, or with one outside the zone, relative or malformed, is refused",
-                "verifiedAt": "2026-12-19"
+            "message": "Invalid Input: {reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 2007.",
+                "tests": ["T3"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-                  "name": "a create without a name, or with one outside the zone, relative or malformed, is refused",
-                  "verifiedAt": "2026-12-19"
-                }
-              ]
+            "claims": {
+              "all": {
+                "statement": "Every call that sets `name` rejected this input.",
+                "tests": ["T3"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a malformed hostname containing a space.",
+              "tests": ["T3"]
             }
           }
         },
@@ -179,45 +168,37 @@
           "error": {
             "code": "2067",
             "kind": "refused",
-            "message": "Wildcard Email Sending is not enabled for this account"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-                "name": "a wildcard name is refused without the entitlement",
-                "verifiedAt": "2026-12-19"
+            "message": "Wildcard Email Sending is not enabled for this account",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 2067.",
+                "tests": ["T4"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-                  "name": "a wildcard name is refused without the entitlement",
-                  "verifiedAt": "2026-12-19"
-                }
-              ]
+            "claims": {
+              "all": {
+                "statement": "Every call that sets `name` rejected this input.",
+                "tests": ["T4"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a wildcard domain without the entitlement.",
+              "tests": ["T4"]
             }
           }
         }
       ],
-      "notes": [
-        {
-          "behaviour": "The name is stored in lower case.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-                "name": "a create in upper case stores the name in lower case, and a second create of the name is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+      "notes": [],
+      "claims": {
+        "lowercase": {
+          "statement": "Cloudflare stored the domain name in lowercase.",
+          "tests": ["T1"]
         }
-      ]
+      }
     },
     {
       "name": "enabled",
@@ -248,14 +229,11 @@
       ],
       "readWhenNeverSet": {
         "value": "true",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-              "name": "a create returns the domain with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `true` for `preview_enabled` when unset.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": []
@@ -276,14 +254,11 @@
       ],
       "readWhenNeverSet": {
         "value": "false",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-              "name": "a create returns the domain with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `false` for `drop_suppressed_recipients` when unset.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
@@ -435,44 +410,34 @@
         }
       ],
       "permission": "Email Sending Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a create returns the domain with its defaults, and the GET and the list return it at once",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "notes": [
-        {
-          "behaviour": "A create of a name whose domain is enabled is refused.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-                "name": "a create in upper case stores the name in lower case, and a second create of the name is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
-        },
         {
           "behaviour": "A create of a name whose domain is disabled enables it again.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/"
+          "claims": {
+            "reenable": {
+              "statement": "A create of a name whose domain is disabled enables it again.",
+              "provider": ["S2"]
+            }
           }
         },
         {
-          "behaviour": "No disabled domain was seen. A DELETE removes a domain without Email Routing, and only turns off one that has it.",
+          "behaviour": "Reactivation could not be tested because DELETE removed the domain without Email Routing. No disabled domain was available.",
           "status": "unverified",
           "testBlockedBy": "credentials-lack-permission",
           "testBlockReason": "Email Routing can't be set up with the test token."
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Create a sending domain with `POST /zones/{zone_id}/email/sending/subdomains`.",
+          "provider": ["S1"]
+        },
+        "observed": {
+          "statement": "POST returned the new domain.",
+          "tests": ["T5"]
+        }
+      }
     },
     {
       "name": "GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}",
@@ -564,33 +529,25 @@
         "error": {
           "code": "2033",
           "kind": "not found",
-          "message": "Subdomain not found"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-              "name": "every call on an unknown tag is refused",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-              "name": "a DELETE removes the domain, every later call on its tag is refused, and a new create gives another tag",
-              "verifiedAt": "2026-12-19"
+          "message": "Subdomain not found",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 2033.",
+              "tests": ["T6", "T2"]
             }
-          ]
+          }
         }
       },
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a create returns the domain with its defaults, and the GET and the list return it at once",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read a sending domain by tag with `GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}`.",
+          "provider": ["S3"]
+        },
+        "observed": {
+          "statement": "GET found the domain immediately.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -679,15 +636,15 @@
         }
       ],
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a create returns the domain with its defaults, and the GET and the list return it at once",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "List sending domains in the zone with `GET /zones/{zone_id}/email/sending/subdomains`.",
+          "provider": ["S4"]
+        },
+        "observed": {
+          "statement": "The list included the new domain.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -790,33 +747,29 @@
         "error": {
           "code": "2033",
           "kind": "not found",
-          "message": "Subdomain not found"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-              "name": "every call on an unknown tag is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Subdomain not found",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 2033.",
+              "tests": ["T6"]
             }
-          ]
+          }
         }
       },
       "permission": "Email Sending Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a PATCH changes the preference that it sends and keeps the other",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a PATCH without a preference, or with one of another type, is refused and changes nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Change sending preferences with `PATCH /zones/{zone_id}/email/sending/subdomains/{subdomain_id}`.",
+          "provider": ["S5"]
+        },
+        "observed": {
+          "statement": "PATCH kept omitted preferences.",
+          "tests": ["T7"]
+        },
+        "invalid": {
+          "statement": "PATCH left preferences unchanged after rejecting missing or mistyped input.",
+          "tests": ["T8"]
+        }
       }
     },
     {
@@ -873,33 +826,25 @@
         "error": {
           "code": "2033",
           "kind": "not found",
-          "message": "Subdomain not found"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-              "name": "every call on an unknown tag is refused",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-              "name": "a DELETE removes the domain, every later call on its tag is refused, and a new create gives another tag",
-              "verifiedAt": "2026-12-19"
+          "message": "Subdomain not found",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 2033.",
+              "tests": ["T6", "T2"]
             }
-          ]
+          }
         }
       },
       "permission": "Email Sending Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a DELETE removes the domain, every later call on its tag is refused, and a new create gives another tag",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Delete a sending domain with `DELETE /zones/{zone_id}/email/sending/subdomains/{subdomain_id}`.",
+          "provider": ["S6"]
+        },
+        "observed": {
+          "statement": "DELETE removed the domain without Email Routing.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -993,15 +938,15 @@
         }
       ],
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
-            "name": "a preview lists the records that a create would add and reports each as missing, and adds nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Preview the required DNS records with `POST /zones/{zone_id}/email/sending/subdomains/preview`.",
+          "provider": ["S7"]
+        },
+        "observed": {
+          "statement": "Preview listed the records creation would add.",
+          "tests": ["T9"]
+        }
       }
     },
     {
@@ -1083,28 +1028,25 @@
         "error": {
           "code": "2033",
           "kind": "not found",
-          "message": "Subdomain not found"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-              "name": "every call on an unknown tag is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Subdomain not found",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 2033.",
+              "tests": ["T6"]
             }
-          ]
+          }
         }
       },
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
-            "name": "a create adds three MX, an SPF and a DKIM record that are locked, and a DMARC record that isn't",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "List the DNS records for the domain with `GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/dns`.",
+          "provider": ["S8"]
+        },
+        "observed": {
+          "statement": "The list included the managed DNS records.",
+          "tests": ["T10"]
+        }
       }
     },
     {
@@ -1208,28 +1150,25 @@
         "error": {
           "code": "2033",
           "kind": "not found",
-          "message": "Subdomain not found"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-              "name": "every call on an unknown tag is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Subdomain not found",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 2033.",
+              "tests": ["T6"]
             }
-          ]
+          }
         }
       },
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
-            "name": "the status is ready once the records exist, and unconfigured without the DMARC record until the fix call adds it again",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Check DNS readiness with `GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/dns/status`.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "Removing DMARC changed the DNS status from ready to unconfigured.",
+          "tests": ["T11"]
+        }
       }
     },
     {
@@ -1317,38 +1256,38 @@
         "error": {
           "code": "2033",
           "kind": "not found",
-          "message": "Subdomain not found"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-              "name": "every call on an unknown tag is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Subdomain not found",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 2033.",
+              "tests": ["T6"]
             }
-          ]
+          }
         }
       },
       "permission": "Email Sending Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
-            "name": "the status is ready once the records exist, and unconfigured without the DMARC record until the fix call adds it again",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "The call is refused with 409 when the domain has MX records of another provider, or more than one SPF, DMARC or DKIM record.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/"
+          "claims": {
+            "repair": {
+              "statement": "The call is refused with 409 when the domain has MX records of another provider, or more than one SPF, DMARC or DKIM record.",
+              "provider": ["S11"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Repair the DNS records with `POST /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/dns`.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "Repair restored the missing DMARC record.",
+          "tests": ["T11"]
+        }
+      }
     },
     {
       "name": "GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/reputation/complaints",
@@ -1418,28 +1357,25 @@
         "error": {
           "code": "2033",
           "kind": "not found",
-          "message": "Subdomain not found"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-              "name": "every call on an unknown tag is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Subdomain not found",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 2033.",
+              "tests": ["T6"]
             }
-          ]
+          }
         }
       },
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-            "name": "the complaint count needs both ends of a window of at most seven days",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read the complaint count with `GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/reputation/complaints`.",
+          "provider": ["S12"]
+        },
+        "observed": {
+          "statement": "The call checked the date range.",
+          "tests": ["T12"]
+        }
       }
     }
   ],
@@ -1456,36 +1392,39 @@
         "error": {
           "code": "2040",
           "kind": "already exists",
-          "message": "Subdomain already exists"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-              "name": "a create in upper case stores the name in lower case, and a second create of the name is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Subdomain already exists",
+          "claims": {
+            "response": {
+              "statement": "Creating the enabled domain again returned code 2040.",
+              "tests": ["T1"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "duplicate": {
+            "statement": "Cloudflare refused to create an already enabled domain.",
+            "tests": ["T1"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-              "name": "a create returns the domain with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "The API returned the resource immediately after creation.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The first create in a zone also turns on Email Sending for the zone.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/"
+          "claims": {
+            "activation": {
+              "statement": "The first create in a zone also turns on Email Sending for the zone.",
+              "provider": ["S13"]
+            }
           }
         },
         {
@@ -1497,14 +1436,11 @@
         {
           "behaviour": "The create adds six DNS records: three MX records and an SPF record at `cf-bounce.{name}`, a DKIM record at `cf-bounce._domainkey.{name}` and a DMARC record at `_dmarc.{name}`. The DNS API refuses to delete the first five with code 1046. It can delete the DMARC record.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
-                "name": "a create adds three MX, an SPF and a DKIM record that are locked, and a DMARC record that isn't",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "records": {
+              "statement": "Creation added three MX records, SPF, DKIM and DMARC. The DNS API refused deletion of all except DMARC with 1046.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -1535,16 +1471,13 @@
       ],
       "notes": [
         {
-          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "behaviour": "An unknown zone can look like a permission failure. Check the zone ID as well as the token if you get HTTP 403 with code 10000.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/zone.test.ts",
-                "name": "the list of an unknown zone is refused as a missing permission",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "unknownZone": {
+              "statement": "The request for an unknown zone returned HTTP 403 with authentication error 10000.",
+              "tests": ["T13"]
+            }
           }
         }
       ]
@@ -1571,23 +1504,23 @@
       ],
       "notes": [
         {
-          "behaviour": "The DELETE leaves the DMARC record that the create added. The caller has to delete it through the DNS API.",
+          "behaviour": "DELETE removes the locked DNS records but leaves DMARC. Delete the DMARC record through the DNS API if you no longer need it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
-                "name": "a DELETE removes the locked records and leaves the DMARC record",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "dmarc": {
+              "statement": "Deleting the sending domain left the DMARC record in DNS.",
+              "tests": ["T14"]
+            }
           }
         },
         {
           "behaviour": "If Email Routing is active on the domain, the DELETE only turns sending off.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/"
+          "claims": {
+            "routing": {
+              "statement": "If Email Routing is active on the domain, the DELETE only turns sending off.",
+              "provider": ["S14"]
+            }
           }
         }
       ]
@@ -1630,14 +1563,11 @@
         "POST /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/dns",
         "GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/reputation/complaints"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-            "name": "every call on an unknown tag is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 2033 for an unknown tag.",
+          "tests": ["T6"]
+        }
       }
     },
     {
@@ -1649,19 +1579,15 @@
         "POST /zones/{zone_id}/email/sending/subdomains",
         "PATCH /zones/{zone_id}/email/sending/subdomains/{subdomain_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-            "name": "a create without a name, or with one outside the zone, relative or malformed, is refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a PATCH without a preference, or with one of another type, is refused and changes nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 422 with code 2007 for a missing or invalid domain name.",
+          "tests": ["T3"]
+        },
+        "patch": {
+          "statement": "PATCH without a preference returned HTTP 422 with code 2007.",
+          "tests": ["T8"]
+        }
       }
     },
     {
@@ -1670,25 +1596,19 @@
       "message": "Subdomain already exists",
       "status": 409,
       "calls": ["POST /zones/{zone_id}/email/sending/subdomains"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a create in upper case stores the name in lower case, and a second create of the name is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-              "name": "a create in upper case stores the name in lower case, and a second create of the name is refused",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 409 with code 2040 for a duplicate enabled domain.",
+          "tests": ["T1"]
         }
       }
     },
@@ -1698,16 +1618,13 @@
       "message": "Wildcard Email Sending is not enabled for this account",
       "status": 403,
       "calls": ["POST /zones/{zone_id}/email/sending/subdomains"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-            "name": "a wildcard name is refused without the entitlement",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "The account has no entitlement for wildcard domains."
+      "reason": "The account has no entitlement for wildcard domains.",
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 2067 for a wildcard without the entitlement.",
+          "tests": ["T4"]
+        }
+      }
     },
     {
       "code": "2003",
@@ -1717,14 +1634,11 @@
       "calls": [
         "PATCH /zones/{zone_id}/email/sending/subdomains/{subdomain_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-            "name": "a PATCH without a preference, or with one of another type, is refused and changes nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "PATCH with a string instead of a boolean preference returned HTTP 422 with code 2003.",
+          "tests": ["T8"]
+        }
       }
     },
     {
@@ -1735,14 +1649,11 @@
       "calls": [
         "GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/reputation/complaints"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
-            "name": "the complaint count needs both ends of a window of at most seven days",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 422 with code 2011 for an invalid complaint count window.",
+          "tests": ["T12"]
+        }
       }
     },
     {
@@ -1751,14 +1662,11 @@
       "message": "Authentication error",
       "status": 403,
       "calls": ["GET /zones/{zone_id}/email/sending/subdomains"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/sending-domain/zone.test.ts",
-            "name": "the list of an unknown zone is refused as a missing permission",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 10000 for an unknown zone.",
+          "tests": ["T13"]
+        }
       }
     }
   ],
@@ -1767,9 +1675,113 @@
       "scope": "resource",
       "measure": "Domains of one zone that Email Routing or Email Sending uses, with the zone's own name",
       "max": "30",
-      "proof": {
-        "source": "https://developers.cloudflare.com/email-service/platform/limits/"
+      "claims": {
+        "maximum": {
+          "statement": "Domains of one zone that Email Routing or Email Sending uses, with the zone's own name cannot exceed 30.",
+          "provider": ["S15"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/",
+      "basis": "specification",
+      "locations": {
+        "S1": "POST /zones/{zone_id}/email/sending/subdomains",
+        "S2": "Create a sending subdomain, disabled subdomains",
+        "S3": "GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}",
+        "S4": "GET /zones/{zone_id}/email/sending/subdomains",
+        "S5": "PATCH /zones/{zone_id}/email/sending/subdomains/{subdomain_id}",
+        "S6": "DELETE /zones/{zone_id}/email/sending/subdomains/{subdomain_id}",
+        "S7": "POST /zones/{zone_id}/email/sending/subdomains/preview",
+        "S8": "GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/dns",
+        "S9": "GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/dns/status",
+        "S10": "POST /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/dns",
+        "S11": "Fix DNS records, conflict responses",
+        "S12": "GET /zones/{zone_id}/email/sending/subdomains/{subdomain_id}/reputation/complaints",
+        "S13": "Create a sending subdomain, zone activation",
+        "S14": "Delete a sending subdomain with Email Routing enabled"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/email-service/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S15": "Domains of one zone that Email Routing or Email Sending uses, with the zone's own name"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
+      "name": "a create in upper case stores the name in lower case, and a second create of the name is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
+      "name": "a DELETE removes the domain, every later call on its tag is refused, and a new create gives another tag",
+      "verifiedAt": "2026-12-19"
+    },
+    "T3": {
+      "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
+      "name": "a create without a name, or with one outside the zone, relative or malformed, is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T4": {
+      "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
+      "name": "a wildcard name is refused without the entitlement",
+      "verifiedAt": "2026-12-19"
+    },
+    "T5": {
+      "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
+      "name": "a create returns the domain with its defaults, and the GET and the list return it at once",
+      "verifiedAt": "2026-12-19"
+    },
+    "T6": {
+      "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
+      "name": "every call on an unknown tag is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T7": {
+      "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
+      "name": "a PATCH changes the preference that it sends and keeps the other",
+      "verifiedAt": "2026-12-19"
+    },
+    "T8": {
+      "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
+      "name": "a PATCH without a preference, or with one of another type, is refused and changes nothing",
+      "verifiedAt": "2026-12-19"
+    },
+    "T9": {
+      "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
+      "name": "a preview lists the records that a create would add and reports each as missing, and adds nothing",
+      "verifiedAt": "2026-12-19"
+    },
+    "T10": {
+      "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
+      "name": "a create adds three MX, an SPF and a DKIM record that are locked, and a DMARC record that isn't",
+      "verifiedAt": "2026-12-19"
+    },
+    "T11": {
+      "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
+      "name": "the status is ready once the records exist, and unconfigured without the DMARC record until the fix call adds it again",
+      "verifiedAt": "2026-12-19"
+    },
+    "T12": {
+      "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
+      "name": "the complaint count needs both ends of a window of at most seven days",
+      "verifiedAt": "2026-12-19"
+    },
+    "T13": {
+      "path": "tests/cloudflare/email-sending/sending-domain/zone.test.ts",
+      "name": "the list of an unknown zone is refused as a missing permission",
+      "verifiedAt": "2026-12-19"
+    },
+    "T14": {
+      "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
+      "name": "a DELETE removes the locked records and leaves the DMARC record",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }

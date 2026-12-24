@@ -1,58 +1,178 @@
 ---
 name: writing-a-blueprint
-description: Author a service or update an individual resource blueprint.
+description: Write or update resource blueprints and verify their claims against the provider's API.
 ---
 
-For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <version>]`, then `pnpm install` and `pok preflight aws/<service> --region <region>`. Preflight checks identity and quotas.
+# Writing a blueprint
 
-For Cloudflare, use `pok scaffold cloudflare/<service> [path-prefix ...]`. Quote explicit OpenAPI prefixes when the service name is ambiguous or spans several routes. End a prefix in `$` to leave out its descendants. Check the selected paths with `pok discover`. Run `pok preflight cloudflare/<service>` with an account token or add `--user-token`. Only the reported reads have been tested.
+## Set up the service
 
-Read all sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
+Each blueprint describes a resource within a service. For example, the R2 service ID is `cloudflare/r2` and the bucket blueprint ID is `cloudflare/r2/bucket`.
 
-Verify first-party claims, because they are often wrong. Only trust a third-party claim once you have verified it.
+### Existing blueprints
 
-Draft the scope with `pok discover <provider>/<service> [operation]`. Give independently managed resources with their own keys separate blueprints.
-
-During scoping, identify and surface prerequisites for complete verification so they can be arranged while implementation proceeds.
-
-As lead, construct a behavioural oracle that captures everything a blueprint consumer needs to predict the observable behaviour of each resource. A consumer is a developer or tool using the blueprint to understand or interact with the resource.
-
-Ask the council to review the scope and oracle for anything missing, anything that shouldn't be there and anything that's wrong. Keep both current as you discover new information.
-
-Open each council member or reviewer interactively beside the lead in Rex. Use the lead's session and pane IDs. Choose the command for the requested model.
+Use `pok show <blueprint-id>` for an outline of a blueprint. The outline marks the items that have notes, disputed claims or rejected inputs. Open those items to read them.
 
 ```sh
-rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- claude --model "$model" "$prompt"
-rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- agy --model "$model" -i "$prompt"
-rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- codex -m "$model" -c "model_reasoning_effort=$effort" "$prompt"
+pok show cloudflare/r2/bucket                      ## outline
+pok show cloudflare/r2/bucket --field cors.rules   ## a field and the fields inside it
+pok show cloudflare/r2/bucket --operation delete   ## an operation's steps, waits and notes
+pok show aws/sqs/queue --call CreateQueue          ## a call
+pok show aws/sqs/queue --error QueueNameExists     ## the errors with this code
+pok show cloudflare/r2/bucket limits               ## a section
+pok show cloudflare/r2/bucket --full               ## the whole blueprint
+pok show aws/cloudfront/key-value-store @1            ## a claim group's statements and citation IDs
+pok show aws/cloudfront/key-value-store @1 --details  ## include the cited sources and tests
 ```
 
-Test consumer-visible behaviour where possible. Reuse existing evidence.
+### New blueprints
 
-Use one persistent lead for implementation by default. Check prerequisites before provisioning and follow [proving a behaviour](../proving-a-behaviour/SKILL.md) for live evidence.
+If a service is already registered in `services/<provider>/<service>.json`, you can skip to [define the scope](#define-the-scope).
 
-Use `pok show <blueprint-id>` for a compact view with citations. Append a section name or `--field <path>` to narrow it.
+For a new service, run `pok scaffold` using the [AWS](./aws.md) or [Cloudflare](./cloudflare.md) instructions. This creates the service file and a test helper at `tests/<provider>/<service>/helpers.ts`. When you subsequently run `pok discover`, the CLI reads the service file to locate the provider's API model.
 
-Write `blueprints/<provider>/<service>/<resource>.json` against `schema/index.d.ts`. Record each fact once in its schema property. Reserve notes for facts without a property and disclose assumptions and gaps. A missing property means unknown.
+## Define the scope
 
-Start at 1.0.0. Bump major for breaking changes to identity, fields or semantics, minor for new facts and patch for clarifications. Formatting alone needs no bump.
+Start tracking elapsed time and model usage for each [phase of the work](costs.md#phase-results).
 
-Use `--scope <service-or-blueprint-id>` with `pok generate` or `pok check` during development. Resource generation writes just the resource module.
+Run `pok discover <service-id>` to list the operations in the API model.
 
-Run `pok generate`, `pok format`, `pok check` and `pok coverage <provider>/<service> --evidence --run <name>` to reconcile citations against the final verification run. For Cloudflare, add `--openapi` to check model references and permission groups.
+Compare the list with the documented [AWS actions](./aws.md#check-the-actions) or [Cloudflare routes](./cloudflare.md#check-the-routes). If your task gives a path to the service's [extracts](../scoping-a-blueprint/SKILL.md#read-the-extracts), use those copies of the documentation.
 
-Assign each operation to its owning blueprint. Reference shared calls by `blueprintId` and `call`. Leave operations for unfinished resources visible and justify permanent exclusions in `services/<provider>/<service>.json`.
+Follow [Scoping a blueprint](../scoping-a-blueprint/SKILL.md) to draft the inventory of blueprints and a behavioural oracle for each. Get the [scope reviews](reviews.md#scope-review) before implementation.
 
-Reconcile the implementation against the final scope and behavioural oracle. Resolve discrepancies and fix defects uncovered during verification.
+## Write the blueprint
 
-For each claim that still relies on documentation or assumptions, consider how you could create the conditions needed to test it. Verify it live wherever feasible and explain what prevents verification of any remaining claims.
+Save each blueprint as `blueprints/<blueprint-id>.json`.
 
-When you consider the work complete, get an independent [review](../reviewing-a-blueprint/SKILL.md) before publication.
+Progressively add information to the blueprint, complying with the blueprint [schema](../../schema/index.d.ts).
 
-If Opus leads, use a separate Opus session for implementation review. Ask that reviewer to request a final review from Astra Medium once satisfied. The lead fixes and verifies findings from either reviewer, then returns the changes to the same Opus reviewer. Repeat with the same reviewers until Astra approves the final changes.
+### Fields and behaviour
 
-Append results only to the tables in `COST_CONTROL.md`. Record a multi-service batch as one run with one phase row. Only report size separately by service. Include all models, reviews and fixes. Use `pok cost --help` for comparable API cost estimates. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
+Record each fact only once.
 
-Split elapsed time and estimated USD by milestone. Scope ends when the lead settles the initial scope. Build and test ends when the first independent implementation review starts. Include all subsequent work through final verification in the last phase. Count concurrent time once and include each model's spend.
+You may omit schema-defined properties from the blueprint where the behaviour is unknown. For example, omitting `cannotClear` leaves open whether a caller can clear the field.
 
-For service size, count nonblank lines in the finished blueprint JSON files and separately in all TypeScript files under `tests/<provider>/<service>/`, including helpers. Exclude generated clients and package configuration.
+Keep a note only if it could change how a consumer manages the resource and the structured data does not already explain why. Give each note a status.
+
+| Status       | Contents of note                                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `verified`   | Cites the test or source that directly establishes the behaviour.                                              |
+| `assumed`    | Cites the partial evidence and explains what you inferred.                                                     |
+| `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `claims` and `appliesTo`. |
+
+#### Evidence for individual claims
+
+Record each claim on the object it describes. Separate claims when a source or test could support one and contradict another.
+
+For example, a provider may correctly document that a call requires an input but name the wrong error for omitting it. Cite the requirement on the `requiredBy` entry. Record the conflicting claims about the error on that entry's `error` object.
+
+Give each claim a key in `claims`. In `statement`, say what happens and under which conditions.
+
+At the root of the blueprint, group `sources` by URL and basis. Give each location a unique ID such as `S1`. Give each test in `tests` an ID such as `T1`. Reuse these IDs wherever the same evidence supports another claim.
+
+| Evidence                            | IDs to include on the claim |
+| ----------------------------------- | --------------------------- |
+| Provider documentation or API model | `provider: ["S1"]`          |
+| Third-party material                | `thirdParty: ["S2"]`        |
+| Observed behaviour                  | `tests: ["T1"]`             |
+
+Omit all three lists if the claim has no supporting evidence.
+
+If claims disagree, put them in the same `claims` object. In the adjacent `conflicts` array, list the pair of keys once in `between` and explain the disagreement in `reason`.
+
+If the provider doesn't mention the behaviour, there is no provider claim to contradict.
+
+#### Links between resources
+
+| What the field contains            | How to link it                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| An identifier for another resource | Set `references` on the identifier.                                       |
+| A sub-resource                     | Set `subResource` on the field.                                           |
+| A collection of sub-resources      | Set `subResource` on the list or map whose entries are the sub-resources. |
+
+If a collection can contain both sub-resources and references, use `when` on each link to specify which entries it applies to.
+
+Use `subResource.mappings` to show where each part of the sub-resource's identity comes from. Include every other property the parent's calls accept or return for that sub-resource.
+
+### API calls
+
+Use the inventory to determine which calls belong in each blueprint's `calls` array.
+
+#### Shared calls
+
+Define each call once, in the blueprint for the resource it manages. If several parents share the same calls for managing a sub-resource, define those calls in a single sub-resource blueprint.
+
+Use a `CallRef` to record the effect of a call defined in another blueprint of the same service.
+
+| Effect on a parent field                                | Where to put the `CallRef` |
+| ------------------------------------------------------- | -------------------------- |
+| The call returns the field                              | `returnedBy`               |
+| The call lets the caller change an input after creation | `updatedBy`                |
+| The call changes an output as a side effect             | `changedBy`                |
+
+#### Excluded calls
+
+List each permanent exclusion and its reason in `services/<provider>/<service>.json` under `excluded`.
+
+Leave unfinished calls out of `excluded` so they remain visible in `pok coverage`.
+
+### Version
+
+| Change                                           | Blueprint version |
+| ------------------------------------------------ | ----------------- |
+| New blueprint                                    | `1.0.0`           |
+| Breaking change to identity, fields or behaviour | Increment major   |
+| New facts                                        | Increment minor   |
+| Clarification                                    | Increment patch   |
+| Formatting only                                  | No change         |
+
+## Test the claims
+
+Use `--scope <service-id>` to limit generation and validation to the service you're working on.
+
+```sh
+pok generate --scope cloudflare/r2  # Generate the service client and resource modules
+pok check --scope cloudflare/r2     # Validate the blueprints for this service
+```
+
+You can also use a blueprint ID. For example, `pok generate --scope cloudflare/r2/bucket` updates only the bucket module. Use the service ID when you need to regenerate the service client.
+
+Follow [Proving a behaviour](../proving-a-behaviour/SKILL.md) to write and run the tests and cite the results.
+
+Update the inventory and oracles as you discover new calls, resources or behaviours.
+
+## Verify the finished work
+
+Compare each blueprint and its tests with the final scope.
+
+| Check                                        | Expected result                                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Inventory                                    | Each API call is defined once or has a documented reason for exclusion.                                        |
+| Behavioural oracle                           | Each investigation has a result supported by test assertions or an explanation of what prevented verification. |
+| Claims based on documentation or assumptions | Each claim has been tested against the live API where possible. Any gaps are documented.                       |
+
+### Repository checks
+
+```sh
+pok generate
+pok format
+pok check
+```
+
+### Service coverage
+
+Run `pok coverage` for each affected service. Use the same run name you gave `pok test`.
+
+```sh
+pok coverage aws/sfn --evidence --run sfn-tests
+pok coverage cloudflare/r2 --evidence --run r2-tests --openapi  # Also check OpenAPI references and token permissions
+```
+
+Check [the coverage report](../proving-a-behaviour/runs.md#check-service-coverage) for missing calls and discrepancies between citations and test results. Coverage applies to the whole service, even if you changed a single blueprint.
+
+## Review and record the results
+
+Complete the [implementation review](reviews.md#implementation-review) and verify any fixes.
+
+Append the [cost, duration and service size](costs.md) to `COST_CONTROL.md`.

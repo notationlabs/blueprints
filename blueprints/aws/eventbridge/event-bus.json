@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/eventbridge/event-bus",
-  "version": "2.2.0",
+  "version": "2.3.1",
   "provider": "AWS",
   "service": "EventBridge",
   "name": "EventBus",
@@ -11,28 +11,22 @@
     "fields": ["Name"],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
-            "name": "in 5 rounds, DescribeEventBus and ListEventBuses return a bus at once after CreateEventBus and don't at once after DeleteEventBus, and the name can be created again at once",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "reuse": {
+          "statement": "In 5 rounds, CreateEventBus succeeded with a name at once after DeleteEventBus deleted the bus of that name.",
+          "tests": ["T1"]
+        }
       }
     },
     "notes": [
       {
         "behaviour": "A name is unique within one account and Region. Names are distinguished by case: a bus whose name differs only in case is another bus, with its own ARN.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-              "name": "names are distinguished by case: a bus whose name differs only in case is another bus",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "case": {
+            "statement": "A bus whose name differed only in case was another bus with its own ARN, and deleting it left the first bus.",
+            "tests": ["T2"]
+          }
         }
       }
     ]
@@ -62,20 +56,20 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-                "name": "a create without Name is sent by the SDK and refused by the service with a ValidationException that the member must not be null",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "CreateEventBus without Name was refused with a ValidationException that the member must not be null.",
+              "tests": ["T3"]
+            }
           }
         },
         {
           "call": "DeleteEventBus",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required by DeleteEventBus.",
+              "provider": ["S1"]
+            }
           }
         }
       ],
@@ -88,14 +82,11 @@
             "message": "1 validation error detected: Value '{Name}' at 'name' failed to satisfy constraint: Member must have length less than or equal to 256"
           },
           "calls": ["CreateEventBus"],
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-                "name": "a name of 256 characters is accepted, and 257 is refused with a ValidationException of the length",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "length": {
+              "statement": "CreateEventBus accepted a name of 256 characters and refused one of 257.",
+              "tests": ["T4"]
+            }
           }
         },
         {
@@ -106,19 +97,15 @@
             "kind": "invalid input",
             "message": "{count} validation error{s} detected: {other}Value '{Name}' at 'name' failed to satisfy constraint: Member must satisfy regular expression pattern: [/\\.\\-_A-Za-z0-9]+"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-                "name": "a name with a character outside A-Z a-z 0-9 . - _ /, such as * or :, or an empty name, is refused with a ValidationException of the pattern",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-                "name": "a name may contain a-z A-Z 0-9 . - _",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "pattern": {
+              "statement": "CreateEventBus refused a name with `*` or `:`, and an empty name, with a ValidationException of the pattern.",
+              "tests": ["T5"]
+            },
+            "accepted": {
+              "statement": "A name with letters of both cases, digits and `.`, `-` and `_` was accepted.",
+              "tests": ["T6"]
+            }
           }
         },
         {
@@ -129,14 +116,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{arn}' at 'name' failed to satisfy constraint: Member must satisfy regular expression pattern: [/\\.\\-_A-Za-z0-9]+"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-                "name": "UpdateEventBus and DeleteEventBus refuse the bus's ARN as Name with a ValidationException of the pattern, and the bus stays",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "UpdateEventBus and DeleteEventBus refused the bus's ARN as Name, and the bus stayed.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -151,14 +135,11 @@
             "kind": "invalid input",
             "message": "Event bus name must not contain '/'."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-                "name": "a custom bus's name with / is refused with ValidationException 'Event bus name must not contain '/'.'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "slash": {
+              "statement": "CreateEventBus refused a custom bus name with `/`.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -173,14 +154,11 @@
             "kind": "invalid input",
             "message": "EventBus name starting with 'aws.' is not valid."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-                "name": "a custom bus's name that begins with aws. is refused with ValidationException 'EventBus name starting with 'aws.' is not valid.'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "prefix": {
+              "statement": "CreateEventBus refused names that begin with `aws.`.",
+              "tests": ["T9"]
+            }
           }
         },
         {
@@ -191,15 +169,15 @@
             "kind": "already exists",
             "message": "Event bus {Name} already exists."
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_CreateEventBus.html",
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-                "name": "CreateEventBus with the name default is refused with ResourceAlreadyExistsException, as the account's default bus has it",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "A custom event bus can't be named `default`, because the account's default bus has that name.",
+              "provider": ["S2"]
+            },
+            "refused": {
+              "statement": "CreateEventBus with the name `default` was refused with ResourceAlreadyExistsException.",
+              "tests": ["T10"]
+            }
           }
         }
       ],
@@ -215,33 +193,39 @@
       "role": "output",
       "immutable": {
         "note": "UpdateEventBus keeps it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-              "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "DescribeEventBus returned the same Arn after UpdateEventBus changed the bus.",
+            "tests": ["T11"]
+          }
         }
       },
       "requiredBy": [
         {
           "call": "TagResource",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks ResourceARN as required by TagResource.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "UntagResource",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks ResourceARN as required by UntagResource.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "ListTagsForResource",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks ResourceARN as required by ListTagsForResource.",
+              "provider": ["S5"]
+            }
           }
         }
       ],
@@ -267,14 +251,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{EventSourceName}' at 'eventSourceName' failed to satisfy constraint: Member must satisfy regular expression pattern: aws\\.partner(/[\\.\\-_A-Za-z0-9]+){2,}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
-                "name": "an EventSourceName that doesn't match aws.partner/{partner}/{name} is refused with a ValidationException of the pattern",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "pattern": {
+              "statement": "CreateEventBus refused an EventSourceName that doesn't match `aws.partner/{partner}/{name}`.",
+              "tests": ["T12"]
+            }
           }
         },
         {
@@ -284,15 +265,15 @@
             "kind": "invalid input",
             "message": "Event bus name must match event source name."
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_CreateEventBus.html",
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
-                "name": "CreateEventBus with an EventSourceName that isn't the Name is refused with ValidationException 'Event bus name must match event source name.'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The name of a partner event bus must exactly match the name of its partner event source.",
+              "provider": ["S6"]
+            },
+            "refused": {
+              "statement": "CreateEventBus with an EventSourceName other than Name was refused.",
+              "tests": ["T13"]
+            }
           }
         },
         {
@@ -302,14 +283,11 @@
             "kind": "invalid input",
             "message": "Event source {EventSourceName} does not exist."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
-                "name": "CreateEventBus with an EventSourceName that no partner event source has is refused with ResourceNotFoundException 'Event source {EventSourceName} does not exist.'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "CreateEventBus with an EventSourceName that no partner event source has was refused with ResourceNotFoundException.",
+              "tests": ["T14"]
+            }
           }
         }
       ],
@@ -319,8 +297,11 @@
         {
           "behaviour": "DescribeEventBus reads a partner event bus as it reads a custom bus: its name, ARN, policy and creation time.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DescribeEventBus.html"
+          "claims": {
+            "documented": {
+              "statement": "For custom and partner event buses, DescribeEventBus displays the name, ARN, policy, state and creation time.",
+              "provider": ["S7"]
+            }
           }
         }
       ]
@@ -339,14 +320,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{Description}' at 'description' failed to satisfy constraint: Member must have length less than or equal to 512"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-                "name": "a Description of 512 characters is accepted, and 513 is refused with a ValidationException of the length by CreateEventBus and UpdateEventBus, which keeps the description",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "length": {
+              "statement": "A Description of 512 characters was accepted, and CreateEventBus and UpdateEventBus refused 513.",
+              "tests": ["T15"]
+            }
           }
         }
       ],
@@ -355,14 +333,11 @@
       "clearedBy": ["UpdateEventBus"],
       "clearRequest": {
         "value": "\"\"",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-              "name": "UpdateEventBus with an empty Description removes it: the answer, DescribeEventBus and ListEventBuses leave Description out",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "cleared": {
+            "statement": "UpdateEventBus with an empty Description removed it from its own answer and from DescribeEventBus and ListEventBuses.",
+            "tests": ["T16"]
+          }
         }
       },
       "returnedBy": [
@@ -373,14 +348,11 @@
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-              "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "DescribeEventBus of a bus created with only Name returned no Description.",
+            "tests": ["T17"]
+          }
         }
       },
       "notes": []
@@ -401,14 +373,11 @@
             "kind": "invalid input",
             "message": "Parameter {what} (Service: Kms, {details}) is not valid."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-                "name": "a key ARN, key ID or alias that doesn't exist is refused by CreateEventBus, which makes no bus, and UpdateEventBus with a ValidationException that KMS didn't find it",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "CreateEventBus and UpdateEventBus refused a key ARN, key ID or alias that doesn't exist.",
+              "tests": ["T18"]
+            }
           }
         }
       },
@@ -420,15 +389,15 @@
             "kind": "invalid input",
             "message": "Access to call kms:GenerateDataKey is denied. Reason: events.amazonaws.com is not authorized to perform: kms:GenerateDataKey on {key_arn} because {reason}"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-encryption-key-policy.html",
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-                "name": "a key whose policy doesn't let EventBridge use it is refused with AccessDeniedException (400) 'Access to call kms:GenerateDataKey is denied.' by CreateEventBus, which makes no bus, and by UpdateEventBus, which keeps the key",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The key's policy must give EventBridge kms:DescribeKey, kms:GenerateDataKey and kms:Decrypt.",
+              "provider": ["S8"]
+            },
+            "refused": {
+              "statement": "CreateEventBus and UpdateEventBus refused a key whose policy doesn't let EventBridge use it. No bus was created, and the updated bus kept its key.",
+              "tests": ["T19"]
+            }
           }
         },
         {
@@ -438,14 +407,11 @@
             "kind": "invalid input",
             "message": "Parameter {alias_arn} is not valid. Reason: Provided Arn is not in correct format."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-                "name": "the alias of the AWS managed key alias/aws/events is refused with ValidationException 'Provided Arn is not in correct format.'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventBus refused `alias/aws/events` with ValidationException.",
+              "tests": ["T20"]
+            }
           }
         }
       ],
@@ -454,48 +420,42 @@
       "clearedBy": ["UpdateEventBus"],
       "clearRequest": {
         "value": "\"\"",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-              "name": "CreateEventBus with a key ID answers and DescribeEventBus returns the key's ARN; UpdateEventBus keeps the key when the request leaves it out, changes it to another key, and removes it with ''",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "cleared": {
+            "statement": "UpdateEventBus with an empty KmsKeyIdentifier removed the key.",
+            "tests": ["T21"]
+          }
         }
       },
       "returnedBy": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-              "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "DescribeEventBus of a bus created with only Name returned no KmsKeyIdentifier.",
+            "tests": ["T17"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "CreateEventBus and DescribeEventBus return the key's ARN when CreateEventBus was sent the key's ID.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-                "name": "CreateEventBus with a key ID answers and DescribeEventBus returns the key's ARN; UpdateEventBus keeps the key when the request leaves it out, changes it to another key, and removes it with ''",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "arn": {
+              "statement": "CreateEventBus with a key ID answered the key's ARN, and DescribeEventBus returned the ARN.",
+              "tests": ["T21"]
+            }
           }
         },
         {
           "behaviour": "Schema discovery isn't supported on a bus with a customer managed key: UpdateEventBus refuses a key for a bus with schema discovery on.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_UpdateEventBus.html"
+          "claims": {
+            "documented": {
+              "statement": "Schema discovery isn't supported with a customer managed key, and UpdateEventBus returns an error if it sets one on a bus with schema discovery enabled.",
+              "provider": ["S9"]
+            }
           }
         }
       ]
@@ -520,14 +480,11 @@
                 "kind": "invalid input",
                 "message": "UnknownError"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-                    "name": "a DeadLetterConfig without Arn is refused by UpdateEventBus with a ValidationException, which keeps the queue, and by CreateEventBus with InternalFailure (500) 'UnknownError', which makes no bus",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "CreateEventBus with a DeadLetterConfig without Arn failed with InternalFailure and created no bus.",
+                  "tests": ["T22"]
+                }
               }
             },
             {
@@ -537,14 +494,11 @@
                 "kind": "invalid input",
                 "message": "Parameter DeadLetterConfig.Arn is not valid. Reason: Provide a valid SQS queue ARN, or an empty string to remove the dead-letter queue configuration."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-                    "name": "a DeadLetterConfig without Arn is refused by UpdateEventBus with a ValidationException, which keeps the queue, and by CreateEventBus with InternalFailure (500) 'UnknownError', which makes no bus",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "UpdateEventBus with a DeadLetterConfig without Arn was refused with ValidationException, and the bus kept its queue.",
+                  "tests": ["T22"]
+                }
               }
             }
           ],
@@ -553,14 +507,11 @@
             "field": "QueueArn",
             "whenMissing": {
               "result": "accepted",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-                    "name": "CreateEventBus and UpdateEventBus accept the ARN of an SQS queue that doesn't exist, and DescribeEventBus returns it",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "accepted": {
+                  "statement": "CreateEventBus and UpdateEventBus accepted the ARN of an SQS queue that doesn't exist, and DescribeEventBus returned it.",
+                  "tests": ["T23"]
+                }
               }
             }
           },
@@ -572,14 +523,11 @@
                 "kind": "invalid input",
                 "message": "Parameter {Arn} is not valid. Reason: Provided Arn is not in correct format."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-                    "name": "a DeadLetterConfig Arn that isn't an ARN is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {Arn} is not valid. Reason: Provided Arn is not in correct format.'",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "CreateEventBus and UpdateEventBus refused a dead-letter Arn that isn't an ARN.",
+                  "tests": ["T24"]
+                }
               }
             }
           ],
@@ -598,27 +546,21 @@
       "clearedBy": ["UpdateEventBus"],
       "clearRequest": {
         "value": "{\"Arn\":\"\"}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-              "name": "UpdateEventBus with DeadLetterConfig Arn '' removes the dead-letter queue: the answer and DescribeEventBus leave DeadLetterConfig out",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "cleared": {
+            "statement": "UpdateEventBus with `{\"Arn\":\"\"}` removed the dead-letter queue.",
+            "tests": ["T25"]
+          }
         }
       },
       "returnedBy": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-              "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "DescribeEventBus of a bus created with only Name returned no DeadLetterConfig.",
+            "tests": ["T17"]
+          }
         }
       },
       "notes": []
@@ -643,14 +585,11 @@
                 "kind": "invalid input",
                 "message": "Parameter IncludeDetail is not valid."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/log-config.test.ts",
-                    "name": "a LogConfig without Level or without IncludeDetail is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {name} is not valid.', and UpdateEventBus keeps the LogConfig",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "required": {
+                  "statement": "CreateEventBus refused a LogConfig without IncludeDetail.",
+                  "tests": ["T26"]
+                }
               }
             },
             {
@@ -660,14 +599,11 @@
                 "kind": "invalid input",
                 "message": "Parameter IncludeDetail is not valid."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/log-config.test.ts",
-                    "name": "a LogConfig without Level or without IncludeDetail is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {name} is not valid.', and UpdateEventBus keeps the LogConfig",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "required": {
+                  "statement": "UpdateEventBus refused a LogConfig without IncludeDetail and kept the previous LogConfig.",
+                  "tests": ["T26"]
+                }
               }
             }
           ],
@@ -694,14 +630,11 @@
                 "kind": "invalid input",
                 "message": "Parameter Level is not valid."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/log-config.test.ts",
-                    "name": "a LogConfig without Level or without IncludeDetail is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {name} is not valid.', and UpdateEventBus keeps the LogConfig",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "required": {
+                  "statement": "CreateEventBus refused a LogConfig without Level.",
+                  "tests": ["T26"]
+                }
               }
             },
             {
@@ -711,14 +644,11 @@
                 "kind": "invalid input",
                 "message": "Parameter Level is not valid."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/log-config.test.ts",
-                    "name": "a LogConfig without Level or without IncludeDetail is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {name} is not valid.', and UpdateEventBus keeps the LogConfig",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "required": {
+                  "statement": "UpdateEventBus refused a LogConfig without Level and kept the previous LogConfig.",
+                  "tests": ["T26"]
+                }
               }
             }
           ],
@@ -738,36 +668,40 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "The bus logs nothing, as with Level OFF.",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus-logs.html",
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-              "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "OFF is the default log level, and EventBridge sends no logs with it.",
+            "provider": ["S10"]
+          },
+          "omitted": {
+            "statement": "DescribeEventBus of a bus created with only Name returned no LogConfig.",
+            "tests": ["T17"]
+          }
         }
       },
       "notes": [
         {
-          "behaviour": "No call removes LogConfig once it is set. Level OFF and IncludeDetail NONE stop the logs, and DescribeEventBus then returns them.",
+          "behaviour": "UpdateEventBus with Level OFF and IncludeDetail NONE doesn't remove LogConfig, and DescribeEventBus then returns those values. Level OFF stops the logs.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/log-config.test.ts",
-                "name": "UpdateEventBus with Level OFF and IncludeDetail NONE doesn't remove the LogConfig: DescribeEventBus still returns it",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "kept": {
+              "statement": "After UpdateEventBus set Level OFF and IncludeDetail NONE, DescribeEventBus still returned a LogConfig with those values.",
+              "tests": ["T27"]
+            },
+            "off": {
+              "statement": "EventBridge sends no logs with the level OFF.",
+              "provider": ["S10"]
+            }
           }
         },
         {
           "behaviour": "LogConfig doesn't name where the logs go. The destinations are CloudWatch Logs vended log deliveries of the bus, which need events:AllowVendedLogDeliveryForResource on the bus.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus-logs.html"
+          "claims": {
+            "destinations": {
+              "statement": "Log destinations are CloudWatch Logs, Firehose or S3, configured as vended log deliveries of the bus, which need events:AllowVendedLogDeliveryForResource on the bus.",
+              "provider": ["S11"]
+            }
           }
         }
       ]
@@ -780,34 +714,30 @@
       "returnedBy": ["DescribeEventBus", "ListEventBuses"],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-              "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/eventbridge/event-bus/policy.test.ts",
-              "name": "a bus has no Policy until PutPermission gives it one; then DescribeEventBus and ListEventBuses return the policy as a JSON string, and LastModifiedTime changes",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "DescribeEventBus of a bus created with only Name returned no Policy.",
+            "tests": ["T17"]
+          },
+          "beforePermission": {
+            "statement": "A bus had no Policy before PutPermission gave it one.",
+            "tests": ["T28"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "PutPermission and RemovePermission change the policy. Neither is in a blueprint yet.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutPermission.html",
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/policy.test.ts",
-                "name": "a bus has no Policy until PutPermission gives it one; then DescribeEventBus and ListEventBuses return the policy as a JSON string, and LastModifiedTime changes",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "PutPermission grants permission in the bus's policy, and RemovePermission revokes it.",
+              "provider": ["S12"]
+            },
+            "observed": {
+              "statement": "After PutPermission, DescribeEventBus and ListEventBuses returned the policy as a JSON string.",
+              "tests": ["T28"]
+            }
           }
         }
       ]
@@ -826,14 +756,20 @@
           "requiredBy": [
             {
               "call": "CreateEventBus",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              "claims": {
+                "required": {
+                  "statement": "The API model marks Key as required in each tag of CreateEventBus.",
+                  "provider": ["S13"]
+                }
               }
             },
             {
               "call": "TagResource",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              "claims": {
+                "required": {
+                  "statement": "The API model marks Key as required in each tag of TagResource.",
+                  "provider": ["S13"]
+                }
               }
             }
           ],
@@ -845,14 +781,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value '{Key}' at 'tags.{n}.member.key' failed to satisfy constraint: Member must have length less than or equal to 128"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-                    "name": "a tag key of 129 characters is refused by CreateEventBus and TagResource with a ValidationException of the length",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "length": {
+                  "statement": "CreateEventBus and TagResource refused a tag key of 129 characters.",
+                  "tests": ["T29"]
+                }
               }
             },
             {
@@ -862,14 +795,11 @@
                 "kind": "invalid input",
                 "message": "Add/Remove system tags is not allowed."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-                    "name": "CreateEventBus and TagResource refuse a key that begins with aws: with ValidationException 'Add/Remove system tags is not allowed.'",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "reserved": {
+                  "statement": "CreateEventBus and TagResource refused a tag key that begins with `aws:`.",
+                  "tests": ["T30"]
+                }
               }
             }
           ],
@@ -884,14 +814,20 @@
           "requiredBy": [
             {
               "call": "CreateEventBus",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              "claims": {
+                "required": {
+                  "statement": "The API model marks Value as required in each tag of CreateEventBus.",
+                  "provider": ["S14"]
+                }
               }
             },
             {
               "call": "TagResource",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              "claims": {
+                "required": {
+                  "statement": "The API model marks Value as required in each tag of TagResource.",
+                  "provider": ["S14"]
+                }
               }
             }
           ],
@@ -902,8 +838,11 @@
       "requiredBy": [
         {
           "call": "TagResource",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Tags as required by TagResource.",
+              "provider": ["S15"]
+            }
           }
         }
       ],
@@ -911,41 +850,32 @@
       "updatedBy": ["TagResource", "UntagResource"],
       "onOmittedEntries": {
         "entries": "kept",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-              "name": "TagResource adds new keys, replaces the values of existing keys and keeps the keys it isn't given; UntagResource removes the keys it's given and ignores keys the bus doesn't have; the next ListTagsForResource returns the tags, and neither changes LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "TagResource kept the tags that the request didn't name.",
+            "tests": ["T31"]
+          }
         }
       },
       "returnedBy": ["ListTagsForResource"],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-              "name": "a bus has no tags until one is added: ListTagsForResource answers an empty Tags",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "ListTagsForResource of a bus that was never tagged answered an empty Tags.",
+            "tests": ["T32"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "CreateEventBus accepts two tags with the same key, and keeps the last.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-                "name": "CreateEventBus with two tags of the same key keeps the last one",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "last": {
+              "statement": "CreateEventBus with two tags of the same key kept the last value.",
+              "tests": ["T33"]
+            }
           }
         }
       ]
@@ -957,14 +887,11 @@
       "role": "output",
       "immutable": {
         "note": "UpdateEventBus keeps it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-              "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "DescribeEventBus returned the same CreationTime after UpdateEventBus.",
+            "tests": ["T11"]
+          }
         }
       },
       "returnedBy": ["DescribeEventBus", "ListEventBuses"],
@@ -980,29 +907,23 @@
         {
           "behaviour": "CreateEventBus sets it to CreationTime. UpdateEventBus and PutPermission change it; TagResource and UntagResource don't.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-                "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-                "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/eventbridge/event-bus/policy.test.ts",
-                "name": "a bus has no Policy until PutPermission gives it one; then DescribeEventBus and ListEventBuses return the policy as a JSON string, and LastModifiedTime changes",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-                "name": "TagResource adds new keys, replaces the values of existing keys and keeps the keys it isn't given; UntagResource removes the keys it's given and ignores keys the bus doesn't have; the next ListTagsForResource returns the tags, and neither changes LastModifiedTime",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "create": {
+              "statement": "On a new bus, LastModifiedTime equalled CreationTime.",
+              "tests": ["T17"]
+            },
+            "update": {
+              "statement": "UpdateEventBus moved LastModifiedTime later.",
+              "tests": ["T11"]
+            },
+            "policy": {
+              "statement": "PutPermission changed LastModifiedTime.",
+              "tests": ["T28"]
+            },
+            "tags": {
+              "statement": "TagResource and UntagResource left LastModifiedTime unchanged.",
+              "tests": ["T31"]
+            }
           }
         }
       ]
@@ -1017,14 +938,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "A bus that the account creates has none.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-              "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "DescribeEventBus of a bus that the account created returned no ManagedBy.",
+            "tests": ["T17"]
+          }
         }
       },
       "notes": []
@@ -1086,35 +1004,31 @@
         }
       ],
       "permission": "events:CreateEventBus; events:TagResource with Tags; kms:DescribeKey, kms:GenerateDataKeyWithoutPlaintext, kms:Decrypt, kms:Encrypt, kms:ReEncryptFrom and kms:ReEncryptTo on the key with KmsKeyIdentifier",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-encryption-event-bus-cmkey.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-            "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-            "name": "CreateEventBus with Description, DeadLetterConfig, LogConfig and Tags answers them but not Tags; DescribeEventBus reads them; a ListEventBuses entry has Name, Arn, Description, CreationTime and LastModifiedTime only; ListTagsForResource reads the tags",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller allowed events:CreateEventBus but not events:TagResource is refused CreateEventBus with Tags with AccessDeniedException for events:TagResource, and no bus is made; without Tags it creates the bus",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-            "name": "a caller without kms:GenerateDataKeyWithoutPlaintext on the key is refused CreateEventBus and UpdateEventBus with ValidationException 'Parameter {key} is not valid. Reason: User: ... is not authorized to perform: kms:GenerateDataKeyWithoutPlaintext ...'; CreateEventBus makes no bus and UpdateEventBus sets no key",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "Creating a bus with a customer managed key needs kms:DescribeKey, kms:GenerateDataKeyWithoutPlaintext, kms:Decrypt, kms:Encrypt, kms:ReEncryptFrom and kms:ReEncryptTo on the key.",
+          "provider": ["S16"]
+        },
+        "answer": {
+          "statement": "CreateEventBus with only Name answered EventBusArn only.",
+          "tests": ["T17"]
+        },
+        "echo": {
+          "statement": "CreateEventBus answered the Description, DeadLetterConfig and LogConfig that it was sent, but not Tags.",
+          "tests": ["T34"]
+        },
+        "denied": {
+          "statement": "A caller without permissions was refused CreateEventBus, naming events:CreateEventBus.",
+          "tests": ["T35"]
+        },
+        "tagging": {
+          "statement": "CreateEventBus with Tags also needed events:TagResource. Without it, no bus was created.",
+          "tests": ["T36"]
+        },
+        "key": {
+          "statement": "A caller without kms:GenerateDataKeyWithoutPlaintext on the key was refused CreateEventBus with KmsKeyIdentifier.",
+          "tests": ["T37"]
+        }
       }
     },
     {
@@ -1174,51 +1088,43 @@
           "kind": "not found",
           "message": "Event bus {Name} does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-              "name": "DescribeEventBus of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "error": {
+            "statement": "DescribeEventBus of a missing bus was refused with ResourceNotFoundException.",
+            "tests": ["T40"]
+          }
         }
       },
       "permission": "events:DescribeEventBus",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DescribeEventBus.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-            "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-            "name": "CreateEventBus with Description, DeadLetterConfig, LogConfig and Tags answers them but not Tags; DescribeEventBus reads them; a ListEventBuses entry has Name, Arn, Description, CreationTime and LastModifiedTime only; ListTagsForResource reads the tags",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-            "name": "DescribeEventBus takes the bus's ARN as Name",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-            "name": "DescribeEventBus without Name reads the account's default bus",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/policy.test.ts",
-            "name": "a bus has no Policy until PutPermission gives it one; then DescribeEventBus and ListEventBuses return the policy as a JSON string, and LastModifiedTime changes",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "DescribeEventBus displays details about an event bus, and displays the default bus when Name is omitted.",
+          "provider": ["S7"]
+        },
+        "read": {
+          "statement": "DescribeEventBus read a new bus at once with Name, Arn, CreationTime and LastModifiedTime.",
+          "tests": ["T17"]
+        },
+        "settings": {
+          "statement": "DescribeEventBus returned the Description, DeadLetterConfig and LogConfig set at creation.",
+          "tests": ["T34"]
+        },
+        "arn": {
+          "statement": "DescribeEventBus accepted the bus's ARN as Name.",
+          "tests": ["T38"]
+        },
+        "default": {
+          "statement": "DescribeEventBus without Name read the account's default bus.",
+          "tests": ["T39"]
+        },
+        "policy": {
+          "statement": "DescribeEventBus returned the Policy that PutPermission set.",
+          "tests": ["T28"]
+        },
+        "denied": {
+          "statement": "A caller without permissions was refused DescribeEventBus, naming events:DescribeEventBus.",
+          "tests": ["T35"]
+        }
       }
     },
     {
@@ -1278,41 +1184,35 @@
           "kind": "not found",
           "message": "Event bus {Name} does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-              "name": "UpdateEventBus of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "error": {
+            "statement": "UpdateEventBus of a missing bus was refused with ResourceNotFoundException.",
+            "tests": ["T42"]
+          }
         }
       },
       "permission": "events:UpdateEventBus; kms:DescribeKey, kms:GenerateDataKeyWithoutPlaintext, kms:Decrypt, kms:Encrypt, kms:ReEncryptFrom and kms:ReEncryptTo on the key with KmsKeyIdentifier",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-encryption-event-bus-cmkey.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-            "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-            "name": "UpdateEventBus with only Name keeps the bus's settings and answers them",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-            "name": "CreateEventBus with a key ID answers and DescribeEventBus returns the key's ARN; UpdateEventBus keeps the key when the request leaves it out, changes it to another key, and removes it with ''",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "Updating a bus to use a customer managed key needs kms:DescribeKey, kms:GenerateDataKeyWithoutPlaintext, kms:Decrypt, kms:Encrypt, kms:ReEncryptFrom and kms:ReEncryptTo on the key.",
+          "provider": ["S16"]
+        },
+        "kept": {
+          "statement": "UpdateEventBus kept the DeadLetterConfig and LogConfig that the request left out, and answered the bus's Arn, Name and settings.",
+          "tests": ["T11"]
+        },
+        "nameOnly": {
+          "statement": "UpdateEventBus with only Name kept the Description and answered it.",
+          "tests": ["T41"]
+        },
+        "key": {
+          "statement": "UpdateEventBus kept the key when the request left it out, and changed it to another key when sent one.",
+          "tests": ["T21"]
+        },
+        "denied": {
+          "statement": "A caller without permissions was refused UpdateEventBus, naming events:UpdateEventBus.",
+          "tests": ["T35"]
+        }
       }
     },
     {
@@ -1326,31 +1226,27 @@
       "returns": [],
       "notFound": {
         "succeeds": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-              "name": "DeleteEventBus of a bus that doesn't exist succeeds",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "succeeds": {
+            "statement": "DeleteEventBus of a missing bus succeeded.",
+            "tests": ["T44"]
+          }
         }
       },
       "permission": "events:DeleteEventBus",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DeleteEventBus.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
-            "name": "DeleteEventBus deletes a bus that has tags, a description, a KMS key, a dead-letter queue and a log config, without removing them first",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "DeleteEventBus deletes a custom or partner event bus. Its rules need to be deleted first.",
+          "provider": ["S17"]
+        },
+        "settings": {
+          "statement": "DeleteEventBus deleted a bus with tags, a description, a key, a dead-letter queue and a log config.",
+          "tests": ["T43"]
+        },
+        "denied": {
+          "statement": "A caller without permissions was refused DeleteEventBus, naming events:DeleteEventBus.",
+          "tests": ["T35"]
+        }
       }
     },
     {
@@ -1409,46 +1305,39 @@
       "pageParameter": "NextToken",
       "notFound": {
         "emptyListAt": "EventBuses",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-              "name": "ListEventBuses with a NamePrefix that no bus has answers an empty EventBuses",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "ListEventBuses with a NamePrefix that no bus has answered an empty EventBuses.",
+            "tests": ["T47"]
+          }
         }
       },
       "permission": "events:ListEventBuses",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_ListEventBuses.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-            "name": "CreateEventBus with Description, DeadLetterConfig, LogConfig and Tags answers them but not Tags; DescribeEventBus reads them; a ListEventBuses entry has Name, Arn, Description, CreationTime and LastModifiedTime only; ListTagsForResource reads the tags",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/list.test.ts",
-            "name": "ListEventBuses with NamePrefix and Limit 2 answers the buses whose names begin with the prefix in pages of 2, with a NextToken on each page but the last",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/list.test.ts",
-            "name": "ListEventBuses lists the account's default bus",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/policy.test.ts",
-            "name": "a bus has no Policy until PutPermission gives it one; then DescribeEventBus and ListEventBuses return the policy as a JSON string, and LastModifiedTime changes",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "ListEventBuses lists the default, custom and partner event buses, and pages with Limit and NextToken.",
+          "provider": ["S18"]
+        },
+        "entry": {
+          "statement": "A ListEventBuses entry had Name, Arn, Description, CreationTime and LastModifiedTime only.",
+          "tests": ["T34"]
+        },
+        "pages": {
+          "statement": "With NamePrefix and Limit 2, ListEventBuses answered pages of 2 with a NextToken on each page but the last.",
+          "tests": ["T45"]
+        },
+        "default": {
+          "statement": "ListEventBuses listed the default bus.",
+          "tests": ["T46"]
+        },
+        "policy": {
+          "statement": "A ListEventBuses entry had the Policy that PutPermission set.",
+          "tests": ["T28"]
+        },
+        "denied": {
+          "statement": "A caller without permissions was refused ListEventBuses, naming events:ListEventBuses on `event-bus/*`.",
+          "tests": ["T35"]
+        }
       }
     },
     {
@@ -1470,31 +1359,27 @@
           "kind": "not found",
           "message": "Event bus {Name} does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-              "name": "TagResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "error": {
+            "statement": "TagResource of a missing bus was refused with ResourceNotFoundException.",
+            "tests": ["T48"]
+          }
         }
       },
       "permission": "events:TagResource",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_TagResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-            "name": "TagResource adds new keys, replaces the values of existing keys and keeps the keys it isn't given; UntagResource removes the keys it's given and ignores keys the bus doesn't have; the next ListTagsForResource returns the tags, and neither changes LastModifiedTime",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "TagResource adds new tag keys and replaces the values of existing keys.",
+          "provider": ["S19"]
+        },
+        "observed": {
+          "statement": "TagResource added and replaced tags, and the next ListTagsForResource returned them.",
+          "tests": ["T31"]
+        },
+        "denied": {
+          "statement": "A caller without permissions was refused TagResource, naming events:TagResource.",
+          "tests": ["T35"]
+        }
       }
     },
     {
@@ -1518,31 +1403,27 @@
           "kind": "not found",
           "message": "Event bus {Name} does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-              "name": "UntagResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "error": {
+            "statement": "UntagResource of a missing bus was refused with ResourceNotFoundException.",
+            "tests": ["T49"]
+          }
         }
       },
       "permission": "events:UntagResource",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_UntagResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-            "name": "TagResource adds new keys, replaces the values of existing keys and keeps the keys it isn't given; UntagResource removes the keys it's given and ignores keys the bus doesn't have; the next ListTagsForResource returns the tags, and neither changes LastModifiedTime",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "UntagResource removes tags from an EventBridge resource.",
+          "provider": ["S20"]
+        },
+        "observed": {
+          "statement": "UntagResource removed the given keys and ignored a key that the bus didn't have.",
+          "tests": ["T31"]
+        },
+        "denied": {
+          "statement": "A caller without permissions was refused UntagResource, naming events:UntagResource.",
+          "tests": ["T35"]
+        }
       }
     },
     {
@@ -1565,43 +1446,42 @@
           "kind": "not found",
           "message": "Event bus {Name} does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-              "name": "ListTagsForResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "error": {
+            "statement": "ListTagsForResource of a missing bus was refused with ResourceNotFoundException.",
+            "tests": ["T50"]
+          }
         }
       },
       "permission": "events:ListTagsForResource",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_ListTagsForResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-            "name": "TagResource adds new keys, replaces the values of existing keys and keeps the keys it isn't given; UntagResource removes the keys it's given and ignores keys the bus doesn't have; the next ListTagsForResource returns the tags, and neither changes LastModifiedTime",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-            "name": "CreateEventBus with Description, DeadLetterConfig, LogConfig and Tags answers them but not Tags; DescribeEventBus reads them; a ListEventBuses entry has Name, Arn, Description, CreationTime and LastModifiedTime only; ListTagsForResource reads the tags",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "ListTagsForResource displays the tags of an EventBridge resource.",
+          "provider": ["S21"]
+        },
+        "observed": {
+          "statement": "The next ListTagsForResource returned the result of TagResource and UntagResource.",
+          "tests": ["T31"]
+        },
+        "create": {
+          "statement": "ListTagsForResource returned the tags set by CreateEventBus.",
+          "tests": ["T34"]
+        },
+        "denied": {
+          "statement": "A caller without permissions was refused ListTagsForResource, naming events:ListTagsForResource.",
+          "tests": ["T35"]
+        }
       }
     }
   ],
   "operations": [
     {
       "name": "create",
-      "steps": [{ "oneOfCalls": ["CreateEventBus"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["CreateEventBus"]
+        }
+      ],
       "onCreateIfExists": {
         "sameInput": "refused",
         "differentInput": "refused",
@@ -1610,31 +1490,24 @@
           "kind": "already exists",
           "message": "Event bus {Name} already exists."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-existing.test.ts",
-              "name": "creating a bus whose name exists is refused with ResourceAlreadyExistsException, with the same or different input, and the bus is unchanged",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "CreateEventBus of an existing name was refused with the same and with different input, and the bus was unchanged.",
+            "tests": ["T51"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
-              "name": "in 5 rounds, DescribeEventBus and ListEventBuses return a bus at once after CreateEventBus and don't at once after DeleteEventBus, and the name can be created again at once",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
-              "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "rounds": {
+            "statement": "In 5 rounds, DescribeEventBus and ListEventBuses returned a bus at once after CreateEventBus.",
+            "tests": ["T1"]
+          },
+          "read": {
+            "statement": "DescribeEventBus read a new bus at once.",
+            "tests": ["T17"]
+          }
         }
       },
       "notes": []
@@ -1642,8 +1515,12 @@
     {
       "name": "read",
       "steps": [
-        { "oneOfCalls": ["DescribeEventBus"] },
-        { "oneOfCalls": ["ListTagsForResource"] }
+        {
+          "oneOfCalls": ["DescribeEventBus"]
+        },
+        {
+          "oneOfCalls": ["ListTagsForResource"]
+        }
       ],
       "notes": []
     },
@@ -1658,92 +1535,97 @@
           "oneOfCalls": ["TagResource"],
           "when": "tags are added or their values change"
         },
-        { "oneOfCalls": ["UntagResource"], "when": "tags are removed" }
+        {
+          "oneOfCalls": ["UntagResource"],
+          "when": "tags are removed"
+        }
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-              "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-              "name": "CreateEventBus with a key ID answers and DescribeEventBus returns the key's ARN; UpdateEventBus keeps the key when the request leaves it out, changes it to another key, and removes it with ''",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-              "name": "TagResource adds new keys, replaces the values of existing keys and keeps the keys it isn't given; UntagResource removes the keys it's given and ignores keys the bus doesn't have; the next ListTagsForResource returns the tags, and neither changes LastModifiedTime",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "settings": {
+            "statement": "The next DescribeEventBus returned the change made by UpdateEventBus.",
+            "tests": ["T11"]
+          },
+          "key": {
+            "statement": "DescribeEventBus returned each change of KmsKeyIdentifier at once.",
+            "tests": ["T21"]
+          },
+          "tags": {
+            "statement": "The next ListTagsForResource returned the changes of TagResource and UntagResource.",
+            "tests": ["T31"]
+          }
         }
       },
       "notes": []
     },
     {
       "name": "delete",
-      "steps": [{ "oneOfCalls": ["DeleteEventBus"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["DeleteEventBus"]
+        }
+      ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
-              "name": "in 5 rounds, DescribeEventBus and ListEventBuses return a bus at once after CreateEventBus and don't at once after DeleteEventBus, and the name can be created again at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "rounds": {
+            "statement": "In 5 rounds, DescribeEventBus and ListEventBuses no longer returned a bus at once after DeleteEventBus.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A program first deletes the bus's rules (aws/eventbridge/rule). Its tags, description, key, dead-letter queue and log config don't need to be removed first.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DeleteEventBus.html",
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
-                "name": "DeleteEventBus of a bus with a rule is refused with ValidationException 'EventBus can't be deleted since it has rules.', the bus and the rule stay, and the bus is deleted once the rule is",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
-                "name": "DeleteEventBus deletes a bus that has tags, a description, a KMS key, a dead-letter queue and a log config, without removing them first",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "All rules of the bus need to be deleted before DeleteEventBus.",
+              "provider": ["S17"]
+            },
+            "refused": {
+              "statement": "DeleteEventBus of a bus with a rule was refused, and succeeded after the rule was deleted.",
+              "tests": ["T52"]
+            },
+            "settings": {
+              "statement": "DeleteEventBus succeeded without first removing the bus's tags, description, key, dead-letter queue or log config.",
+              "tests": ["T43"]
+            }
           }
         },
         {
           "behaviour": "DeleteEventBus can't delete the account's default bus. The docs give no error code or message for this refusal.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DeleteEventBus.html"
+          "claims": {
+            "documented": {
+              "statement": "You can't delete your account's default event bus. The page gives no error code or message for this.",
+              "provider": ["S17"]
+            }
           }
         }
       ]
     },
     {
       "name": "list",
-      "steps": [{ "oneOfCalls": ["ListEventBuses"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["ListEventBuses"]
+        }
+      ],
       "notes": [
         {
           "behaviour": "ListEventBuses lists the account's default bus, named `default`, which no program creates and DeleteEventBus can't delete.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_ListEventBuses.html",
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/list.test.ts",
-                "name": "ListEventBuses lists the account's default bus",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "ListEventBuses lists the account's default event bus.",
+              "provider": ["S22"]
+            },
+            "observed": {
+              "statement": "ListEventBuses listed the bus named `default`.",
+              "tests": ["T46"]
+            }
           }
         }
       ]
@@ -1762,34 +1644,27 @@
         "UntagResource",
         "ListTagsForResource"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-            "name": "DescribeEventBus of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-            "name": "UpdateEventBus of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-            "name": "TagResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-            "name": "UntagResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
-            "name": "ListTagsForResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "describe": {
+          "statement": "DescribeEventBus of a missing bus answered ResourceNotFoundException.",
+          "tests": ["T40"]
+        },
+        "update": {
+          "statement": "UpdateEventBus of a missing bus answered ResourceNotFoundException.",
+          "tests": ["T42"]
+        },
+        "tag": {
+          "statement": "TagResource of a missing bus answered ResourceNotFoundException.",
+          "tests": ["T48"]
+        },
+        "untag": {
+          "statement": "UntagResource of a missing bus answered ResourceNotFoundException.",
+          "tests": ["T49"]
+        },
+        "list": {
+          "statement": "ListTagsForResource of a missing bus answered ResourceNotFoundException.",
+          "tests": ["T50"]
+        }
       }
     },
     {
@@ -1798,14 +1673,11 @@
       "message": "Event source {EventSourceName} does not exist.",
       "status": 400,
       "calls": ["CreateEventBus"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
-            "name": "CreateEventBus with an EventSourceName that no partner event source has is refused with ResourceNotFoundException 'Event source {EventSourceName} does not exist.'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "source": {
+          "statement": "CreateEventBus with a missing partner event source answered ResourceNotFoundException.",
+          "tests": ["T14"]
+        }
       }
     },
     {
@@ -1814,30 +1686,23 @@
       "message": "Event bus {Name} already exists.",
       "status": 400,
       "calls": ["CreateEventBus"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/create-existing.test.ts",
-            "name": "creating a bus whose name exists is refused with ResourceAlreadyExistsException, with the same or different input, and the bus is unchanged",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-            "name": "CreateEventBus with the name default is refused with ResourceAlreadyExistsException, as the account's default bus has it",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "existing": {
+          "statement": "CreateEventBus of an existing bus name answered ResourceAlreadyExistsException.",
+          "tests": ["T51"]
+        },
+        "default": {
+          "statement": "CreateEventBus of the name `default` answered ResourceAlreadyExistsException.",
+          "tests": ["T10"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/create-existing.test.ts",
-              "name": "creating a bus whose name exists is refused with ResourceAlreadyExistsException, with the same or different input, and the bus is unchanged",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The existing bus was unchanged after the refused create.",
+            "tests": ["T51"]
+          }
         }
       }
     },
@@ -1849,25 +1714,19 @@
       "status": 400,
       "calls": ["DeleteEventBus"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
-            "name": "DeleteEventBus of a bus with a rule is refused with ValidationException 'EventBus can't be deleted since it has rules.', the bus and the rule stay, and the bus is deleted once the rule is",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "DeleteEventBus of a bus with a rule answered ValidationException.",
+          "tests": ["T52"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
-              "name": "DeleteEventBus of a bus with a rule is refused with ValidationException 'EventBus can't be deleted since it has rules.', the bus and the rule stay, and the bus is deleted once the rule is",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The bus and the rule remained after the refused delete.",
+            "tests": ["T52"]
+          }
         }
       }
     },
@@ -1878,25 +1737,19 @@
       "status": 400,
       "calls": ["CreateEventBus", "TagResource"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-            "name": "a bus can have 50 tags: CreateEventBus with 51 and TagResource that would make 51 are refused with ValidationException 'The request exceeds the maximum number of tags allowed per resource.'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "quota": {
+          "statement": "CreateEventBus with 51 tags, and TagResource that would make 51, answered ValidationException.",
+          "tests": ["T53"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-              "name": "a bus can have 50 tags: CreateEventBus with 51 and TagResource that would make 51 are refused with ValidationException 'The request exceeds the maximum number of tags allowed per resource.'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "After the refused TagResource the bus still had 50 tags.",
+            "tests": ["T53"]
+          }
         }
       }
     },
@@ -1907,25 +1760,19 @@
       "status": 400,
       "calls": ["CreateEventBus", "UpdateEventBus"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-            "name": "a caller without kms:GenerateDataKeyWithoutPlaintext on the key is refused CreateEventBus and UpdateEventBus with ValidationException 'Parameter {key} is not valid. Reason: User: ... is not authorized to perform: kms:GenerateDataKeyWithoutPlaintext ...'; CreateEventBus makes no bus and UpdateEventBus sets no key",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "key": {
+          "statement": "CreateEventBus and UpdateEventBus by a caller without kms:GenerateDataKeyWithoutPlaintext on the key answered ValidationException.",
+          "tests": ["T37"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-              "name": "a caller without kms:GenerateDataKeyWithoutPlaintext on the key is refused CreateEventBus and UpdateEventBus with ValidationException 'Parameter {key} is not valid. Reason: User: ... is not authorized to perform: kms:GenerateDataKeyWithoutPlaintext ...'; CreateEventBus makes no bus and UpdateEventBus sets no key",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "CreateEventBus made no bus, and UpdateEventBus set no key.",
+            "tests": ["T37"]
+          }
         }
       }
     },
@@ -1934,94 +1781,39 @@
       "kind": "invalid input",
       "status": 400,
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-            "name": "a name of 256 characters is accepted, and 257 is refused with a ValidationException of the length",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-            "name": "a name with a character outside A-Z a-z 0-9 . - _ /, such as * or :, or an empty name, is refused with a ValidationException of the pattern",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-            "name": "a custom bus's name with / is refused with ValidationException 'Event bus name must not contain '/'.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-            "name": "a custom bus's name that begins with aws. is refused with ValidationException 'EventBus name starting with 'aws.' is not valid.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-            "name": "a create without Name is sent by the SDK and refused by the service with a ValidationException that the member must not be null",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/name.test.ts",
-            "name": "UpdateEventBus and DeleteEventBus refuse the bus's ARN as Name with a ValidationException of the pattern, and the bus stays",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-            "name": "a Description of 512 characters is accepted, and 513 is refused with a ValidationException of the length by CreateEventBus and UpdateEventBus, which keeps the description",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-            "name": "a DeadLetterConfig without Arn is refused by UpdateEventBus with a ValidationException, which keeps the queue, and by CreateEventBus with InternalFailure (500) 'UnknownError', which makes no bus",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-            "name": "a DeadLetterConfig Arn that isn't an ARN is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {Arn} is not valid. Reason: Provided Arn is not in correct format.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/log-config.test.ts",
-            "name": "a LogConfig without Level or without IncludeDetail is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {name} is not valid.', and UpdateEventBus keeps the LogConfig",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-            "name": "a key ARN, key ID or alias that doesn't exist is refused by CreateEventBus, which makes no bus, and UpdateEventBus with a ValidationException that KMS didn't find it",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-            "name": "the alias of the AWS managed key alias/aws/events is refused with ValidationException 'Provided Arn is not in correct format.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-            "name": "CreateEventBus and TagResource refuse a key that begins with aws: with ValidationException 'Add/Remove system tags is not allowed.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-            "name": "a tag key of 129 characters is refused by CreateEventBus and TagResource with a ValidationException of the length",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/list.test.ts",
-            "name": "ListEventBuses refuses Limit 0 and 101 with a ValidationException of the range, and a NextToken that it didn't give with ValidationException 'Parameter NextToken is not valid.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
-            "name": "CreateEventBus with an EventSourceName that isn't the Name is refused with ValidationException 'Event bus name must match event source name.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
-            "name": "an EventSourceName that doesn't match aws.partner/{partner}/{name} is refused with a ValidationException of the pattern",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "name": {
+          "statement": "The service refused missing, long or malformed bus names with ValidationException 400.",
+          "tests": ["T3", "T4", "T5", "T7", "T8", "T9"]
+        },
+        "partner": {
+          "statement": "The service refused an invalid EventSourceName with ValidationException 400.",
+          "tests": ["T12", "T13"]
+        },
+        "description": {
+          "statement": "The service refused a Description of 513 characters with ValidationException 400.",
+          "tests": ["T15"]
+        },
+        "deadLetter": {
+          "statement": "The service refused an invalid DeadLetterConfig with ValidationException 400.",
+          "tests": ["T22", "T24"]
+        },
+        "log": {
+          "statement": "The service refused an incomplete LogConfig with ValidationException 400.",
+          "tests": ["T26"]
+        },
+        "key": {
+          "statement": "The service refused a missing key and the alias of an AWS managed key with ValidationException 400.",
+          "tests": ["T18", "T20"]
+        },
+        "tags": {
+          "statement": "The service refused a long tag key and an `aws:` tag key with ValidationException 400.",
+          "tests": ["T29", "T30"]
+        },
+        "list": {
+          "statement": "ListEventBuses refused a Limit of 0 or 101 and an unknown NextToken with ValidationException 400.",
+          "tests": ["T54"]
+        }
       }
     },
     {
@@ -2030,35 +1822,27 @@
       "message": "User: {principal} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action_again} action",
       "status": 400,
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-            "name": "a caller allowed events:CreateEventBus but not events:TagResource is refused CreateEventBus with Tags with AccessDeniedException for events:TagResource, and no bus is made; without Tags it creates the bus",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "calls": {
+          "statement": "A caller without permissions was refused each call with AccessDeniedException.",
+          "tests": ["T35"]
+        },
+        "tagging": {
+          "statement": "CreateEventBus with Tags by a caller without events:TagResource answered AccessDeniedException.",
+          "tests": ["T36"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-              "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
-              "name": "a caller allowed events:CreateEventBus but not events:TagResource is refused CreateEventBus with Tags with AccessDeniedException for events:TagResource, and no bus is made; without Tags it creates the bus",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused calls created no bus and left the existing bus.",
+            "tests": ["T35"]
+          },
+          "tagging": {
+            "statement": "The refused create with Tags made no bus.",
+            "tests": ["T36"]
+          }
         }
       }
     },
@@ -2069,25 +1853,19 @@
       "status": 400,
       "calls": ["CreateEventBus", "UpdateEventBus"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-            "name": "a key whose policy doesn't let EventBridge use it is refused with AccessDeniedException (400) 'Access to call kms:GenerateDataKey is denied.' by CreateEventBus, which makes no bus, and by UpdateEventBus, which keeps the key",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "eventBridge": {
+          "statement": "CreateEventBus and UpdateEventBus with a key that EventBridge can't use answered AccessDeniedException.",
+          "tests": ["T19"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
-              "name": "a key whose policy doesn't let EventBridge use it is refused with AccessDeniedException (400) 'Access to call kms:GenerateDataKey is denied.' by CreateEventBus, which makes no bus, and by UpdateEventBus, which keeps the key",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "No bus was created, and the updated bus kept its key.",
+            "tests": ["T19"]
+          }
         }
       }
     },
@@ -2098,25 +1876,19 @@
       "status": 500,
       "calls": ["CreateEventBus"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-            "name": "a DeadLetterConfig without Arn is refused by UpdateEventBus with a ValidationException, which keeps the queue, and by CreateEventBus with InternalFailure (500) 'UnknownError', which makes no bus",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "missingArn": {
+          "statement": "CreateEventBus with a DeadLetterConfig without Arn answered InternalFailure 500.",
+          "tests": ["T22"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
-              "name": "a DeadLetterConfig without Arn is refused by UpdateEventBus with a ValidationException, which keeps the queue, and by CreateEventBus with InternalFailure (500) 'UnknownError', which makes no bus",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "noBus": {
+            "statement": "No bus was created by the failed CreateEventBus.",
+            "tests": ["T22"]
+          }
         }
       }
     },
@@ -2124,16 +1896,22 @@
       "code": "LimitExceededException",
       "kind": "quota",
       "calls": ["CreateEventBus"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      "claims": {
+        "model": {
+          "statement": "The API model declares LimitExceededException on CreateEventBus for a request that goes beyond a service quota.",
+          "provider": ["S23"]
+        }
       }
     },
     {
       "code": "InvalidStateException",
       "kind": "invalid input",
       "calls": ["CreateEventBus"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      "claims": {
+        "model": {
+          "statement": "The API model declares InvalidStateException on CreateEventBus for a state that isn't valid for an event source.",
+          "provider": ["S24"]
+        }
       }
     },
     {
@@ -2141,8 +1919,11 @@
       "kind": "refused",
       "reason": "The call isn't available in the Region.",
       "calls": ["CreateEventBus", "UpdateEventBus"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      "claims": {
+        "model": {
+          "statement": "The API model declares OperationDisabledException for an operation that isn't available in the Region.",
+          "provider": ["S25"]
+        }
       }
     },
     {
@@ -2155,20 +1936,29 @@
         "TagResource",
         "UntagResource"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      "claims": {
+        "model": {
+          "statement": "The API model declares ConcurrentModificationException for a concurrent modification.",
+          "provider": ["S26"]
+        }
       }
     },
     {
       "code": "InternalException",
       "kind": "retry",
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+        "claims": {
+          "model": {
+            "statement": "The API model declares InternalException on each of these operations.",
+            "provider": ["S28"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      "claims": {
+        "model": {
+          "statement": "The API model declares InternalException for unexpected causes.",
+          "provider": ["S27"]
+        }
       }
     }
   ],
@@ -2182,8 +1972,11 @@
         "kind": "quota"
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html"
+      "claims": {
+        "documented": {
+          "statement": "The default quota is 100 event buses per account and Region, and it can be raised.",
+          "provider": ["S29"]
+        }
       }
     },
     {
@@ -2196,15 +1989,15 @@
         "message": "The request exceeds the maximum number of tags allowed per resource."
       },
       "adjustable": false,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_TagResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
-            "name": "a bus can have 50 tags: CreateEventBus with 51 and TagResource that would make 51 are refused with ValidationException 'The request exceeds the maximum number of tags allowed per resource.'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "A resource can have as many as 50 tags.",
+          "provider": ["S30"]
+        },
+        "observed": {
+          "statement": "CreateEventBus and TagResource accepted 50 tags and refused 51.",
+          "tests": ["T53"]
+        }
       }
     },
     {
@@ -2212,8 +2005,11 @@
       "measure": "The size of the bus's policy",
       "max": "10,240 characters by default",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html"
+      "claims": {
+        "documented": {
+          "statement": "The default quota for an event bus policy is 10,240 characters, and it can be raised.",
+          "provider": ["S31"]
+        }
       }
     },
     {
@@ -2221,9 +2017,402 @@
       "measure": "Requests to EventBridge's control plane API, together",
       "max": "50 requests per second",
       "adjustable": false,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html"
+      "claims": {
+        "documented": {
+          "statement": "EventBridge control plane operations have a quota of 50 requests per second together, which can't be raised.",
+          "provider": ["S32"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "DeleteEventBusRequest.Name",
+        "S3": "TagResourceRequest.ResourceARN",
+        "S4": "UntagResourceRequest.ResourceARN",
+        "S5": "ListTagsForResourceRequest.ResourceARN",
+        "S13": "Tag.Key",
+        "S14": "Tag.Value",
+        "S15": "TagResourceRequest.Tags",
+        "S23": "CreateEventBus errors, LimitExceededException",
+        "S24": "CreateEventBus errors, InvalidStateException",
+        "S25": "OperationDisabledException",
+        "S26": "ConcurrentModificationException",
+        "S27": "InternalException",
+        "S28": "InternalException on each operation"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_CreateEventBus.html",
+      "basis": "specification",
+      "locations": {
+        "S2": "Name parameter",
+        "S6": "Name parameter, partner event buses"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DescribeEventBus.html",
+      "basis": "specification",
+      "locations": {
+        "S7": "Operation description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-encryption-key-policy.html",
+      "basis": "specification",
+      "locations": {
+        "S8": "Permissions that EventBridge requires on the key"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_UpdateEventBus.html",
+      "basis": "specification",
+      "locations": {
+        "S9": "KmsKeyIdentifier, schema discovery"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus-logs.html",
+      "basis": "specification",
+      "locations": {
+        "S10": "Specifying event bus log level, OFF",
+        "S11": "Log destinations and log delivery permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutPermission.html",
+      "basis": "specification",
+      "locations": {
+        "S12": "Operation description and StatementId"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-encryption-event-bus-cmkey.html",
+      "basis": "specification",
+      "locations": {
+        "S16": "AWS KMS key permissions for event bus actions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DeleteEventBus.html",
+      "basis": "specification",
+      "locations": {
+        "S17": "Operation description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_ListEventBuses.html",
+      "basis": "specification",
+      "locations": {
+        "S18": "Operation description and request parameters",
+        "S22": "Operation description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_TagResource.html",
+      "basis": "specification",
+      "locations": {
+        "S19": "Operation description",
+        "S30": "Operation description, tag limit"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_UntagResource.html",
+      "basis": "specification",
+      "locations": {
+        "S20": "Operation description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_ListTagsForResource.html",
+      "basis": "specification",
+      "locations": {
+        "S21": "Operation description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html",
+      "basis": "specification",
+      "locations": {
+        "S29": "Event buses",
+        "S31": "Event bus policy size",
+        "S32": "Throttle limit for control plane APIs"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
+      "name": "in 5 rounds, DescribeEventBus and ListEventBuses return a bus at once after CreateEventBus and don't at once after DeleteEventBus, and the name can be created again at once",
+      "verifiedAt": "2026-12-09"
+    },
+    "T2": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "names are distinguished by case: a bus whose name differs only in case is another bus",
+      "verifiedAt": "2026-12-09"
+    },
+    "T3": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "a create without Name is sent by the SDK and refused by the service with a ValidationException that the member must not be null",
+      "verifiedAt": "2026-12-09"
+    },
+    "T4": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "a name of 256 characters is accepted, and 257 is refused with a ValidationException of the length",
+      "verifiedAt": "2026-12-09"
+    },
+    "T5": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "a name with a character outside A-Z a-z 0-9 . - _ /, such as * or :, or an empty name, is refused with a ValidationException of the pattern",
+      "verifiedAt": "2026-12-09"
+    },
+    "T6": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "a name may contain a-z A-Z 0-9 . - _",
+      "verifiedAt": "2026-12-09"
+    },
+    "T7": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "UpdateEventBus and DeleteEventBus refuse the bus's ARN as Name with a ValidationException of the pattern, and the bus stays",
+      "verifiedAt": "2026-12-09"
+    },
+    "T8": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "a custom bus's name with / is refused with ValidationException 'Event bus name must not contain '/'.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T9": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "a custom bus's name that begins with aws. is refused with ValidationException 'EventBus name starting with 'aws.' is not valid.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T10": {
+      "path": "tests/aws/eventbridge/event-bus/name.test.ts",
+      "name": "CreateEventBus with the name default is refused with ResourceAlreadyExistsException, as the account's default bus has it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T11": {
+      "path": "tests/aws/eventbridge/event-bus/update.test.ts",
+      "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
+      "verifiedAt": "2026-12-09"
+    },
+    "T12": {
+      "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
+      "name": "an EventSourceName that doesn't match aws.partner/{partner}/{name} is refused with a ValidationException of the pattern",
+      "verifiedAt": "2026-12-09"
+    },
+    "T13": {
+      "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
+      "name": "CreateEventBus with an EventSourceName that isn't the Name is refused with ValidationException 'Event bus name must match event source name.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T14": {
+      "path": "tests/aws/eventbridge/event-bus/partner.test.ts",
+      "name": "CreateEventBus with an EventSourceName that no partner event source has is refused with ResourceNotFoundException 'Event source {EventSourceName} does not exist.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T15": {
+      "path": "tests/aws/eventbridge/event-bus/update.test.ts",
+      "name": "a Description of 512 characters is accepted, and 513 is refused with a ValidationException of the length by CreateEventBus and UpdateEventBus, which keeps the description",
+      "verifiedAt": "2026-12-09"
+    },
+    "T16": {
+      "path": "tests/aws/eventbridge/event-bus/update.test.ts",
+      "name": "UpdateEventBus with an empty Description removes it: the answer, DescribeEventBus and ListEventBuses leave Description out",
+      "verifiedAt": "2026-12-09"
+    },
+    "T17": {
+      "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
+      "name": "CreateEventBus with only Name answers EventBusArn only, and DescribeEventBus reads the bus at once with Name, Arn, CreationTime and LastModifiedTime",
+      "verifiedAt": "2026-12-09"
+    },
+    "T18": {
+      "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
+      "name": "a key ARN, key ID or alias that doesn't exist is refused by CreateEventBus, which makes no bus, and UpdateEventBus with a ValidationException that KMS didn't find it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T19": {
+      "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
+      "name": "a key whose policy doesn't let EventBridge use it is refused with AccessDeniedException (400) 'Access to call kms:GenerateDataKey is denied.' by CreateEventBus, which makes no bus, and by UpdateEventBus, which keeps the key",
+      "verifiedAt": "2026-12-09"
+    },
+    "T20": {
+      "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
+      "name": "the alias of the AWS managed key alias/aws/events is refused with ValidationException 'Provided Arn is not in correct format.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T21": {
+      "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
+      "name": "CreateEventBus with a key ID answers and DescribeEventBus returns the key's ARN; UpdateEventBus keeps the key when the request leaves it out, changes it to another key, and removes it with ''",
+      "verifiedAt": "2026-12-09"
+    },
+    "T22": {
+      "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
+      "name": "a DeadLetterConfig without Arn is refused by UpdateEventBus with a ValidationException, which keeps the queue, and by CreateEventBus with InternalFailure (500) 'UnknownError', which makes no bus",
+      "verifiedAt": "2026-12-09"
+    },
+    "T23": {
+      "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
+      "name": "CreateEventBus and UpdateEventBus accept the ARN of an SQS queue that doesn't exist, and DescribeEventBus returns it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T24": {
+      "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
+      "name": "a DeadLetterConfig Arn that isn't an ARN is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {Arn} is not valid. Reason: Provided Arn is not in correct format.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T25": {
+      "path": "tests/aws/eventbridge/event-bus/dead-letter-config.test.ts",
+      "name": "UpdateEventBus with DeadLetterConfig Arn '' removes the dead-letter queue: the answer and DescribeEventBus leave DeadLetterConfig out",
+      "verifiedAt": "2026-12-09"
+    },
+    "T26": {
+      "path": "tests/aws/eventbridge/event-bus/log-config.test.ts",
+      "name": "a LogConfig without Level or without IncludeDetail is refused by CreateEventBus and UpdateEventBus with ValidationException 'Parameter {name} is not valid.', and UpdateEventBus keeps the LogConfig",
+      "verifiedAt": "2026-12-09"
+    },
+    "T27": {
+      "path": "tests/aws/eventbridge/event-bus/log-config.test.ts",
+      "name": "UpdateEventBus with Level OFF and IncludeDetail NONE doesn't remove the LogConfig: DescribeEventBus still returns it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T28": {
+      "path": "tests/aws/eventbridge/event-bus/policy.test.ts",
+      "name": "a bus has no Policy until PutPermission gives it one; then DescribeEventBus and ListEventBuses return the policy as a JSON string, and LastModifiedTime changes",
+      "verifiedAt": "2026-12-09"
+    },
+    "T29": {
+      "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
+      "name": "a tag key of 129 characters is refused by CreateEventBus and TagResource with a ValidationException of the length",
+      "verifiedAt": "2026-12-09"
+    },
+    "T30": {
+      "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
+      "name": "CreateEventBus and TagResource refuse a key that begins with aws: with ValidationException 'Add/Remove system tags is not allowed.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T31": {
+      "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
+      "name": "TagResource adds new keys, replaces the values of existing keys and keeps the keys it isn't given; UntagResource removes the keys it's given and ignores keys the bus doesn't have; the next ListTagsForResource returns the tags, and neither changes LastModifiedTime",
+      "verifiedAt": "2026-12-09"
+    },
+    "T32": {
+      "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
+      "name": "a bus has no tags until one is added: ListTagsForResource answers an empty Tags",
+      "verifiedAt": "2026-12-09"
+    },
+    "T33": {
+      "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
+      "name": "CreateEventBus with two tags of the same key keeps the last one",
+      "verifiedAt": "2026-12-09"
+    },
+    "T34": {
+      "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
+      "name": "CreateEventBus with Description, DeadLetterConfig, LogConfig and Tags answers them but not Tags; DescribeEventBus reads them; a ListEventBuses entry has Name, Arn, Description, CreationTime and LastModifiedTime only; ListTagsForResource reads the tags",
+      "verifiedAt": "2026-12-09"
+    },
+    "T35": {
+      "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
+      "name": "a caller with no permissions is refused each call with AccessDeniedException (400) naming the action and the bus's ARN, and event-bus/* for ListEventBuses",
+      "verifiedAt": "2026-12-09"
+    },
+    "T36": {
+      "path": "tests/aws/eventbridge/event-bus/permission-errors.test.ts",
+      "name": "a caller allowed events:CreateEventBus but not events:TagResource is refused CreateEventBus with Tags with AccessDeniedException for events:TagResource, and no bus is made; without Tags it creates the bus",
+      "verifiedAt": "2026-12-09"
+    },
+    "T37": {
+      "path": "tests/aws/eventbridge/event-bus/kms.test.ts",
+      "name": "a caller without kms:GenerateDataKeyWithoutPlaintext on the key is refused CreateEventBus and UpdateEventBus with ValidationException 'Parameter {key} is not valid. Reason: User: ... is not authorized to perform: kms:GenerateDataKeyWithoutPlaintext ...'; CreateEventBus makes no bus and UpdateEventBus sets no key",
+      "verifiedAt": "2026-12-09"
+    },
+    "T38": {
+      "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
+      "name": "DescribeEventBus takes the bus's ARN as Name",
+      "verifiedAt": "2026-12-09"
+    },
+    "T39": {
+      "path": "tests/aws/eventbridge/event-bus/create-read.test.ts",
+      "name": "DescribeEventBus without Name reads the account's default bus",
+      "verifiedAt": "2026-12-09"
+    },
+    "T40": {
+      "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
+      "name": "DescribeEventBus of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T41": {
+      "path": "tests/aws/eventbridge/event-bus/update.test.ts",
+      "name": "UpdateEventBus with only Name keeps the bus's settings and answers them",
+      "verifiedAt": "2026-12-09"
+    },
+    "T42": {
+      "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
+      "name": "UpdateEventBus of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T43": {
+      "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
+      "name": "DeleteEventBus deletes a bus that has tags, a description, a KMS key, a dead-letter queue and a log config, without removing them first",
+      "verifiedAt": "2026-12-09"
+    },
+    "T44": {
+      "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
+      "name": "DeleteEventBus of a bus that doesn't exist succeeds",
+      "verifiedAt": "2026-12-09"
+    },
+    "T45": {
+      "path": "tests/aws/eventbridge/event-bus/list.test.ts",
+      "name": "ListEventBuses with NamePrefix and Limit 2 answers the buses whose names begin with the prefix in pages of 2, with a NextToken on each page but the last",
+      "verifiedAt": "2026-12-09"
+    },
+    "T46": {
+      "path": "tests/aws/eventbridge/event-bus/list.test.ts",
+      "name": "ListEventBuses lists the account's default bus",
+      "verifiedAt": "2026-12-09"
+    },
+    "T47": {
+      "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
+      "name": "ListEventBuses with a NamePrefix that no bus has answers an empty EventBuses",
+      "verifiedAt": "2026-12-09"
+    },
+    "T48": {
+      "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
+      "name": "TagResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T49": {
+      "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
+      "name": "UntagResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T50": {
+      "path": "tests/aws/eventbridge/event-bus/not-found.test.ts",
+      "name": "ListTagsForResource of a bus that doesn't exist is refused with ResourceNotFoundException 'Event bus {Name} does not exist.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T51": {
+      "path": "tests/aws/eventbridge/event-bus/create-existing.test.ts",
+      "name": "creating a bus whose name exists is refused with ResourceAlreadyExistsException, with the same or different input, and the bus is unchanged",
+      "verifiedAt": "2026-12-09"
+    },
+    "T52": {
+      "path": "tests/aws/eventbridge/event-bus/delete.test.ts",
+      "name": "DeleteEventBus of a bus with a rule is refused with ValidationException 'EventBus can't be deleted since it has rules.', the bus and the rule stay, and the bus is deleted once the rule is",
+      "verifiedAt": "2026-12-09"
+    },
+    "T53": {
+      "path": "tests/aws/eventbridge/event-bus/tags.test.ts",
+      "name": "a bus can have 50 tags: CreateEventBus with 51 and TagResource that would make 51 are refused with ValidationException 'The request exceeds the maximum number of tags allowed per resource.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T54": {
+      "path": "tests/aws/eventbridge/event-bus/list.test.ts",
+      "name": "ListEventBuses refuses Limit 0 and 101 with a ValidationException of the range, and a NextToken that it didn't give with ValidationException 'Parameter NextToken is not valid.'",
+      "verifiedAt": "2026-12-09"
+    }
+  }
 }

@@ -179,6 +179,18 @@ function fromBlueprint(
         const answer = await send(provider, service, reader, fields, api);
         const from = reader.returns.find(({ field }) => field === VERSION);
         version = { [VERSION]: from && pluck(answer, from.path) };
+        // The remover can name the resource by a name that another resource
+        // took since. The answer that gives the version must be of this one.
+        const sent = new Set(remover.sends.map(({ field }) => field));
+        for (const field of identity) {
+          const returned = reader.returns.find((m) => m.field === field);
+          if (sent.has(field) || !returned) continue;
+          const current = pluck(answer, returned.path);
+          if (!current || current !== fields[field])
+            throw new Error(
+              `${reader.name} gave ${field} ${current}, not ${fields[field]}`,
+            );
+        }
       }
       await send(provider, service, remover, { ...fields, ...version }, api, {
         force: true,
@@ -342,8 +354,10 @@ export const removedWithParent = new Set([
   "aws/apigatewayv2/integration",
   "aws/apigatewayv2/route",
   "aws/apigatewayv2/stage",
+  "aws/cloudfront-keyvaluestore/key",
   "aws/cloudfront/monitoring-subscription",
   "aws/cloudfront/resource-policy",
+  "aws/cloudfront/tag",
   "aws/eventbridge/target",
   "aws/iam/role-policy",
   "aws/iam/role-policy-attachment",

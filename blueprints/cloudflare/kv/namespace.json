@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/kv/namespace",
-  "version": "2.4.0",
+  "version": "2.4.3",
   "provider": "Cloudflare",
   "service": "KV",
   "name": "Namespace",
@@ -16,42 +16,33 @@
         "unique": true,
         "mutable": true,
         "normalization": "preserve-whitespace",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/title.test.ts",
-              "name": "leading and trailing whitespace and a newline in a title are kept as sent",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
-              "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/update.test.ts",
-              "name": "a PUT renames the namespace, keeps its id, and the next GET and the list show the new title",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unique": {
+            "statement": "Creating a namespace with another namespace's title was refused, also with another jurisdiction, and the list still showed one namespace with that title.",
+            "tests": ["T2"]
+          },
+          "whitespace": {
+            "statement": "A title with leading and trailing whitespace and a newline was returned unchanged by POST and GET.",
+            "tests": ["T1"]
+          },
+          "mutable": {
+            "statement": "A PUT changed the title and kept the id, and GET and the list showed the new title.",
+            "tests": ["T3"]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
-            "name": "after a namespace is deleted its title can be created again at once",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/delete-keys.test.ts",
-            "name": "after a namespace is deleted, a new one can take its title and starts empty",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "reusedAtOnce": {
+          "statement": "A create straight after a delete took the deleted namespace's title and got a new id.",
+          "tests": ["T4"]
+        },
+        "newId": {
+          "statement": "A namespace created with a deleted namespace's title got a new id.",
+          "tests": ["T5"]
+        }
       }
     },
     "notes": []
@@ -66,46 +57,58 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/storage/kv/namespaces",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/storage/kv/namespaces",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S5"]
+            }
           }
         }
       ],
       "setOnCreateBy": ["POST /accounts/{account_id}/storage/kv/namespaces"],
       "createOnly": true,
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/never-returned.test.ts",
-              "name": "the POST, the GET, the list and the PUT of a namespace answer without the account_id",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The POST, GET, list and PUT responses omitted `account_id`.",
+            "tests": ["T6"]
+          }
         }
       },
       "notes": []
@@ -117,34 +120,40 @@
       "role": "output",
       "immutable": {
         "note": "A PUT that renames the namespace keeps it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/update.test.ts",
-              "name": "a PUT renames the namespace, keeps its id, and the next GET and the list show the new title",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "keptOnRename": {
+            "statement": "A PUT that renamed the namespace kept its `id`.",
+            "tests": ["T3"]
+          }
         }
       },
       "constraints": "32 hexadecimal characters.",
       "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/"
+          "claims": {
+            "required": {
+              "statement": "The call requires `namespace_id` in the path.",
+              "provider": ["S6"]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/"
+          "claims": {
+            "required": {
+              "statement": "The call requires `namespace_id` in the path.",
+              "provider": ["S7"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/"
+          "claims": {
+            "required": {
+              "statement": "The call requires `namespace_id` in the path.",
+              "provider": ["S8"]
+            }
           }
         }
       ],
@@ -161,14 +170,11 @@
             "kind": "invalid input",
             "message": "could not parse UUID from request's namespace_id: 'invalid namespace format: {namespace_id}'"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
-                "name": "GET, PUT and DELETE with a namespace_id that isn't hex are refused with 400 10011 naming the id",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "GET, PUT and DELETE with a `namespace_id` that isn't hexadecimal failed with this error, which names the id.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -193,14 +199,11 @@
             "kind": "invalid input",
             "message": "title is required"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "a POST without a title, with an empty title, or with a number as title is refused with 400 10019 title is required",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "A POST without `title` failed with this error.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -210,14 +213,11 @@
             "kind": "invalid input",
             "message": "title is required"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/update.test.ts",
-                "name": "a PUT without a title, or with an empty or null one, is refused with 400 10019 'title is required' and changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "A PUT without `title` failed with this error and changed nothing.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -229,19 +229,11 @@
             "kind": "invalid input",
             "message": "title is required"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "a POST without a title, with an empty title, or with a number as title is refused with 400 10019 title is required",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/cloudflare/kv/namespace/update.test.ts",
-                "name": "a PUT without a title, or with an empty or null one, is refused with 400 10019 'title is required' and changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A POST with an empty title, and a PUT with an empty or null one, failed with this error.",
+              "tests": ["T8", "T9"]
+            }
           }
         },
         {
@@ -251,65 +243,30 @@
             "kind": "invalid input",
             "message": "title is too long, maximum length is 512"
           },
-          "proof": {
-            "source": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json",
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "a title of 512 characters is accepted and one of 513 is refused with 400 10010 title is too long",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "the title limit counts characters, not bytes: 512 é (over 1000 bytes) are accepted and 513 refused",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/cloudflare/kv/namespace/update.test.ts",
-                "name": "a PUT with a title of 513 characters is refused with 400 10010 'title is too long, maximum length is 512', and one of 512 is taken",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/cloudflare/kv/namespace/title-units.test.ts",
-                "name": "the title limit counts Unicode code points: 512 are taken and 513 refused, for €, a non-BMP emoji and a family emoji of 5 code points, whatever the length in bytes, UTF-16 code units or graphemes",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/kv/namespace/title-units.test.ts",
-                "name": "a rename counts the title in code points too: 512 emoji code points are taken and 513 refused",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "maxLength": {
+              "statement": "A title has at most 512 characters.",
+              "provider": ["S9"]
+            },
+            "refused": {
+              "statement": "A create and a rename with 513 characters failed with this error, and 512 were accepted.",
+              "tests": ["T10", "T12"]
+            },
+            "notBytes": {
+              "statement": "512 `é`, over 1000 bytes, were accepted and 513 refused.",
+              "tests": ["T11"]
+            },
+            "codePoints": {
+              "statement": "On create and rename, 512 code points were accepted and 513 refused for `€`, a non-BMP emoji and a family emoji, whatever the length in bytes, UTF-16 code units or graphemes.",
+              "tests": ["T13", "T14"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                  "name": "a title of 512 characters is accepted and one of 513 is refused with 400 10010 title is too long",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                  "name": "the title limit counts characters, not bytes: 512 é (over 1000 bytes) are accepted and 513 refused",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/cloudflare/kv/namespace/title-units.test.ts",
-                  "name": "the title limit counts Unicode code points: 512 are taken and 513 refused, for €, a non-BMP emoji and a family emoji of 5 code points, whatever the length in bytes, UTF-16 code units or graphemes",
-                  "verifiedAt": "2026-12-10"
-                },
-                {
-                  "path": "tests/cloudflare/kv/namespace/update.test.ts",
-                  "name": "a PUT with a title of 513 characters is refused with 400 10010 'title is too long, maximum length is 512', and one of 512 is taken",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/cloudflare/kv/namespace/title-units.test.ts",
-                  "name": "a rename counts the title in code points too: 512 emoji code points are taken and 513 refused",
-                  "verifiedAt": "2026-12-10"
-                }
-              ]
+            "claims": {
+              "everySetter": {
+                "statement": "Both POST and PUT refused a title over 512 code points.",
+                "tests": ["T10", "T11", "T13", "T12", "T14"]
+              }
             }
           }
         },
@@ -320,34 +277,18 @@
             "kind": "already exists",
             "message": "a namespace with this account ID and title already exists"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
-                "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/cloudflare/kv/namespace/update.test.ts",
-                "name": "a PUT to the title of another namespace is refused with 400 10014 and changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A POST and a PUT that sent another namespace's title failed with this error and created or changed nothing. The POST also failed with another jurisdiction.",
+              "tests": ["T2", "T15"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
-                  "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/cloudflare/kv/namespace/update.test.ts",
-                  "name": "a PUT to the title of another namespace is refused with 400 10014 and changes nothing",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "everySetter": {
+                "statement": "Both POST and PUT refused a taken title.",
+                "tests": ["T2", "T15"]
+              }
             }
           }
         },
@@ -359,14 +300,11 @@
             "kind": "invalid input",
             "message": "title is required"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "a POST without a title, with an empty title, or with a number as title is refused with 400 10019 title is required",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A POST with a number as `title` failed with this error.",
+              "tests": ["T8"]
+            }
           }
         }
       ],
@@ -383,40 +321,31 @@
         {
           "behaviour": "Titles that differ only by case are different titles, so both can exist in the account.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "titles that differ only by case are both accepted, as two namespaces",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "bothCreated": {
+              "statement": "Two titles that differed only by case made two namespaces.",
+              "tests": ["T16"]
+            }
           }
         },
         {
           "behaviour": "Leading and trailing whitespace and line breaks are kept as sent.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "leading and trailing whitespace and a newline in a title are kept as sent",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "keptAsSent": {
+              "statement": "POST and GET returned a title with leading and trailing whitespace and a newline unchanged.",
+              "tests": ["T1"]
+            }
           }
         },
         {
           "behaviour": "A rename to a title that isn't a string, such as a number or an object, succeeds. The PUT's answer echoes the value as sent, and the namespace stores its JSON text, such as `\"5\"`, which GET and the list return.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/update.test.ts",
-                "name": "a PUT with a title that isn't a string is taken: the answer echoes the value, and GET and the list show its JSON text",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "storedAsJson": {
+              "statement": "A PUT with a number or an object as `title` succeeded and echoed the value, and GET returned its JSON text. The list showed the text for the number.",
+              "tests": ["T17"]
+            }
           }
         }
       ]
@@ -435,24 +364,18 @@
             "kind": "invalid input",
             "message": "jurisdiction '{jurisdiction}' is not supported."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-                "name": "a POST with jurisdiction xx is refused with 400 10010 jurisdiction 'xx' is not supported.",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A POST with jurisdiction `xx` failed with this error and created nothing.",
+              "tests": ["T18"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-                  "name": "a POST with jurisdiction xx is refused with 400 10010 jurisdiction 'xx' is not supported.",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "everySetter": {
+                "statement": "POST, the only call that sets `jurisdiction`, refused `xx`.",
+                "tests": ["T18"]
+              }
             }
           }
         },
@@ -463,24 +386,18 @@
             "kind": "invalid input",
             "message": "could not parse Namespace from request body"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-                "name": "a POST with jurisdiction null is refused with 400 10010 could not parse Namespace from request body",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A POST with a `null` jurisdiction failed with this error and created nothing.",
+              "tests": ["T19"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-                  "name": "a POST with jurisdiction null is refused with 400 10010 could not parse Namespace from request body",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "everySetter": {
+                "statement": "POST, the only call that sets `jurisdiction`, refused `null`.",
+                "tests": ["T19"]
+              }
             }
           }
         }
@@ -495,19 +412,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "A namespace created without a jurisdiction has none, and the answers leave the key out.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/create-read.test.ts",
-              "name": "a POST returns id, title and supports_url_encoding true, without jurisdiction, and GET and the list read it at once",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/list.test.ts",
-              "name": "the list answers result, an array of {id, title, supports_url_encoding} with jurisdiction only when the namespace has one, and result_info {count, page, per_page, total_count, total_pages}",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "A namespace created without a jurisdiction was returned without the key by POST, GET and the list.",
+            "tests": ["T20", "T21"]
+          }
         }
       },
       "notes": []
@@ -526,24 +435,18 @@
             "kind": "invalid input",
             "message": "unsupported mode; only \"instant\" can be requested"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/mode.test.ts",
-                "name": "a POST with mode %j is refused with 400 10010 unsupported mode; only \"instant\" can be requested",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A POST with mode `classic`, `bogus`, `Instant`, an empty string, `null` or `5` failed with this error and created nothing.",
+              "tests": ["T22"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/kv/namespace/mode.test.ts",
-                  "name": "a POST with mode %j is refused with 400 10010 unsupported mode; only \"instant\" can be requested",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "everySetter": {
+                "statement": "POST, the only call that sets `mode`, refused every value tried other than `instant`.",
+                "tests": ["T22"]
+              }
             }
           }
         }
@@ -554,15 +457,15 @@
         {
           "behaviour": "KV Instant is in private beta. An account without it is refused `instant` with 403, code 10062, and nothing is created.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/kv/platform/limits/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/mode.test.ts",
-                "name": "a POST with mode instant is refused on this account with 403 10062 not allowed to create Instant namespaces",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "privateBeta": {
+              "statement": "Workers KV Instant is in private beta.",
+              "provider": ["S10"]
+            },
+            "refused": {
+              "statement": "A POST with mode `instant` from the test account, which lacks access, failed with 403, code 10062, and created nothing.",
+              "tests": ["T23"]
+            }
           }
         }
       ]
@@ -580,19 +483,11 @@
       "readWhenNeverSet": {
         "value": "true",
         "note": "Every namespace that the tests created had `true`.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/create-read.test.ts",
-              "name": "a POST returns id, title and supports_url_encoding true, without jurisdiction, and GET and the list read it at once",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/list.test.ts",
-              "name": "the list answers result, an array of {id, title, supports_url_encoding} with jurisdiction only when the namespace has one, and result_info {count, page, per_page, total_count, total_pages}",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "alwaysTrue": {
+            "statement": "The namespaces that the tests created without setting it returned `supports_url_encoding` true.",
+            "tests": ["T20", "T21"]
+          }
         }
       },
       "notes": []
@@ -669,43 +564,33 @@
         }
       ],
       "permission": "Workers KV Storage Write on the account.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/create-read.test.ts",
-            "name": "a POST returns id, title and supports_url_encoding true, without jurisdiction, and GET and the list read it at once",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-            "name": "a POST with jurisdiction %s succeeds and the POST, GET and list return the jurisdiction",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Write, POST, GET list, GET item, PUT and DELETE succeed, and a namespace that doesn't exist gives 404 code 10013",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The call creates a namespace with the given title in the account, with an optional jurisdiction.",
+          "provider": ["S11"]
+        },
+        "created": {
+          "statement": "A POST without a jurisdiction, or with `eu`, `us` or `fedramp`, returned the new namespace.",
+          "tests": ["T20", "T24"]
+        },
+        "writeAllows": {
+          "statement": "A token with only `Workers KV Storage Write` could make the call.",
+          "tests": ["T25"]
+        },
+        "readRefused": {
+          "statement": "A token with only `Workers KV Storage Read` was refused.",
+          "tests": ["T26"]
+        }
       },
       "notes": [
         {
           "behaviour": "The call ignores a body property that it doesn't know.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/create-read.test.ts",
-                "name": "a POST with an unknown body property ignores it",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "ignored": {
+              "statement": "A POST with an unknown `color` property succeeded without it, and GET didn't return it.",
+              "tests": ["T27"]
+            }
           }
         }
       ]
@@ -822,60 +707,51 @@
         }
       ],
       "permission": "Workers KV Storage Read, Workers KV Storage Metadata Read or Workers KV Storage Write on the account.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "the list answers result, an array of {id, title, supports_url_encoding} with jurisdiction only when the namespace has one, and result_info {count, page, per_page, total_count, total_pages}",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "without page and per_page the list answers page 1 of 20 namespaces",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "without order and direction the list is sorted by id ascending, the same as order=id&direction=asc",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "order=created_at sorts the namespaces by the time they were created",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "paging with page and per_page walks every namespace once, and a page past the end answers result [] with 200",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "per_page=1001 is refused with 400 and code 10008 \"list namespaces: 'per_page argument must be no greater than 1000'\", and per_page=1000 is accepted",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "order=title sorts titles by a locale collation, not byte order: case-insensitive, accent-insensitive, punctuation skipped; direction=desc reverses it",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Write, POST, GET list, GET item, PUT and DELETE succeed, and a namespace that doesn't exist gives 404 code 10013",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The call lists the account's namespaces. `page` and `per_page` select a page, and `order` and `direction` control sorting.",
+          "provider": ["S12"]
+        },
+        "response": {
+          "statement": "The response has `result`, an array of namespaces with `jurisdiction` only where set, and `result_info` with `count`, `page`, `per_page`, `total_count` and `total_pages`.",
+          "tests": ["T21"]
+        },
+        "defaultPage": {
+          "statement": "Without `page` and `per_page` the response was page 1 of 20 namespaces.",
+          "tests": ["T28"]
+        },
+        "defaultOrder": {
+          "statement": "Without `order` and `direction` the list was sorted by `id` ascending.",
+          "tests": ["T29"]
+        },
+        "createdAt": {
+          "statement": "`order=created_at` sorted namespaces by creation time.",
+          "tests": ["T30"]
+        },
+        "paging": {
+          "statement": "Paging returned every namespace once, and a page past the end returned an empty `result` with 200.",
+          "tests": ["T31"]
+        },
+        "perPageMax": {
+          "statement": "`per_page=1000` was accepted and `1001` refused with 400, code 10008.",
+          "tests": ["T32"]
+        },
+        "collation": {
+          "statement": "`order=title` sorted by a locale collation that ignored case, accents and punctuation, and `direction=desc` reversed it.",
+          "tests": ["T33"]
+        },
+        "writeAllows": {
+          "statement": "A token with only `Workers KV Storage Write` could make the call.",
+          "tests": ["T25"]
+        },
+        "readAllows": {
+          "statement": "A token with only `Workers KV Storage Read` could make the call.",
+          "tests": ["T26"]
+        },
+        "metadataAllows": {
+          "statement": "A token with only `Workers KV Storage Metadata Read` could make the call.",
+          "tests": ["T34"]
+        }
       },
       "notes": []
     },
@@ -947,51 +823,35 @@
           "kind": "not found",
           "message": "{context}namespace not found{end}"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
-              "name": "GET, PUT and DELETE with a 32-hex namespace_id that doesn't exist are refused with 404 10013, GET's message naming the call",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/delete.test.ts",
-              "name": "a DELETE answers 200 with result null, and the namespace is gone from GET and the list at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "notFound": {
+            "statement": "GET of a namespace that doesn't exist, or was just deleted, failed with this error.",
+            "tests": ["T35", "T36"]
+          }
         }
       },
       "permission": "Workers KV Storage Read, Workers KV Storage Metadata Read or Workers KV Storage Write on the account.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/create-read.test.ts",
-            "name": "a POST returns id, title and supports_url_encoding true, without jurisdiction, and GET and the list read it at once",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-            "name": "a POST with jurisdiction %s succeeds and the POST, GET and list return the jurisdiction",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Write, POST, GET list, GET item, PUT and DELETE succeed, and a namespace that doesn't exist gives 404 code 10013",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The call returns the namespace with the given ID.",
+          "provider": ["S13"]
+        },
+        "returned": {
+          "statement": "GET returned the namespace as the POST did, with its jurisdiction when it had one.",
+          "tests": ["T20", "T24"]
+        },
+        "writeAllows": {
+          "statement": "A token with only `Workers KV Storage Write` could make the call.",
+          "tests": ["T25"]
+        },
+        "readAllows": {
+          "statement": "A token with only `Workers KV Storage Read` could make the call.",
+          "tests": ["T26"]
+        },
+        "metadataAllows": {
+          "statement": "A token with only `Workers KV Storage Metadata Read` could make the call.",
+          "tests": ["T34"]
+        }
       },
       "notes": []
     },
@@ -1067,68 +927,55 @@
           "kind": "not found",
           "message": "{context}namespace not found{end}"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
-              "name": "GET, PUT and DELETE with a 32-hex namespace_id that doesn't exist are refused with 404 10013, GET's message naming the call",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/delete.test.ts",
-              "name": "a PUT on a deleted namespace is refused with 404 10013 'namespace not found' and doesn't bring it back",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "notFound": {
+            "statement": "PUT of a namespace that doesn't exist, or was deleted, failed with this error and didn't bring it back.",
+            "tests": ["T35", "T37"]
+          }
         }
       },
       "permission": "Workers KV Storage Write on the account.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/update.test.ts",
-            "name": "a PUT renames the namespace, keeps its id, and the next GET and the list show the new title",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Write, POST, GET list, GET item, PUT and DELETE succeed, and a namespace that doesn't exist gives 404 code 10013",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The call changes the namespace's title and returns the updated namespace. Its ID and stored key-value pairs are unchanged.",
+          "provider": ["S14"]
+        },
+        "renamed": {
+          "statement": "A PUT renamed a namespace, and GET and the list showed the new title.",
+          "tests": ["T3"]
+        },
+        "writeAllows": {
+          "statement": "A token with only `Workers KV Storage Write` could make the call.",
+          "tests": ["T25"]
+        },
+        "readRefused": {
+          "statement": "A token with only `Workers KV Storage Read` was refused.",
+          "tests": ["T26"]
+        }
       },
       "notes": [
         {
           "behaviour": "The call ignores body properties other than `title`. A PUT that sends a `jurisdiction` renames the namespace and leaves its jurisdiction as it was.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/kv/reference/data-location/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-                "name": "a PUT that sends a jurisdiction answers 200, renames the namespace and leaves its jurisdiction as it was",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "atCreationOnly": {
+              "statement": "A jurisdiction can only be set when a namespace is created and can't be added or changed later.",
+              "provider": ["S15"]
+            },
+            "ignored": {
+              "statement": "A PUT with a `jurisdiction` succeeded, renamed the namespace and left its jurisdiction as it was.",
+              "tests": ["T38"]
+            }
           }
         },
         {
           "behaviour": "A rename to the namespace's own title succeeds and changes nothing. It isn't refused as a taken title.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/update.test.ts",
-                "name": "a PUT to the namespace's current title succeeds and changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "ownTitle": {
+              "statement": "A PUT with the namespace's current title succeeded and changed nothing.",
+              "tests": ["T39"]
+            }
           }
         }
       ]
@@ -1189,41 +1036,31 @@
           "kind": "not found",
           "message": "{context}namespace not found{end}"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
-              "name": "GET, PUT and DELETE with a 32-hex namespace_id that doesn't exist are refused with 404 10013, GET's message naming the call",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/delete.test.ts",
-              "name": "a second DELETE of a deleted namespace is refused with 404 10013 'namespace not found'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "notFound": {
+            "statement": "DELETE of a namespace that doesn't exist, or was already deleted, failed with this error.",
+            "tests": ["T35", "T40"]
+          }
         }
       },
       "permission": "Workers KV Storage Write on the account.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/delete.test.ts",
-            "name": "a DELETE answers 200 with result null, and the namespace is gone from GET and the list at once",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Write, POST, GET list, GET item, PUT and DELETE succeed, and a namespace that doesn't exist gives 404 code 10013",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The call deletes the namespace and its stored key-value pairs.",
+          "provider": ["S16"]
+        },
+        "deleted": {
+          "statement": "A DELETE returned 200 with a `null` result.",
+          "tests": ["T36"]
+        },
+        "writeAllows": {
+          "statement": "A token with only `Workers KV Storage Write` could make the call.",
+          "tests": ["T25"]
+        },
+        "readRefused": {
+          "statement": "A token with only `Workers KV Storage Read` was refused.",
+          "tests": ["T26"]
+        }
       },
       "notes": []
     }
@@ -1232,7 +1069,9 @@
     {
       "name": "create",
       "steps": [
-        { "oneOfCalls": ["POST /accounts/{account_id}/storage/kv/namespaces"] }
+        {
+          "oneOfCalls": ["POST /accounts/{account_id}/storage/kv/namespaces"]
+        }
       ],
       "onCreateIfExists": {
         "sameInput": "refused",
@@ -1242,26 +1081,20 @@
           "kind": "already exists",
           "message": "a namespace with this account ID and title already exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
-              "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "A second POST with the same title failed with this error, also with another jurisdiction, and created nothing.",
+            "tests": ["T2"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/create-read.test.ts",
-              "name": "a POST returns id, title and supports_url_encoding true, without jurisdiction, and GET and the list read it at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GET and the list returned the namespace straight after the POST.",
+            "tests": ["T20"]
+          }
         }
       },
       "notes": []
@@ -1289,14 +1122,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/update.test.ts",
-              "name": "a PUT renames the namespace, keeps its id, and the next GET and the list show the new title",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "The next GET and list showed the new title.",
+            "tests": ["T3"]
+          }
         }
       },
       "notes": []
@@ -1312,55 +1142,46 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/delete.test.ts",
-              "name": "a DELETE answers 200 with result null, and the namespace is gone from GET and the list at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GET and the list no longer had the namespace straight after the DELETE.",
+            "tests": ["T36"]
+          }
         }
       },
       "notes": [
         {
-          "behaviour": "A namespace that has keys can be deleted without emptying it first, and its keys go with it. The calls on its keys answer 404, code 10013, `get namespace: 'namespace not found'` only some time after the delete: just after it, they still return the keys. In the tests' runs that lasted 15 to 45 seconds.",
+          "behaviour": "A namespace that has keys can be deleted without emptying it first, and its keys go with it. The calls on its keys answer 404, code 10013, `get namespace: 'namespace not found'` only some time after the delete: just after it, they still return the keys. Earlier probes saw that last 15 to 45 seconds.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/delete-keys.test.ts",
-                "name": "a namespace with keys can be deleted without emptying it, and its keys still read for some seconds, then go: reads of its values and keys answer 404 10013 'get namespace: 'namespace not found''",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "keysRemoved": {
+              "statement": "Deleting a namespace also deletes its key-value pairs.",
+              "provider": ["S16"]
+            },
+            "dataPlaneLag": {
+              "statement": "A namespace with keys was deleted without emptying it. Reads just after still returned its value and keys, then they failed with 404, code 10013, `get namespace: 'namespace not found'`.",
+              "tests": ["T41"]
+            }
           }
         },
         {
           "behaviour": "A namespace created with the title of a deleted one gets a new id and has none of the deleted namespace's keys.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/delete-keys.test.ts",
-                "name": "after a namespace is deleted, a new one can take its title and starts empty",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "startsEmpty": {
+              "statement": "A namespace created with a deleted namespace's title got a new id, listed no keys and didn't find the old key.",
+              "tests": ["T5"]
+            }
           }
         },
         {
           "behaviour": "A namespace that a deployed Worker binds can be deleted. The Worker's binding still names the deleted id, and the Workers API then refuses an upload of the Worker with that binding with 400, code 10041.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/bound.test.ts",
-                "name": "a namespace that a deployed Worker binds can be deleted, and the Worker's binding still names its id, but uploading the Worker again with that binding is refused with 400 10041",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "deletedWhileBound": {
+              "statement": "A namespace bound to a deployed Worker was deleted. The binding still named its id, and uploading the Worker again with it failed with 400, code 10041.",
+              "tests": ["T42"]
+            }
           }
         }
       ]
@@ -1368,7 +1189,9 @@
     {
       "name": "list",
       "steps": [
-        { "oneOfCalls": ["GET /accounts/{account_id}/storage/kv/namespaces"] }
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/storage/kv/namespaces"]
+        }
       ],
       "notes": []
     }
@@ -1380,86 +1203,39 @@
       "status": 401,
       "message": "Authentication error",
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "with only Workers KV Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-            "name": "without a KV permission, every call is refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and changes nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "Calls that the token had no KV permission for failed with this error.",
+          "tests": ["T26", "T34", "T43"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-              "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-              "name": "with only Workers KV Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-              "name": "without a KV permission, every call is refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and changes nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused writes changed nothing.",
+            "tests": ["T26", "T34", "T43"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A token without the call's KV permission gets this error also for a namespace that doesn't exist, so the error doesn't show whether the namespace exists.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-                "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-                "name": "without a KV permission, every call is refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "hidesExistence": {
+              "statement": "A token without the call's permission got this error for a namespace that existed and for one that didn't.",
+              "tests": ["T26", "T43"]
+            }
           }
         }
       ],
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-              "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-              "name": "with only Workers KV Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
-              "name": "without a KV permission, every call is refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and changes nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "everyCall": {
+            "statement": "A token with no KV permission was refused on all five calls, and read-only tokens on POST, PUT and DELETE.",
+            "tests": ["T26", "T34", "T43"]
+          }
         }
       }
     },
@@ -1473,35 +1249,19 @@
         "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
-            "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/update.test.ts",
-            "name": "a PUT to the title of another namespace is refused with 400 10014 and changes nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "A POST and a PUT with a taken title failed with this error.",
+          "tests": ["T2", "T15"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
-              "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/update.test.ts",
-              "name": "a PUT to the title of another namespace is refused with 400 10014 and changes nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused POST and PUT created and changed nothing.",
+            "tests": ["T2", "T15"]
+          }
         }
       }
     },
@@ -1516,42 +1276,21 @@
         "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
-            "name": "GET, PUT and DELETE with a 32-hex namespace_id that doesn't exist are refused with 404 10013, GET's message naming the call",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/delete.test.ts",
-            "name": "a second DELETE of a deleted namespace is refused with 404 10013 'namespace not found'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/delete.test.ts",
-            "name": "a PUT on a deleted namespace is refused with 404 10013 'namespace not found' and doesn't bring it back",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/delete.test.ts",
-            "name": "a DELETE answers 200 with result null, and the namespace is gone from GET and the list at once",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "notFound": {
+          "statement": "GET, PUT and DELETE of a namespace that doesn't exist or was deleted failed with this error.",
+          "tests": ["T35", "T40", "T37", "T36"]
+        }
       },
       "notes": [
         {
           "behaviour": "GET's message is `get namespace: 'namespace not found'`. The message of PUT and DELETE is `namespace not found`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
-                "name": "GET, PUT and DELETE with a 32-hex namespace_id that doesn't exist are refused with 404 10013, GET's message naming the call",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "messages": {
+              "statement": "GET's message was `get namespace: 'namespace not found'`, and PUT's and DELETE's was `namespace not found`.",
+              "tests": ["T35"]
+            }
           }
         }
       ]
@@ -1566,30 +1305,19 @@
         "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/title.test.ts",
-            "name": "a POST without a title, with an empty title, or with a number as title is refused with 400 10019 title is required",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/update.test.ts",
-            "name": "a PUT without a title, or with an empty or null one, is refused with 400 10019 'title is required' and changes nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "A POST or PUT with a missing or empty title failed with this error.",
+          "tests": ["T8", "T9"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/update.test.ts",
-              "name": "a PUT without a title, or with an empty or null one, is refused with 400 10019 'title is required' and changes nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused PUT changed nothing.",
+            "tests": ["T9"]
+          }
         }
       }
     },
@@ -1603,94 +1331,34 @@
         "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/title.test.ts",
-            "name": "a title of 512 characters is accepted and one of 513 is refused with 400 10010 title is too long",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/update.test.ts",
-            "name": "a PUT with a title of 513 characters is refused with 400 10010 'title is too long, maximum length is 512', and one of 512 is taken",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-            "name": "a POST with jurisdiction xx is refused with 400 10010 jurisdiction 'xx' is not supported.",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-            "name": "a POST with jurisdiction null is refused with 400 10010 could not parse Namespace from request body",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/mode.test.ts",
-            "name": "a POST with mode %j is refused with 400 10010 unsupported mode; only \"instant\" can be requested",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/title.test.ts",
-            "name": "a POST whose Content-Type isn't application/json is refused with 400 10010 could not parse Namespace, ensure your Content-Type, even when the body is JSON",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/title.test.ts",
-            "name": "a POST whose JSON body isn't an object is refused with 400 10010 could not parse Namespace from request body",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "Creates and renames with a title that was too long, and creates with a bad jurisdiction, mode, content type or body, failed with code 10010 and a message naming the reason.",
+          "tests": ["T10", "T12", "T18", "T19", "T22", "T44", "T45"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/title.test.ts",
-              "name": "a title of 512 characters is accepted and one of 513 is refused with 400 10010 title is too long",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-              "name": "a POST with jurisdiction xx is refused with 400 10010 jurisdiction 'xx' is not supported.",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
-              "name": "a POST with jurisdiction null is refused with 400 10010 could not parse Namespace from request body",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/mode.test.ts",
-              "name": "a POST with mode %j is refused with 400 10010 unsupported mode; only \"instant\" can be requested",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/cloudflare/kv/namespace/title.test.ts",
-              "name": "a POST whose Content-Type isn't application/json is refused with 400 10010 could not parse Namespace, ensure your Content-Type, even when the body is JSON",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused creates made no namespace.",
+            "tests": ["T10", "T18", "T19", "T22", "T44"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A create whose `Content-Type` isn't `application/json` is refused with `could not parse Namespace from request body, ensure your Content-Type is set to application/json`, even when its body is JSON. A JSON body that isn't an object is refused with `could not parse Namespace from request body`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "a POST whose Content-Type isn't application/json is refused with 400 10010 could not parse Namespace, ensure your Content-Type, even when the body is JSON",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/cloudflare/kv/namespace/title.test.ts",
-                "name": "a POST whose JSON body isn't an object is refused with 400 10010 could not parse Namespace from request body",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "contentType": {
+              "statement": "A POST with `Content-Type: text/plain`, even with a JSON body, was refused with `could not parse Namespace from request body, ensure your Content-Type is set to application/json`.",
+              "tests": ["T44"]
+            },
+            "notObject": {
+              "statement": "A JSON body that isn't an object was refused with `could not parse Namespace from request body`.",
+              "tests": ["T45"]
+            }
           }
         }
       ]
@@ -1702,25 +1370,19 @@
       "message": "Invalid JSON body",
       "calls": ["POST /accounts/{account_id}/storage/kv/namespaces"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/title.test.ts",
-            "name": "a POST as application/json whose body isn't JSON is refused with 400 10054 Invalid JSON body",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "A POST as `application/json` with a body that isn't JSON, or an empty one, failed with this error.",
+          "tests": ["T46"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/title.test.ts",
-              "name": "a POST as application/json whose body isn't JSON is refused with 400 10054 Invalid JSON body",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "refusedOnly": {
+            "statement": "The create was refused with 400 before a namespace was returned. The test didn't read the list afterwards.",
+            "tests": ["T46"]
+          }
         }
       }
     },
@@ -1731,25 +1393,19 @@
       "message": "this account is not allowed to create Instant namespaces",
       "calls": ["POST /accounts/{account_id}/storage/kv/namespaces"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/mode.test.ts",
-            "name": "a POST with mode instant is refused on this account with 403 10062 not allowed to create Instant namespaces",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "The test account's `instant` create failed with this error.",
+          "tests": ["T23"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/kv/namespace/mode.test.ts",
-              "name": "a POST with mode instant is refused on this account with 403 10062 not allowed to create Instant namespaces",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused create made no namespace.",
+            "tests": ["T23"]
+          }
         }
       }
     },
@@ -1764,14 +1420,11 @@
         "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
-            "name": "GET, PUT and DELETE with a namespace_id that isn't hex are refused with 400 10011 naming the id",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "GET, PUT and DELETE with a `namespace_id` that isn't hex failed with this error.",
+          "tests": ["T7"]
+        }
       }
     },
     {
@@ -1781,14 +1434,11 @@
       "message": "please provide a positive page argument",
       "calls": ["GET /accounts/{account_id}/storage/kv/namespaces"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "page=0 is refused with 400 and code 10007 'please provide a positive page argument'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "`page=0` failed with this error.",
+          "tests": ["T47"]
+        }
       }
     },
     {
@@ -1798,19 +1448,11 @@
       "message": "{reason}",
       "calls": ["GET /accounts/{account_id}/storage/kv/namespaces"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "per_page=0 is refused with 400 and code 10008 'per_page must be a positive integer'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "per_page=1001 is refused with 400 and code 10008 \"list namespaces: 'per_page argument must be no greater than 1000'\", and per_page=1000 is accepted",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "`per_page=0` failed with `per_page must be a positive integer`, and `per_page=1001` with a message giving the maximum of 1000.",
+          "tests": ["T48", "T32"]
+        }
       }
     },
     {
@@ -1820,14 +1462,11 @@
       "message": "order must be one of {orders}",
       "calls": ["GET /accounts/{account_id}/storage/kv/namespaces"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "order=bad is refused with 400 and code 10043 'order must be one of {id, title, created_at}'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "`order=bad` failed with this error.",
+          "tests": ["T49"]
+        }
       }
     },
     {
@@ -1837,14 +1476,11 @@
       "message": "direction must be one of {directions}",
       "calls": ["GET /accounts/{account_id}/storage/kv/namespaces"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/kv/namespace/list.test.ts",
-            "name": "direction=bad is refused with 400 and code 10044 'direction must be one of {asc, desc}'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "`direction=bad` failed with this error.",
+          "tests": ["T50"]
+        }
       }
     }
   ],
@@ -1853,9 +1489,307 @@
       "scope": "resource",
       "measure": "Namespaces per account",
       "max": "1,000. A paid plan can have more, at a monthly charge for each namespace above 1,000.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/kv/platform/limits/"
+      "claims": {
+        "perAccount": {
+          "statement": "Free accounts have at most 1,000 namespaces. Paid accounts have a default limit of 1,000, and each namespace above it costs $0.10 a month.",
+          "provider": ["S17"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Create a namespace, account_id",
+        "S2": "List namespaces, account_id",
+        "S3": "Get a namespace, account_id",
+        "S4": "Rename a namespace, account_id",
+        "S5": "Remove a namespace, account_id",
+        "S6": "Get a namespace, namespace_id",
+        "S7": "Rename a namespace, namespace_id",
+        "S8": "Remove a namespace, namespace_id",
+        "S11": "Create a namespace",
+        "S12": "List namespaces",
+        "S13": "Get a namespace",
+        "S14": "Rename a namespace",
+        "S16": "Remove a namespace"
+      }
+    },
+    {
+      "url": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S9": "title, maxLength"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/kv/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S10": "Workers KV Instant",
+        "S17": "Workers KV limits table, Namespaces per account"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/kv/reference/data-location/",
+      "basis": "specification",
+      "locations": {
+        "S15": "Restrict a namespace to a jurisdiction, note"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/kv/namespace/title.test.ts",
+      "name": "leading and trailing whitespace and a newline in a title are kept as sent",
+      "verifiedAt": "2026-12-09"
+    },
+    "T2": {
+      "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
+      "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T3": {
+      "path": "tests/cloudflare/kv/namespace/update.test.ts",
+      "name": "a PUT renames the namespace, keeps its id, and the next GET and the list show the new title",
+      "verifiedAt": "2026-12-09"
+    },
+    "T4": {
+      "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
+      "name": "after a namespace is deleted its title can be created again at once",
+      "verifiedAt": "2026-12-09"
+    },
+    "T5": {
+      "path": "tests/cloudflare/kv/namespace/delete-keys.test.ts",
+      "name": "after a namespace is deleted, a new one can take its title and starts empty",
+      "verifiedAt": "2026-12-09"
+    },
+    "T6": {
+      "path": "tests/cloudflare/kv/namespace/never-returned.test.ts",
+      "name": "the POST, the GET, the list and the PUT of a namespace answer without the account_id",
+      "verifiedAt": "2026-12-12"
+    },
+    "T7": {
+      "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
+      "name": "GET, PUT and DELETE with a namespace_id that isn't hex are refused with 400 10011 naming the id",
+      "verifiedAt": "2026-12-09"
+    },
+    "T8": {
+      "path": "tests/cloudflare/kv/namespace/title.test.ts",
+      "name": "a POST without a title, with an empty title, or with a number as title is refused with 400 10019 title is required",
+      "verifiedAt": "2026-12-09"
+    },
+    "T9": {
+      "path": "tests/cloudflare/kv/namespace/update.test.ts",
+      "name": "a PUT without a title, or with an empty or null one, is refused with 400 10019 'title is required' and changes nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T10": {
+      "path": "tests/cloudflare/kv/namespace/title.test.ts",
+      "name": "a title of 512 characters is accepted and one of 513 is refused with 400 10010 title is too long",
+      "verifiedAt": "2026-12-09"
+    },
+    "T11": {
+      "path": "tests/cloudflare/kv/namespace/title.test.ts",
+      "name": "the title limit counts characters, not bytes: 512 é (over 1000 bytes) are accepted and 513 refused",
+      "verifiedAt": "2026-12-09"
+    },
+    "T12": {
+      "path": "tests/cloudflare/kv/namespace/update.test.ts",
+      "name": "a PUT with a title of 513 characters is refused with 400 10010 'title is too long, maximum length is 512', and one of 512 is taken",
+      "verifiedAt": "2026-12-09"
+    },
+    "T13": {
+      "path": "tests/cloudflare/kv/namespace/title-units.test.ts",
+      "name": "the title limit counts Unicode code points: 512 are taken and 513 refused, for €, a non-BMP emoji and a family emoji of 5 code points, whatever the length in bytes, UTF-16 code units or graphemes",
+      "verifiedAt": "2026-12-10"
+    },
+    "T14": {
+      "path": "tests/cloudflare/kv/namespace/title-units.test.ts",
+      "name": "a rename counts the title in code points too: 512 emoji code points are taken and 513 refused",
+      "verifiedAt": "2026-12-10"
+    },
+    "T15": {
+      "path": "tests/cloudflare/kv/namespace/update.test.ts",
+      "name": "a PUT to the title of another namespace is refused with 400 10014 and changes nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T16": {
+      "path": "tests/cloudflare/kv/namespace/title.test.ts",
+      "name": "titles that differ only by case are both accepted, as two namespaces",
+      "verifiedAt": "2026-12-09"
+    },
+    "T17": {
+      "path": "tests/cloudflare/kv/namespace/update.test.ts",
+      "name": "a PUT with a title that isn't a string is taken: the answer echoes the value, and GET and the list show its JSON text",
+      "verifiedAt": "2026-12-09"
+    },
+    "T18": {
+      "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
+      "name": "a POST with jurisdiction xx is refused with 400 10010 jurisdiction 'xx' is not supported.",
+      "verifiedAt": "2026-12-09"
+    },
+    "T19": {
+      "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
+      "name": "a POST with jurisdiction null is refused with 400 10010 could not parse Namespace from request body",
+      "verifiedAt": "2026-12-09"
+    },
+    "T20": {
+      "path": "tests/cloudflare/kv/namespace/create-read.test.ts",
+      "name": "a POST returns id, title and supports_url_encoding true, without jurisdiction, and GET and the list read it at once",
+      "verifiedAt": "2026-12-09"
+    },
+    "T21": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "the list answers result, an array of {id, title, supports_url_encoding} with jurisdiction only when the namespace has one, and result_info {count, page, per_page, total_count, total_pages}",
+      "verifiedAt": "2026-12-09"
+    },
+    "T22": {
+      "path": "tests/cloudflare/kv/namespace/mode.test.ts",
+      "name": "a POST with mode %j is refused with 400 10010 unsupported mode; only \"instant\" can be requested",
+      "verifiedAt": "2026-12-09"
+    },
+    "T23": {
+      "path": "tests/cloudflare/kv/namespace/mode.test.ts",
+      "name": "a POST with mode instant is refused on this account with 403 10062 not allowed to create Instant namespaces",
+      "verifiedAt": "2026-12-09"
+    },
+    "T24": {
+      "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
+      "name": "a POST with jurisdiction %s succeeds and the POST, GET and list return the jurisdiction",
+      "verifiedAt": "2026-12-09"
+    },
+    "T25": {
+      "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
+      "name": "with only Workers KV Storage Write, POST, GET list, GET item, PUT and DELETE succeed, and a namespace that doesn't exist gives 404 code 10013",
+      "verifiedAt": "2026-12-09"
+    },
+    "T26": {
+      "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
+      "name": "with only Workers KV Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T27": {
+      "path": "tests/cloudflare/kv/namespace/create-read.test.ts",
+      "name": "a POST with an unknown body property ignores it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T28": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "without page and per_page the list answers page 1 of 20 namespaces",
+      "verifiedAt": "2026-12-09"
+    },
+    "T29": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "without order and direction the list is sorted by id ascending, the same as order=id&direction=asc",
+      "verifiedAt": "2026-12-09"
+    },
+    "T30": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "order=created_at sorts the namespaces by the time they were created",
+      "verifiedAt": "2026-12-09"
+    },
+    "T31": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "paging with page and per_page walks every namespace once, and a page past the end answers result [] with 200",
+      "verifiedAt": "2026-12-09"
+    },
+    "T32": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "per_page=1001 is refused with 400 and code 10008 \"list namespaces: 'per_page argument must be no greater than 1000'\", and per_page=1000 is accepted",
+      "verifiedAt": "2026-12-09"
+    },
+    "T33": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "order=title sorts titles by a locale collation, not byte order: case-insensitive, accent-insensitive, punctuation skipped; direction=desc reverses it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T34": {
+      "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
+      "name": "with only Workers KV Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and change nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T35": {
+      "path": "tests/cloudflare/kv/namespace/namespace-id.test.ts",
+      "name": "GET, PUT and DELETE with a 32-hex namespace_id that doesn't exist are refused with 404 10013, GET's message naming the call",
+      "verifiedAt": "2026-12-09"
+    },
+    "T36": {
+      "path": "tests/cloudflare/kv/namespace/delete.test.ts",
+      "name": "a DELETE answers 200 with result null, and the namespace is gone from GET and the list at once",
+      "verifiedAt": "2026-12-09"
+    },
+    "T37": {
+      "path": "tests/cloudflare/kv/namespace/delete.test.ts",
+      "name": "a PUT on a deleted namespace is refused with 404 10013 'namespace not found' and doesn't bring it back",
+      "verifiedAt": "2026-12-09"
+    },
+    "T38": {
+      "path": "tests/cloudflare/kv/namespace/jurisdiction.test.ts",
+      "name": "a PUT that sends a jurisdiction answers 200, renames the namespace and leaves its jurisdiction as it was",
+      "verifiedAt": "2026-12-09"
+    },
+    "T39": {
+      "path": "tests/cloudflare/kv/namespace/update.test.ts",
+      "name": "a PUT to the namespace's current title succeeds and changes nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T40": {
+      "path": "tests/cloudflare/kv/namespace/delete.test.ts",
+      "name": "a second DELETE of a deleted namespace is refused with 404 10013 'namespace not found'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T41": {
+      "path": "tests/cloudflare/kv/namespace/delete-keys.test.ts",
+      "name": "a namespace with keys can be deleted without emptying it, and its keys still read for some seconds, then go: reads of its values and keys answer 404 10013 'get namespace: 'namespace not found''",
+      "verifiedAt": "2026-12-10"
+    },
+    "T42": {
+      "path": "tests/cloudflare/kv/namespace/bound.test.ts",
+      "name": "a namespace that a deployed Worker binds can be deleted, and the Worker's binding still names its id, but uploading the Worker again with that binding is refused with 400 10041",
+      "verifiedAt": "2026-12-09"
+    },
+    "T43": {
+      "path": "tests/cloudflare/kv/namespace/permissions.test.ts",
+      "name": "without a KV permission, every call is refused with 401 code 10000 'Authentication error', also on a namespace that doesn't exist, and changes nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T44": {
+      "path": "tests/cloudflare/kv/namespace/title.test.ts",
+      "name": "a POST whose Content-Type isn't application/json is refused with 400 10010 could not parse Namespace, ensure your Content-Type, even when the body is JSON",
+      "verifiedAt": "2026-12-09"
+    },
+    "T45": {
+      "path": "tests/cloudflare/kv/namespace/title.test.ts",
+      "name": "a POST whose JSON body isn't an object is refused with 400 10010 could not parse Namespace from request body",
+      "verifiedAt": "2026-12-09"
+    },
+    "T46": {
+      "path": "tests/cloudflare/kv/namespace/title.test.ts",
+      "name": "a POST as application/json whose body isn't JSON is refused with 400 10054 Invalid JSON body",
+      "verifiedAt": "2026-12-09"
+    },
+    "T47": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "page=0 is refused with 400 and code 10007 'please provide a positive page argument'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T48": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "per_page=0 is refused with 400 and code 10008 'per_page must be a positive integer'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T49": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "order=bad is refused with 400 and code 10043 'order must be one of {id, title, created_at}'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T50": {
+      "path": "tests/cloudflare/kv/namespace/list.test.ts",
+      "name": "direction=bad is refused with 400 and code 10044 'direction must be one of {asc, desc}'",
+      "verifiedAt": "2026-12-09"
+    }
+  }
 }

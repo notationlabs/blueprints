@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/s3vectors/vector-index",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "provider": "AWS",
   "service": "S3 Vectors",
   "name": "Index",
@@ -14,25 +14,23 @@
         "fields": ["vectorBucketName", "indexName"],
         "via": "read",
         "unique": true,
-        "proof": {
-          "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "An index name is unique per bucket and repeated creation cannot change the dimension or metric",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-              "name": "Index names reject uppercase, adjacent periods, trailing hyphens and lengths outside 3 to 63",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "The user guide says that a vector index is identified by its name within its vector bucket.",
+            "provider": ["S1"]
+          },
+          "lookup": {
+            "statement": "GetIndex read the same index by ARN and by the bucket and index names.",
+            "tests": ["T1"]
+          },
+          "duplicate": {
+            "statement": "CreateIndex with a name that the bucket already had was refused.",
+            "tests": ["T2"]
+          },
+          "rules": {
+            "statement": "CreateIndex refused an index name with uppercase letters.",
+            "tests": ["T3"]
+          }
         },
         "normalization": "reject-uppercase"
       }
@@ -40,20 +38,23 @@
     "notes": [],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "Deleting a populated index allows immediate reuse of its ARN without the deleted vectors or tags",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateIndex accepted the name of a deleted index at once.",
+          "tests": ["T4"]
+        }
       }
     }
   },
   "referencedResources": [
-    { "id": "aws/s3vectors/vector-bucket", "name": "VectorBucket" },
-    { "id": "aws/kms/key", "name": "Key" }
+    {
+      "id": "aws/s3vectors/vector-bucket",
+      "name": "VectorBucket"
+    },
+    {
+      "id": "aws/kms/key",
+      "name": "Key"
+    }
   ],
   "fields": [
     {
@@ -74,14 +75,11 @@
             "kind": "not found",
             "message": "The specified vector bucket could not be found"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-                "name": "CreateIndex and ListIndexes require exactly one existing bucket",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex with a vector bucket that doesn't exist answered NotFoundException.",
+              "tests": ["T5"]
+            }
           }
         }
       },
@@ -90,15 +88,15 @@
         {
           "behaviour": "Moving an index to another vector bucket requires a new index.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3vectors-index.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-                "name": "An index name is unique per bucket and repeated creation cannot change the dimension or metric",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "CloudFormation replaces the index when VectorBucketName changes.",
+              "provider": ["S2"]
+            },
+            "unique": {
+              "statement": "An index name is unique per vector bucket.",
+              "tests": ["T2"]
+            }
           },
           "appliesTo": "createOnly"
         }
@@ -106,14 +104,11 @@
       "readWhenNeverSet": {
         "assigned": true,
         "note": "Creating by bucket ARN still returns its name on GetIndex.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetIndex returned vectorBucketName, also for an index created with the bucket ARN.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -124,14 +119,11 @@
       "requiredBy": [
         {
           "call": "CreateIndex",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                "name": "CreateIndex requires name, data type, dimension and distance metric and checks the supported values",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex without indexName was refused.",
+              "tests": ["T6"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -148,15 +140,15 @@
         {
           "behaviour": "Renaming an index requires creating an index with the new name.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-                "name": "An index name is unique per bucket and repeated creation cannot change the dimension or metric",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that a vector index name can't be updated after creation.",
+              "provider": ["S3"]
+            },
+            "refused": {
+              "statement": "CreateIndex with an existing index name was refused.",
+              "tests": ["T2"]
+            }
           },
           "appliesTo": "createOnly"
         }
@@ -170,14 +162,11 @@
             "kind": "invalid input",
             "message": "Invalid index name"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                "name": "Index names reject uppercase, adjacent periods, trailing hyphens and lengths outside 3 to 63",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex refused an index name with uppercase letters, a trailing hyphen or adjacent periods.",
+              "tests": ["T3"]
+            }
           }
         },
         {
@@ -188,14 +177,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected. Value with length {length} at '/indexName' failed to satisfy constraint: Member must have length between 3 and 63, inclusive"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                "name": "Index names reject uppercase, adjacent periods, trailing hyphens and lengths outside 3 to 63",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex refused an index name of fewer than 3 or more than 63 characters.",
+              "tests": ["T3"]
+            }
           }
         }
       ]
@@ -213,31 +199,20 @@
       "notes": [],
       "readWhenNeverSet": {
         "assigned": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetIndex returned an indexArn that the request didn't give.",
+            "tests": ["T1"]
+          }
         }
       },
       "immutable": {
         "note": "UpdateMetadataConfiguration, TagResource and UntagResource keep it. The ARN is built from the account, Region, bucket name and index name, which cannot change.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-              "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-              "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "UpdateMetadataConfiguration, TagResource and UntagResource left the index ARN unchanged.",
+            "tests": ["T7", "T8"]
+          }
         }
       }
     },
@@ -249,14 +224,11 @@
       "notes": [],
       "readWhenNeverSet": {
         "assigned": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetIndex returned a creationTime that the request didn't give.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -267,14 +239,11 @@
       "requiredBy": [
         {
           "call": "CreateIndex",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                "name": "CreateIndex requires name, data type, dimension and distance metric and checks the supported values",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex without dataType was refused.",
+              "tests": ["T6"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -291,8 +260,11 @@
         {
           "behaviour": "Changing the data type requires a new index.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3vectors-index.html"
+          "claims": {
+            "documented": {
+              "statement": "CloudFormation replaces the index when DataType changes.",
+              "provider": ["S4"]
+            }
           },
           "appliesTo": "createOnly"
         }
@@ -306,14 +278,11 @@
       "requiredBy": [
         {
           "call": "CreateIndex",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                "name": "CreateIndex requires name, data type, dimension and distance metric and checks the supported values",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex without dimension was refused.",
+              "tests": ["T6"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -330,15 +299,15 @@
         {
           "behaviour": "A different dimension requires a new index.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-                "name": "An index name is unique per bucket and repeated creation cannot change the dimension or metric",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that an index's dimension can't be updated after creation.",
+              "provider": ["S5"]
+            },
+            "refused": {
+              "statement": "A repeated CreateIndex could not change the dimension.",
+              "tests": ["T2"]
+            }
           },
           "appliesTo": "createOnly"
         }
@@ -352,14 +321,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected. Value at '/dimension' failed to satisfy constraint: Member must be between 1 and 4096, inclusive"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                "name": "CreateIndex requires name, data type, dimension and distance metric and checks the supported values",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex refused a dimension of 0 or over 4,096.",
+              "tests": ["T6"]
+            }
           }
         }
       ]
@@ -371,14 +337,11 @@
       "requiredBy": [
         {
           "call": "CreateIndex",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                "name": "CreateIndex requires name, data type, dimension and distance metric and checks the supported values",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex without distanceMetric was refused.",
+              "tests": ["T6"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -395,8 +358,11 @@
         {
           "behaviour": "A different distance metric requires a new index.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html"
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that an index's distance metric can't be updated after creation.",
+              "provider": ["S6"]
+            }
           },
           "appliesTo": "createOnly"
         }
@@ -410,14 +376,11 @@
       "requiredBy": [
         {
           "call": "UpdateIndexMode",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-                "name": "A new index accepts ENHANCED through either selector and refuses a switch to CLASSIC",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "UpdateIndexMode without indexMode was refused.",
+              "tests": ["T9"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -432,15 +395,15 @@
       "readWhenNeverSet": {
         "assigned": true,
         "note": "The index inherits the bucket default in effect at creation.",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "The user guide says that a new index inherits the default index mode of its vector bucket.",
+            "provider": ["S7"]
+          },
+          "observed": {
+            "statement": "GetIndex of a new index returned an indexMode that the request didn't give.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": [],
@@ -453,15 +416,15 @@
             "kind": "invalid input",
             "message": "indexMode cannot be set to CLASSIC because the vector bucket does not support CLASSIC mode"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-                "name": "A new index accepts ENHANCED through either selector and refuses a switch to CLASSIC",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that indexes in a bucket created on or after September 30, 2026 can't use CLASSIC.",
+              "provider": ["S8"]
+            },
+            "observed": {
+              "statement": "UpdateIndexMode refused CLASSIC on a new index.",
+              "tests": ["T9"]
+            }
           }
         }
       ]
@@ -485,36 +448,23 @@
           "readWhenNeverSet": {
             "value": "AES256",
             "note": "An explicit empty encryptionConfiguration chooses AES256 even in a bucket encrypted with KMS.",
-            "proof": {
-              "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                  "name": "Index encryption accepts an empty object and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                },
-                {
-                  "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                  "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "documented": {
+                "statement": "The API model gives AES256 as the default sseType.",
+                "provider": ["S9"]
+              },
+              "observed": {
+                "statement": "An empty encryptionConfiguration object read `AES256`, also in a bucket encrypted with KMS.",
+                "tests": ["T10", "T11"]
+              }
             }
           },
           "preservesVariantsOnRead": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                  "name": "Index encryption accepts an empty object and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                },
-                {
-                  "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                  "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Reads kept the sseType variant and, with aws:kms, its kmsKeyArn.",
+                "tests": ["T10", "T11"]
+              }
             }
           }
         },
@@ -528,20 +478,15 @@
           "acceptedWhen": {
             "field": "encryptionConfiguration.sseType",
             "is": ["aws:kms"],
-            "proof": {
-              "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_EncryptionConfiguration.html",
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                  "name": "Index encryption accepts an empty object and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                },
-                {
-                  "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                  "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "documented": {
+                "statement": "The API reference says that kmsKeyArn is allowed if and only if sseType is `aws:kms`.",
+                "provider": ["S10"]
+              },
+              "observed": {
+                "statement": "A kmsKeyArn was accepted with `aws:kms`.",
+                "tests": ["T10", "T11"]
+              }
             }
           },
           "references": {
@@ -555,14 +500,11 @@
                 "kind": "permission",
                 "message": "Key '{arn}' does not exist (kms_request_id={requestId})"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                    "name": "Both create calls report a missing KMS key as AccessDeniedException",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateIndex with a KMS key that doesn't exist answered AccessDeniedException.",
+                  "tests": ["T12"]
+                }
               }
             }
           },
@@ -571,14 +513,11 @@
           "readWhenNeverSet": {
             "omitted": true,
             "note": "SSE-S3 has no key ARN.",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                  "name": "Index encryption accepts an empty object and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "An index with AES256 encryption read no kmsKeyArn.",
+                "tests": ["T10"]
+              }
             }
           },
           "requiredWhen": {
@@ -589,14 +528,11 @@
               "kind": "invalid input",
               "message": "kmsKeyArn must be specified when sseType is set to aws:kms"
             },
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                  "name": "Index encryption accepts an empty object and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "CreateIndex with `aws:kms` and no kmsKeyArn was refused.",
+                "tests": ["T10"]
+              }
             }
           },
           "rejectedInputs": [
@@ -608,14 +544,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected. Value at '/encryptionConfiguration/kmsKeyArn' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                    "name": "Index encryption accepts an empty object and requires a key ARN only with aws:kms",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateIndex refused a key alias in place of the key ARN.",
+                  "tests": ["T10"]
+                }
               }
             },
             {
@@ -626,14 +559,11 @@
                 "kind": "invalid input",
                 "message": "kmsKeyArn must not be specified when sseType is AES256."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                    "name": "Index encryption accepts an empty object and requires a key ARN only with aws:kms",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateIndex refused a kmsKeyArn with AES256 or with no explicit sseType.",
+                  "tests": ["T10"]
+                }
               }
             }
           ]
@@ -644,22 +574,25 @@
         {
           "behaviour": "For SSE-KMS, grant kms:Decrypt to indexing.s3vectors.amazonaws.com in the key policy so that AWS can index data in the background.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that indexing.s3vectors.amazonaws.com needs kms:Decrypt on a customer managed key for background indexing.",
+              "provider": ["S11"]
+            },
+            "observed": {
+              "statement": "An SSE-KMS index needed the key policy to let AWS decrypt in the background.",
+              "tests": ["T11"]
+            }
           }
         },
         {
           "behaviour": "The encryption type and KMS key stay fixed for the life of the index.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html"
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that a vector index's encryption settings can't be changed after creation.",
+              "provider": ["S12"]
+            }
           },
           "appliesTo": "createOnly"
         }
@@ -667,20 +600,15 @@
       "readWhenNeverSet": {
         "assigned": true,
         "note": "An index without an explicit encryption configuration inherits its bucket’s configuration at creation.",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-              "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "The user guide says that an index without its own encryption configuration inherits the bucket's.",
+            "provider": ["S13"]
+          },
+          "observed": {
+            "statement": "GetIndex of an index created without encryptionConfiguration returned one, with the bucket's KMS key on an SSE-KMS bucket.",
+            "tests": ["T1", "T11"]
+          }
         }
       }
     },
@@ -705,29 +633,26 @@
             {
               "behaviour": "Only full-text search settings can change after creation. To change which keys are non-filterable, create another index.",
               "status": "verified",
-              "proof": {
-                "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "documented": {
+                  "statement": "The user guide says that non-filterable metadata keys can't be changed after the index is created.",
+                  "provider": ["S14"]
+                },
+                "observed": {
+                  "statement": "UpdateMetadataConfiguration left the non-filterable keys unchanged while it changed a text key.",
+                  "tests": ["T8"]
+                }
               },
               "appliesTo": "createOnly"
             }
           ],
           "readWhenNeverSet": {
             "value": "[]",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                  "name": "Deleting the last text configurations removes the metadata object when there are no non-filterable keys",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "An index without non-filterable keys read an empty nonFilterableMetadataKeys list.",
+                "tests": ["T13"]
+              }
             }
           },
           "rejectedInputs": [
@@ -739,14 +664,11 @@
                 "kind": "invalid input",
                 "message": "metadataConfiguration must not contain duplicate keys"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                    "name": "Empty metadata settings disappear, and non-filterable keys must be distinct and within the key and count limits",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateIndex refused duplicate non-filterable keys.",
+                  "tests": ["T14"]
+                }
               }
             },
             {
@@ -757,14 +679,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected. Value with length {length} at '/metadataConfiguration/nonFilterableMetadataKeys/{index}' failed to satisfy constraint: Member must have length between 1 and 63, inclusive"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                    "name": "Empty metadata settings disappear, and non-filterable keys must be distinct and within the key and count limits",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateIndex refused an empty non-filterable key and one over 63 characters.",
+                  "tests": ["T14"]
+                }
               }
             },
             {
@@ -775,14 +694,11 @@
                 "kind": "invalid input",
                 "message": "Total number of nonFilterableMetadataKeys exceeds the maximum allowed"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                    "name": "Empty metadata settings disappear, and non-filterable keys must be distinct and within the key and count limits",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateIndex refused more non-filterable keys than an index allows.",
+                  "tests": ["T14"]
+                }
               }
             }
           ]
@@ -802,14 +718,11 @@
               "requiredBy": [
                 {
                   "call": "CreateIndex",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                        "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "observed": {
+                      "statement": "CreateIndex refused a text search configuration without metadataKey.",
+                      "tests": ["T15"]
+                    }
                   },
                   "error": {
                     "code": "ValidationException",
@@ -819,14 +732,11 @@
                 },
                 {
                   "call": "UpdateMetadataConfiguration",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                        "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "observed": {
+                      "statement": "UpdateMetadataConfiguration refused a text search configuration without metadataKey.",
+                      "tests": ["T15"]
+                    }
                   },
                   "error": {
                     "code": "ValidationException",
@@ -849,14 +759,11 @@
                     "kind": "invalid input",
                     "message": "1 validation error detected. Value with length {length} at '/{change}/textSearchConfigurations/{index}/metadataKey' failed to satisfy constraint: Member must have length between 1 and 63, inclusive"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                        "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "observed": {
+                      "statement": "CreateIndex and UpdateMetadataConfiguration refused an empty metadataKey and one over 63 characters.",
+                      "tests": ["T15"]
+                    }
                   }
                 }
               ]
@@ -884,28 +791,25 @@
                 {
                   "behaviour": "Omit the language to use the standard analyzer. To change the analyzer of an existing key, remove the key and add it again.",
                   "status": "verified",
-                  "proof": {
-                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-configuring-full-text-search.html",
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                        "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "The user guide says that a text key's analyzer can't be changed, and that the key is removed and added again instead.",
+                      "provider": ["S15"]
+                    },
+                    "observed": {
+                      "statement": "Removing and re-adding a text key changed its language and kept the other analyzers.",
+                      "tests": ["T8"]
+                    }
                   }
                 }
               ],
               "readWhenNeverSet": {
                 "omitted": true,
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                      "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-                      "verifiedAt": "2026-12-17"
-                    }
-                  ]
+                "claims": {
+                  "observed": {
+                    "statement": "A text key configured without a language read none.",
+                    "tests": ["T8"]
+                  }
                 }
               }
             },
@@ -921,38 +825,29 @@
               "readWhenNeverSet": {
                 "assigned": true,
                 "note": "New indexes start with ACTIVE analyzers. An analyzer added to an existing index can start in BUILDING.",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                      "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-                      "verifiedAt": "2026-12-17"
-                    },
-                    {
-                      "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
-                      "name": "Adding a text key to an empty index blocks text search, hybrid search and removal while BUILDING",
-                      "verifiedAt": "2026-12-17"
-                    },
-                    {
-                      "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
-                      "name": "Backfill makes vectors written before and after the update searchable once the key is ACTIVE",
-                      "verifiedAt": "2026-12-17"
-                    }
-                  ]
+                "claims": {
+                  "new": {
+                    "statement": "A text key configured on create was ACTIVE.",
+                    "tests": ["T8"]
+                  },
+                  "added": {
+                    "statement": "A text key added to an existing index started as BUILDING and became ACTIVE.",
+                    "tests": ["T16", "T17"]
+                  }
                 }
               },
               "blocksCalls": {
                 "values": ["BUILDING"],
                 "calls": ["UpdateMetadataConfiguration"],
-                "proof": {
-                  "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-configuring-full-text-search.html",
-                  "tests": [
-                    {
-                      "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
-                      "name": "Adding a text key to an empty index blocks text search, hybrid search and removal while BUILDING",
-                      "verifiedAt": "2026-12-17"
-                    }
-                  ]
+                "claims": {
+                  "documented": {
+                    "statement": "The user guide says that while a field is BUILDING, S3 Vectors rejects any other UpdateMetadataConfiguration request.",
+                    "provider": ["S16"]
+                  },
+                  "observed": {
+                    "statement": "While a text key was BUILDING, searches on the key and its removal were refused.",
+                    "tests": ["T16"]
+                  }
                 }
               }
             }
@@ -960,19 +855,11 @@
           "uniqueBy": [
             {
               "fields": ["metadataKey"],
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
-                    "verifiedAt": "2026-12-17"
-                  },
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Deleting the last text configurations removes the metadata object when there are no non-filterable keys",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "A repeated metadataKey was refused on create and on add.",
+                  "tests": ["T15", "T13"]
+                }
               },
               "error": {
                 "code": "ValidationException",
@@ -985,65 +872,50 @@
             {
               "behaviour": "Removing the last search key also removes metadataConfiguration if there are no non-filterable keys.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Deleting the last text configurations removes the metadata object when there are no non-filterable keys",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "Deleting the last text key of an index without non-filterable keys removed metadataConfiguration.",
+                  "tests": ["T13"]
+                }
               }
             },
             {
               "behaviour": "If a deletion names both a configured key and a missing key, AWS leaves the configured key in place.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Deleting the last text configurations removes the metadata object when there are no non-filterable keys",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "A delete that named a configured key and a missing key left the configured key.",
+                  "tests": ["T13"]
+                }
               }
             }
           ],
           "readWhenNeverSet": {
             "value": "[]",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                  "name": "Empty metadata settings disappear, and non-filterable keys must be distinct and within the key and count limits",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "An index with no text keys read an empty textSearchConfigurations list.",
+                "tests": ["T14"]
+              }
             }
           },
           "onOmittedEntries": {
             "entries": "kept",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                  "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Adding and removing a text key kept the other text keys.",
+                "tests": ["T8"]
+              }
             }
           },
           "clearedBy": ["UpdateMetadataConfiguration"],
           "clearRequest": {
             "removes": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                  "name": "Deleting the last text configurations removes the metadata object when there are no non-filterable keys",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Deleting the last text keys removed them from the index.",
+                "tests": ["T13"]
+              }
             }
           },
           "rejectedInputs": [
@@ -1055,14 +927,11 @@
                 "kind": "invalid input",
                 "message": "A text search configuration already exists for the specified metadataKey"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "UpdateMetadataConfiguration refused to add a metadata key that was already configured.",
+                  "tests": ["T8"]
+                }
               }
             },
             {
@@ -1073,14 +942,11 @@
                 "kind": "invalid input",
                 "message": "A text search configuration does not exist for the specified metadataKey"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "UpdateMetadataConfiguration requires an index and exactly one change and rejects removing an absent analyzer",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "UpdateMetadataConfiguration refused to delete an unconfigured metadata key.",
+                  "tests": ["T18"]
+                }
               }
             },
             {
@@ -1091,14 +957,11 @@
                 "kind": "invalid input",
                 "message": "status is a read-only field and cannot be specified in the request"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateIndex and UpdateMetadataConfiguration refused a text search configuration with a status.",
+                  "tests": ["T15"]
+                }
               }
             },
             {
@@ -1109,33 +972,22 @@
                 "kind": "invalid input",
                 "message": "Total number of textSearchConfigurations exceeds the maximum allowed"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
-                    "verifiedAt": "2026-12-17"
-                  },
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "Ten text keys can be active together and adding an eleventh preserves all ten",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "More than 10 text keys were refused, and an add of an eleventh left the 10 unchanged.",
+                  "tests": ["T15", "T19"]
+                }
               }
             }
           ],
           "requiredBy": [
             {
               "call": "UpdateMetadataConfiguration",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                    "name": "UpdateMetadataConfiguration requires an index and exactly one change and rejects removing an absent analyzer",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "UpdateMetadataConfiguration without a change was refused.",
+                  "tests": ["T18"]
+                }
               },
               "error": {
                 "code": "ValidationException",
@@ -1150,32 +1002,21 @@
         {
           "behaviour": "An empty object or an empty nonFilterableMetadataKeys list alone also reads back as no metadataConfiguration.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-                "name": "Empty metadata settings disappear, and non-filterable keys must be distinct and within the key and count limits",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "An empty metadataConfiguration, or only an empty nonFilterableMetadataKeys list, read back as no metadataConfiguration.",
+              "tests": ["T14"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-              "name": "Empty metadata settings disappear, and non-filterable keys must be distinct and within the key and count limits",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "An index created without metadataConfiguration read none.",
+            "tests": ["T1", "T14"]
+          }
         }
       }
     },
@@ -1185,7 +1026,10 @@
       "role": "input",
       "setOnCreateBy": ["CreateIndex"],
       "updatedBy": [
-        { "blueprintId": "aws/s3vectors/vector-bucket", "call": "TagResource" },
+        {
+          "blueprintId": "aws/s3vectors/vector-bucket",
+          "call": "TagResource"
+        },
         {
           "blueprintId": "aws/s3vectors/vector-bucket",
           "call": "UntagResource"
@@ -1201,26 +1045,20 @@
       "notes": [],
       "readWhenNeverSet": {
         "value": "{}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "An index created without tags read `{}`.",
+            "tests": ["T1"]
+          }
         }
       },
       "onOmittedEntries": {
         "entries": "kept",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-              "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "TagResource kept the index tags that it wasn't given.",
+            "tests": ["T7"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1238,14 +1076,11 @@
             "kind": "invalid input",
             "message": "System tags cannot be added/updated by requester"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex and TagResource refused a tag key with the `aws:` prefix.",
+              "tests": ["T20"]
+            }
           }
         },
         {
@@ -1262,14 +1097,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected. Value with length {length} at '/tags' failed to satisfy constraint: Member must have length between 1 and 128, inclusive"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex and TagResource refused an empty tag key and one over 128 characters.",
+              "tests": ["T20"]
+            }
           }
         },
         {
@@ -1286,14 +1118,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected. Value at '/tags' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex and TagResource refused a tag key with `<`.",
+              "tests": ["T20"]
+            }
           }
         },
         {
@@ -1310,14 +1139,11 @@
             "kind": "invalid input",
             "message": "Too many tags specified"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex and TagResource refused more tags than an index allows.",
+              "tests": ["T20"]
+            }
           }
         },
         {
@@ -1334,14 +1160,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected. Value with length {length} at '/tags/{key}' failed to satisfy constraint: Member must have length between 0 and 256, inclusive"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateIndex and TagResource refused a tag value over 256 characters.",
+              "tests": ["T20"]
+            }
           }
         }
       ]
@@ -1351,78 +1174,124 @@
     {
       "name": "CreateIndex",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
         {
           "path": "vectorBucketArn",
           "type": "string",
           "text": "Use the vector bucket ARN in place of its name."
         },
-        { "path": "indexName", "field": "indexName" },
-        { "path": "dataType", "field": "dataType" },
-        { "path": "dimension", "field": "dimension" },
-        { "path": "distanceMetric", "field": "distanceMetric" },
-        { "path": "metadataConfiguration", "field": "metadataConfiguration" },
+        {
+          "path": "indexName",
+          "field": "indexName"
+        },
+        {
+          "path": "dataType",
+          "field": "dataType"
+        },
+        {
+          "path": "dimension",
+          "field": "dimension"
+        },
+        {
+          "path": "distanceMetric",
+          "field": "distanceMetric"
+        },
+        {
+          "path": "metadataConfiguration",
+          "field": "metadataConfiguration"
+        },
         {
           "path": "encryptionConfiguration",
           "field": "encryptionConfiguration"
         },
-        { "path": "tags", "field": "tags" }
+        {
+          "path": "tags",
+          "field": "tags"
+        }
       ],
-      "returns": [{ "path": "indexArn", "field": "indexArn" }],
+      "returns": [
+        {
+          "path": "indexArn",
+          "field": "indexArn"
+        }
+      ],
       "permission": "s3vectors:CreateIndex. Adding tags requires s3vectors:TagResource. Supplying a KMS key requires kms:GenerateDataKey. Inheriting the bucket key works without this permission.",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_CreateIndex.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "CreateIndex and ListIndexes require exactly one existing bucket",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-            "name": "CreateIndex requires name, data type, dimension and distance metric and checks the supported values",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-            "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives the IAM permissions of CreateIndex.",
+          "provider": ["S17"]
+        },
+        "created": {
+          "statement": "CreateIndex needed exactly one existing bucket, a name, data type, dimension and distance metric.",
+          "tests": ["T1", "T5", "T6"]
+        },
+        "kms": {
+          "statement": "Inheriting the bucket's KMS key worked without kms:GenerateDataKey, and an explicit key needed it.",
+          "tests": ["T11"]
+        },
+        "options": {
+          "statement": "CreateIndex set text search keys with their languages, and tags independent of the bucket's.",
+          "tests": ["T8", "T7"]
+        }
       },
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [["vectorBucketName"], ["vectorBucketArn"]]
+        }
+      ]
     },
     {
       "name": "GetIndex",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "indexName", "field": "indexName" },
-        { "path": "indexArn", "field": "indexArn" }
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "indexName",
+          "field": "indexName"
+        },
+        {
+          "path": "indexArn",
+          "field": "indexArn"
+        }
       ],
       "returns": [
-        { "path": "index.vectorBucketName", "field": "vectorBucketName" },
-        { "path": "index.indexName", "field": "indexName" },
-        { "path": "index.indexArn", "field": "indexArn" },
-        { "path": "index.creationTime", "field": "creationTime" },
-        { "path": "index.dataType", "field": "dataType" },
-        { "path": "index.dimension", "field": "dimension" },
-        { "path": "index.distanceMetric", "field": "distanceMetric" },
-        { "path": "index.indexMode", "field": "indexMode" },
+        {
+          "path": "index.vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "index.indexName",
+          "field": "indexName"
+        },
+        {
+          "path": "index.indexArn",
+          "field": "indexArn"
+        },
+        {
+          "path": "index.creationTime",
+          "field": "creationTime"
+        },
+        {
+          "path": "index.dataType",
+          "field": "dataType"
+        },
+        {
+          "path": "index.dimension",
+          "field": "dimension"
+        },
+        {
+          "path": "index.distanceMetric",
+          "field": "distanceMetric"
+        },
+        {
+          "path": "index.indexMode",
+          "field": "indexMode"
+        },
         {
           "path": "index.encryptionConfiguration",
           "field": "encryptionConfiguration"
@@ -1433,25 +1302,19 @@
         }
       ],
       "permission": "s3vectors:GetIndex",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_GetIndex.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-            "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:GetIndex as the permission of GetIndex.",
+          "provider": ["S18"]
+        },
+        "read": {
+          "statement": "GetIndex read the creation fields and inherited defaults by ARN and by the name pair.",
+          "tests": ["T1"]
+        },
+        "config": {
+          "statement": "GetIndex read the inherited KMS key and the text search configuration.",
+          "tests": ["T11", "T8"]
+        }
       },
       "notFound": {
         "error": {
@@ -1459,24 +1322,26 @@
           "kind": "not found",
           "message": "The specified index could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "Deleting by ARN or name pair removes the index and subsequent reads, updates and deletes return not found",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Reads, updates and deletes of a deleted index answered NotFoundException.",
+            "tests": ["T21"]
+          }
         }
       },
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        }
       ]
     },
     {
       "name": "ListIndexes",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
         {
           "path": "vectorBucketArn",
           "type": "string",
@@ -1487,7 +1352,10 @@
           "type": "integer",
           "text": "Request a page of up to 500 items."
         },
-        { "path": "nextToken", "type": "string" },
+        {
+          "path": "nextToken",
+          "type": "string"
+        },
         {
           "path": "prefix",
           "type": "string",
@@ -1495,10 +1363,22 @@
         }
       ],
       "returns": [
-        { "path": "indexes[].vectorBucketName", "field": "vectorBucketName" },
-        { "path": "indexes[].indexName", "field": "indexName" },
-        { "path": "indexes[].indexArn", "field": "indexArn" },
-        { "path": "indexes[].creationTime", "field": "creationTime" },
+        {
+          "path": "indexes[].vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "indexes[].indexName",
+          "field": "indexName"
+        },
+        {
+          "path": "indexes[].indexArn",
+          "field": "indexArn"
+        },
+        {
+          "path": "indexes[].creationTime",
+          "field": "creationTime"
+        },
         {
           "path": "nextToken",
           "type": "string",
@@ -1507,38 +1387,56 @@
       ],
       "pageParameter": "nextToken",
       "permission": "s3vectors:ListIndexes",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListIndexes.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "ListIndexes returns only summaries and paginates a name prefix under either bucket selector",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "CreateIndex and ListIndexes require exactly one existing bucket",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:ListIndexes as the permission of ListIndexes.",
+          "provider": ["S19"]
+        },
+        "pages": {
+          "statement": "ListIndexes returned summaries and paged a name prefix under either bucket selector.",
+          "tests": ["T22"]
+        },
+        "bucket": {
+          "statement": "ListIndexes required exactly one existing bucket.",
+          "tests": ["T5"]
+        }
       },
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [["vectorBucketName"], ["vectorBucketArn"]]
+        }
+      ]
     },
     {
       "name": "UpdateIndexMode",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "indexName", "field": "indexName" },
-        { "path": "indexArn", "field": "indexArn" },
-        { "path": "indexMode", "field": "indexMode" }
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "indexName",
+          "field": "indexName"
+        },
+        {
+          "path": "indexArn",
+          "field": "indexArn"
+        },
+        {
+          "path": "indexMode",
+          "field": "indexMode"
+        }
       ],
       "returns": [],
       "notes": [
         {
           "behaviour": "Only indexes in buckets created before September 30, 2026 can switch back to CLASSIC. In those buckets, writing more than 2 KB of filterable metadata to a vector prevents the switch.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-mode.html"
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that an index can switch back to CLASSIC only if its bucket was created before September 30, 2026 and it has not accepted more than 2 KB of filterable metadata per vector.",
+              "provider": ["S21"]
+            }
           }
         },
         {
@@ -1549,15 +1447,15 @@
         }
       ],
       "permission": "s3vectors:UpdateIndexMode",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateIndexMode.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "A new index accepts ENHANCED through either selector and refuses a switch to CLASSIC",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:UpdateIndexMode as the permission of UpdateIndexMode.",
+          "provider": ["S20"]
+        },
+        "observed": {
+          "statement": "UpdateIndexMode accepted ENHANCED by either selector and refused CLASSIC on a new index.",
+          "tests": ["T9"]
+        }
       },
       "notFound": {
         "error": {
@@ -1565,32 +1463,46 @@
           "kind": "not found",
           "message": "The specified index could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "Deleting by ARN or name pair removes the index and subsequent reads, updates and deletes return not found",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Reads, updates and deletes of a deleted index answered NotFoundException.",
+            "tests": ["T21"]
+          }
         }
       },
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        }
       ]
     },
     {
       "name": "UpdateMetadataConfiguration",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "indexName", "field": "indexName" },
-        { "path": "indexArn", "field": "indexArn" },
-        { "path": "add", "type": "object" },
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "indexName",
+          "field": "indexName"
+        },
+        {
+          "path": "indexArn",
+          "field": "indexArn"
+        },
+        {
+          "path": "add",
+          "type": "object"
+        },
         {
           "path": "add.textSearchConfigurations",
           "field": "metadataConfiguration.textSearchConfigurations"
         },
-        { "path": "delete", "type": "object" },
+        {
+          "path": "delete",
+          "type": "object"
+        },
         {
           "path": "delete.textSearchConfigurations",
           "type": "list<object>",
@@ -1601,48 +1513,50 @@
           "field": "metadataConfiguration.textSearchConfigurations[].metadataKey"
         }
       ],
-      "returns": [{ "path": "indexArn", "field": "indexArn" }],
+      "returns": [
+        {
+          "path": "indexArn",
+          "field": "indexArn"
+        }
+      ],
       "notes": [
         {
           "behaviour": "The index must be in ENHANCED mode. Each change takes a nonempty list of configurations.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateMetadataConfiguration.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-                "name": "UpdateMetadataConfiguration requires an index and exactly one change and rejects removing an absent analyzer",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that the index must be in ENHANCED mode.",
+              "provider": ["S23"]
+            },
+            "observed": {
+              "statement": "UpdateMetadataConfiguration needed exactly one change with a nonempty list.",
+              "tests": ["T18"]
+            }
           }
         }
       ],
       "permission": "s3vectors:UpdateMetadataConfiguration",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateMetadataConfiguration.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-            "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-            "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-            "name": "UpdateMetadataConfiguration requires an index and exactly one change and rejects removing an absent analyzer",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-            "name": "Deleting the last text configurations removes the metadata object when there are no non-filterable keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:UpdateMetadataConfiguration as the permission of UpdateMetadataConfiguration.",
+          "provider": ["S22"]
+        },
+        "change": {
+          "statement": "UpdateMetadataConfiguration removed and re-added a text key.",
+          "tests": ["T8"]
+        },
+        "keys": {
+          "statement": "UpdateMetadataConfiguration needed distinct keys on add and a key on delete.",
+          "tests": ["T15"]
+        },
+        "one": {
+          "statement": "UpdateMetadataConfiguration needed an index and exactly one change.",
+          "tests": ["T18"]
+        },
+        "remove": {
+          "statement": "UpdateMetadataConfiguration removed the last text keys.",
+          "tests": ["T13"]
+        }
       },
       "notFound": {
         "error": {
@@ -1650,45 +1564,54 @@
           "kind": "not found",
           "message": "The specified index could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "Deleting by ARN or name pair removes the index and subsequent reads, updates and deletes return not found",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Reads, updates and deletes of a deleted index answered NotFoundException.",
+            "tests": ["T21"]
+          }
         }
       },
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] },
-        { "oneOf": [["add"], ["delete"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        },
+        {
+          "oneOf": [["add"], ["delete"]]
+        }
       ]
     },
     {
       "name": "DeleteIndex",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "indexName", "field": "indexName" },
-        { "path": "indexArn", "field": "indexArn" }
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "indexName",
+          "field": "indexName"
+        },
+        {
+          "path": "indexArn",
+          "field": "indexArn"
+        }
       ],
       "returns": [],
       "notes": [],
       "permission": "s3vectors:DeleteIndex",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_DeleteIndex.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "Deleting by ARN or name pair removes the index and subsequent reads, updates and deletes return not found",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "Deleting a populated index allows immediate reuse of its ARN without the deleted vectors or tags",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:DeleteIndex as the permission of DeleteIndex.",
+          "provider": ["S24"]
+        },
+        "delete": {
+          "statement": "DeleteIndex by ARN or by the name pair removed the index.",
+          "tests": ["T21"]
+        },
+        "vectors": {
+          "statement": "DeleteIndex removed a populated index and freed its ARN at once.",
+          "tests": ["T4"]
+        }
       },
       "notFound": {
         "error": {
@@ -1696,25 +1619,28 @@
           "kind": "not found",
           "message": "The specified index could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "Deleting by ARN or name pair removes the index and subsequent reads, updates and deletes return not found",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Reads, updates and deletes of a deleted index answered NotFoundException.",
+            "tests": ["T21"]
+          }
         }
       },
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        }
       ]
     }
   ],
   "operations": [
     {
       "name": "create",
-      "steps": [{ "oneOfCalls": ["CreateIndex"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["CreateIndex"]
+        }
+      ],
       "notes": [],
       "onCreateIfExists": {
         "sameInput": "refused",
@@ -1724,30 +1650,32 @@
           "kind": "already exists",
           "message": "An index with the specified name already exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "An index name is unique per bucket and repeated creation cannot change the dimension or metric",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A second CreateIndex with the same name was refused with the same and with other input.",
+            "tests": ["T2"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetIndex read a new index with no delay.",
+            "tests": ["T1"]
+          }
         }
       }
     },
-    { "name": "read", "steps": [{ "oneOfCalls": ["GetIndex"] }], "notes": [] },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": ["GetIndex"]
+        }
+      ],
+      "notes": []
+    },
     {
       "name": "update",
       "steps": [
@@ -1764,44 +1692,48 @@
         {
           "behaviour": "After adding keys, poll GetIndex until each new key is ACTIVE. A build can take from a few minutes to several hours, depending on how much data the key has. The index accepts writes during the build and includes earlier vectors. Removing a key leaves its metadata on the vectors.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-configuring-full-text-search.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
-                "name": "Backfill makes vectors written before and after the update searchable once the key is ACTIVE",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/s3vectors/vector/search.test.ts",
-                "name": "Full-text search skips numeric metadata and removing a search key leaves the stored values intact",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says to poll GetIndex until each new text key is ACTIVE, and that a build can take from minutes to hours.",
+              "provider": ["S25"]
+            },
+            "backfill": {
+              "statement": "Vectors written before and after the update were searchable once the key was ACTIVE.",
+              "tests": ["T17"]
+            },
+            "remove": {
+              "statement": "Removing a text key left the metadata values on the vectors.",
+              "tests": ["T23"]
+            }
           }
         }
       ]
     },
     {
       "name": "delete",
-      "steps": [{ "oneOfCalls": ["DeleteIndex"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["DeleteIndex"]
+        }
+      ],
       "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-              "name": "Deleting by ARN or name pair removes the index and subsequent reads, updates and deletes return not found",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Reads of a deleted index answered NotFoundException at once.",
+            "tests": ["T21"]
+          }
         }
       }
     },
     {
       "name": "list",
-      "steps": [{ "oneOfCalls": ["ListIndexes"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["ListIndexes"]
+        }
+      ],
       "notes": []
     }
   ],
@@ -1811,24 +1743,26 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists AccessDeniedException as an error of the whole service.",
+            "provider": ["S27"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "Both create calls report a missing KMS key as AccessDeniedException",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API model defines AccessDeniedException with HTTP 403.",
+          "provider": ["S26"]
+        },
+        "key": {
+          "statement": "CreateIndex with a missing KMS key returned AccessDeniedException.",
+          "tests": ["T12"]
+        },
+        "kms": {
+          "statement": "A caller without the needed KMS permission got AccessDeniedException.",
+          "tests": ["T11"]
+        }
       }
     },
     {
@@ -1836,8 +1770,11 @@
       "kind": "retry",
       "status": 500,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists InternalServerException as an error of the whole service.",
+            "provider": ["S28"]
+          }
         }
       }
     },
@@ -1846,8 +1783,11 @@
       "kind": "retry",
       "status": 408,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists RequestTimeoutException as an error of the whole service.",
+            "provider": ["S29"]
+          }
         }
       }
     },
@@ -1856,8 +1796,11 @@
       "kind": "retry",
       "status": 429,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists TooManyRequestsException as an error of the whole service.",
+            "provider": ["S30"]
+          }
         }
       }
     },
@@ -1866,8 +1809,11 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists ValidationException as an error of the whole service.",
+            "provider": ["S31"]
+          }
         }
       }
     },
@@ -1876,14 +1822,11 @@
       "kind": "already exists",
       "status": 409,
       "calls": ["CreateIndex"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "An index name is unique per bucket and repeated creation cannot change the dimension or metric",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateIndex with an existing name returned ConflictException.",
+          "tests": ["T2"]
+        }
       },
       "message": "An index with the specified name already exists"
     },
@@ -1892,8 +1835,11 @@
       "kind": "not found",
       "status": 404,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists NotFoundException on the vector index calls.",
+            "provider": ["S32"]
+          }
         }
       }
     },
@@ -1902,8 +1848,11 @@
       "kind": "quota",
       "status": 402,
       "calls": ["CreateIndex"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+      "claims": {
+        "documented": {
+          "statement": "The API model lists ServiceQuotaExceededException, HTTP 402, on CreateIndex.",
+          "provider": ["S33"]
+        }
       }
     },
     {
@@ -1911,8 +1860,11 @@
       "kind": "retry",
       "status": 503,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists ServiceUnavailableException on the vector index calls.",
+            "provider": ["S34"]
+          }
         }
       }
     },
@@ -1921,15 +1873,15 @@
       "kind": "refused",
       "status": 409,
       "calls": ["UpdateMetadataConfiguration"],
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-configuring-full-text-search.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
-            "name": "Adding a text key to an empty index blocks text search, hybrid search and removal while BUILDING",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The user guide says that UpdateMetadataConfiguration gets a ConflictException while a field is BUILDING.",
+          "provider": ["S16"]
+        },
+        "observed": {
+          "statement": "UpdateMetadataConfiguration during a build returned ConflictException.",
+          "tests": ["T16"]
+        }
       },
       "message": "An index metadata configuration update is already in progress"
     }
@@ -1939,78 +1891,336 @@
       "scope": "resource",
       "measure": "Indexes per vector bucket",
       "max": "10,000",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives 10,000 vector indexes per vector bucket.",
+          "provider": ["S35"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Tags per index",
       "max": "50",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_TagResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives 50 as the most tags of a resource.",
+          "provider": ["S36"]
+        },
+        "observed": {
+          "statement": "CreateIndex and TagResource refused more than 50 tags.",
+          "tests": ["T20"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "resource",
       "measure": "Non-filterable keys per index",
       "max": "10",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
-            "name": "Empty metadata settings disappear, and non-filterable keys must be distinct and within the key and count limits",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 10 non-filterable keys per index.",
+          "provider": ["S37"]
+        },
+        "observed": {
+          "statement": "More non-filterable keys than the limit were refused.",
+          "tests": ["T14"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "resource",
       "measure": "Full-text search keys per index",
       "max": "10",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-            "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
-            "name": "Ten text keys can be active together and adding an eleventh preserves all ten",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 10 full-text keys per index.",
+          "provider": ["S38"]
+        },
+        "observed": {
+          "statement": "An eleventh text key was refused.",
+          "tests": ["T15", "T19"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "Indexes per ListIndexes page",
       "max": "500",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-            "name": "ListIndexes returns only summaries and paginates a name prefix under either bucket selector",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 500 indexes per ListIndexes page.",
+          "provider": ["S39"]
+        },
+        "observed": {
+          "statement": "ListIndexes paginated a name prefix.",
+          "tests": ["T22"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "vector index name, unique in the bucket",
+        "S3": "can't update the vector index name",
+        "S5": "can't update the dimension",
+        "S6": "can't update the distance metric",
+        "S7": "A new vector index inherits the default index mode",
+        "S8": "Index modes, September 30, 2026",
+        "S14": "non-filterable metadata keys can't be updated"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3vectors-index.html",
+      "basis": "specification",
+      "locations": {
+        "S2": "VectorBucketName, Update requires: Replacement",
+        "S4": "DataType, Update requires: Replacement"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
+      "basis": "specification",
+      "locations": {
+        "S9": "EncryptionConfiguration.sseType",
+        "S26": "AccessDeniedException, httpError",
+        "S27": "AccessDeniedException on the service",
+        "S28": "InternalServerException on the service",
+        "S29": "RequestTimeoutException on the service",
+        "S30": "TooManyRequestsException on the service",
+        "S31": "ValidationException on the service",
+        "S32": "NotFoundException on the vector index operations",
+        "S33": "ServiceQuotaExceededException on CreateIndex",
+        "S34": "ServiceUnavailableException on the vector index operations"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_EncryptionConfiguration.html",
+      "basis": "specification",
+      "locations": {
+        "S10": "EncryptionConfiguration, kmsKeyArn"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
+      "basis": "specification",
+      "locations": {
+        "S11": "S3 Vectors service principal permission",
+        "S12": "Encryption settings for a vector index can't be changed",
+        "S13": "inherit the encryption configuration from the vector bucket"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-configuring-full-text-search.html",
+      "basis": "specification",
+      "locations": {
+        "S15": "can't change an existing full-text search configuration",
+        "S16": "Track backfill status, ConflictException",
+        "S25": "Track backfill status"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_CreateIndex.html",
+      "basis": "specification",
+      "locations": {
+        "S17": "CreateIndex, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_GetIndex.html",
+      "basis": "specification",
+      "locations": {
+        "S18": "GetIndex, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListIndexes.html",
+      "basis": "specification",
+      "locations": {
+        "S19": "ListIndexes, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateIndexMode.html",
+      "basis": "specification",
+      "locations": {
+        "S20": "UpdateIndexMode, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-mode.html",
+      "basis": "specification",
+      "locations": {
+        "S21": "Changing a vector index's mode, reversible"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateMetadataConfiguration.html",
+      "basis": "specification",
+      "locations": {
+        "S22": "UpdateMetadataConfiguration, Permissions",
+        "S23": "UpdateMetadataConfiguration, ENHANCED mode"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_DeleteIndex.html",
+      "basis": "specification",
+      "locations": {
+        "S24": "DeleteIndex, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
+      "basis": "specification",
+      "locations": {
+        "S35": "Vector indexes per vector bucket",
+        "S37": "Non-filterable metadata keys per vector index",
+        "S38": "Full-text searchable metadata keys per index",
+        "S39": "Vector indexes listed per page"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_TagResource.html",
+      "basis": "specification",
+      "locations": {
+        "S36": "TagResource, tags"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
+      "name": "GetIndex returns the same creation fields and inherited defaults by ARN and by the name pair",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
+      "name": "An index name is unique per bucket and repeated creation cannot change the dimension or metric",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
+      "name": "Index names reject uppercase, adjacent periods, trailing hyphens and lengths outside 3 to 63",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
+      "name": "Deleting a populated index allows immediate reuse of its ARN without the deleted vectors or tags",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
+      "name": "CreateIndex and ListIndexes require exactly one existing bucket",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
+      "name": "CreateIndex requires name, data type, dimension and distance metric and checks the supported values",
+      "verifiedAt": "2026-12-17"
+    },
+    "T7": {
+      "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
+      "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
+      "verifiedAt": "2026-12-17"
+    },
+    "T8": {
+      "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
+      "name": "Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys",
+      "verifiedAt": "2026-12-17"
+    },
+    "T9": {
+      "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
+      "name": "A new index accepts ENHANCED through either selector and refuses a switch to CLASSIC",
+      "verifiedAt": "2026-12-17"
+    },
+    "T10": {
+      "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
+      "name": "Index encryption accepts an empty object and requires a key ARN only with aws:kms",
+      "verifiedAt": "2026-12-17"
+    },
+    "T11": {
+      "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
+      "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
+      "verifiedAt": "2026-12-17"
+    },
+    "T12": {
+      "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
+      "name": "Both create calls report a missing KMS key as AccessDeniedException",
+      "verifiedAt": "2026-12-17"
+    },
+    "T13": {
+      "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
+      "name": "Deleting the last text configurations removes the metadata object when there are no non-filterable keys",
+      "verifiedAt": "2026-12-17"
+    },
+    "T14": {
+      "path": "tests/aws/s3vectors/vector-index/validation.test.ts",
+      "name": "Empty metadata settings disappear, and non-filterable keys must be distinct and within the key and count limits",
+      "verifiedAt": "2026-12-17"
+    },
+    "T15": {
+      "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
+      "name": "Text settings require distinct keys on create and add, reject status input and require a key on delete",
+      "verifiedAt": "2026-12-17"
+    },
+    "T16": {
+      "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
+      "name": "Adding a text key to an empty index blocks text search, hybrid search and removal while BUILDING",
+      "verifiedAt": "2026-12-17"
+    },
+    "T17": {
+      "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
+      "name": "Backfill makes vectors written before and after the update searchable once the key is ACTIVE",
+      "verifiedAt": "2026-12-17"
+    },
+    "T18": {
+      "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
+      "name": "UpdateMetadataConfiguration requires an index and exactly one change and rejects removing an absent analyzer",
+      "verifiedAt": "2026-12-17"
+    },
+    "T19": {
+      "path": "tests/aws/s3vectors/vector-index/metadata.test.ts",
+      "name": "Ten text keys can be active together and adding an eleventh preserves all ten",
+      "verifiedAt": "2026-12-17"
+    },
+    "T20": {
+      "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
+      "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
+      "verifiedAt": "2026-12-17"
+    },
+    "T21": {
+      "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
+      "name": "Deleting by ARN or name pair removes the index and subsequent reads, updates and deletes return not found",
+      "verifiedAt": "2026-12-17"
+    },
+    "T22": {
+      "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
+      "name": "ListIndexes returns only summaries and paginates a name prefix under either bucket selector",
+      "verifiedAt": "2026-12-17"
+    },
+    "T23": {
+      "path": "tests/aws/s3vectors/vector/search.test.ts",
+      "name": "Full-text search skips numeric metadata and removing a search key leaves the stored values intact",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }

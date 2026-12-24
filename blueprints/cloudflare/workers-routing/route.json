@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers-routing/route",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "provider": "Cloudflare",
   "service": "Workers Routing",
   "name": "Route",
@@ -9,41 +9,34 @@
   "summary": "A URL pattern of a zone whose requests a Worker answers.",
   "identity": {
     "fields": ["zone_id", "id"],
+    "notes": [],
     "lookups": [
       {
         "fields": ["zone_id", "pattern"],
         "via": "list",
         "unique": true,
         "mutable": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-              "name": "a create or a PUT with the pattern of another route is refused, with any Worker or none, and changes nothing",
-              "verifiedAt": "2026-12-24"
-            },
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a PUT changes the pattern and the Worker and keeps the id, and a PUT without a script removes the Worker",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
+        "claims": {
+          "unique": {
+            "statement": "A create or a PUT with the pattern of another route was refused.",
+            "tests": ["T4"]
+          },
+          "mutable": {
+            "statement": "A PUT changed the pattern and kept the ID.",
+            "tests": ["T5"]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a DELETE removes the route at once, a second DELETE and a PUT are refused, and the pattern can be used again with a new id",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "immediate": {
+          "statement": "The pattern of a deleted route could be used again at once, with a new ID.",
+          "tests": ["T6"]
+        }
       }
-    },
-    "notes": []
+    }
   },
   "referencedResources": [
     {
@@ -83,14 +76,11 @@
       "notes": [],
       "immutable": {
         "note": "The PUT, with changes of the pattern and the Worker.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a PUT changes the pattern and the Worker and keeps the id, and a PUT without a script removes the Worker",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "A route kept its ID through changes of its pattern and Worker.",
+            "tests": ["T5"]
+          }
         }
       }
     },
@@ -100,184 +90,6 @@
       "type": "string",
       "role": "input",
       "constraints": "The host name ends in the zone's name in lower case. The pattern can start with `http://` or `https://`. `*` can be only at the start of the host name and at the end of the path. A pattern can't have a port or a query string.",
-      "requiredBy": [
-        {
-          "call": "POST /zones/{zone_id}/workers/routes",
-          "error": {
-            "code": "10022",
-            "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a create or a PUT without a pattern, or with an empty one, is refused",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        },
-        {
-          "call": "PUT /zones/{zone_id}/workers/routes/{route_id}",
-          "error": {
-            "code": "10022",
-            "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a create or a PUT without a pattern, or with an empty one, is refused",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        }
-      ],
-      "rejectedInputs": [
-        {
-          "valueOrPattern": "a pattern whose host name doesn't end in the zone's name, has a port, or has the zone's name in upper case",
-          "error": {
-            "code": "10022",
-            "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                  "name": "a pattern outside the zone, or whose zone name has upper-case letters or a port, is refused",
-                  "verifiedAt": "2026-12-24"
-                }
-              ]
-            }
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a pattern outside the zone, or whose zone name has upper-case letters or a port, is refused",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        },
-        {
-          "valueOrPattern": "a pattern with a query string",
-          "error": {
-            "code": "10022",
-            "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                  "name": "a pattern with a query string is refused",
-                  "verifiedAt": "2026-12-24"
-                }
-              ]
-            }
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a pattern with a query string is refused",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        },
-        {
-          "valueOrPattern": "a pattern with `*` anywhere but at the start of the host name and at the end of the path",
-          "error": {
-            "code": "10022",
-            "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                  "name": "a pattern with a wildcard anywhere but the start of the host name and the end of the path is refused",
-                  "verifiedAt": "2026-12-24"
-                }
-              ]
-            }
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a pattern with a wildcard anywhere but the start of the host name and the end of the path is refused",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        },
-        {
-          "valueOrPattern": "a pattern with a scheme other than `http://` and `https://` in lower case, or with a host name that ends in a dot",
-          "error": {
-            "code": "10022",
-            "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                  "name": "a pattern with a scheme other than http and https in lower case, or with a host name that ends in a dot, is refused",
-                  "verifiedAt": "2026-12-24"
-                }
-              ]
-            }
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a pattern with a scheme other than http and https in lower case, or with a host name that ends in a dot, is refused",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        },
-        {
-          "valueOrPattern": "an empty string",
-          "error": {
-            "code": "10022",
-            "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                  "name": "a create or a PUT without a pattern, or with an empty one, is refused",
-                  "verifiedAt": "2026-12-24"
-                }
-              ]
-            }
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a create or a PUT without a pattern, or with an empty one, is refused",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        }
-      ],
       "setOnCreateBy": ["POST /zones/{zone_id}/workers/routes"],
       "updatedBy": ["PUT /zones/{zone_id}/workers/routes/{route_id}"],
       "returnedBy": [
@@ -288,223 +100,385 @@
       ],
       "notes": [
         {
+          "behaviour": "The query string is part of the URL that is matched, so only a pattern with `*` at its end matches a URL that has one.",
+          "status": "verified",
+          "claims": {
+            "query": {
+              "statement": "The query string is part of the URL that is matched, so only a pattern with `*` at its end matches a URL that has one.",
+              "provider": ["S2"],
+              "tests": ["T7"]
+            }
+          }
+        },
+        {
           "behaviour": "When several patterns match a URL, the order in which the routes were created doesn't matter. Cloudflare's docs say that the most specific pattern wins, but the pattern that matches more URLs wins in some of the pairs that were tested. The general rule isn't known.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "which of two matching patterns wins doesn't depend on which route is older, and isn't always the more specific one",
-                "verifiedAt": "2026-12-24"
-              },
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "the most specific path answers, whether its route is older or newer than the others, and a route without a Worker turns off the less specific ones",
-                "verifiedAt": "2026-12-24"
-              }
-            ],
-            "contradicts": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
-          }
+          "claims": {
+            "documented": {
+              "statement": "When several patterns match a URL, the most specific one wins.",
+              "provider": ["S1"]
+            },
+            "age": {
+              "statement": "Which of two matching patterns won didn't depend on which route was created first.",
+              "tests": ["T8", "T9"]
+            },
+            "broader": {
+              "statement": "In some pairs, the pattern that matched more URLs won.",
+              "tests": ["T8"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "broader"],
+              "reason": "The pattern that matched more URLs won, where the docs say that the most specific pattern does."
+            }
+          ]
         },
         {
           "behaviour": "In the path, `/shop/cart/*` wins over `/shop/*` and over `/shop*`, and `/shop/cart` wins over `/shop/*` and over `/shop*`. But `/shop*` wins over `/shop`, `/shop/*` and `/shopping/*`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "which of two matching patterns wins doesn't depend on which route is older, and isn't always the more specific one",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "paths": {
+              "statement": "In the path, `/shop/cart/*` wins over `/shop/*` and over `/shop*`, and `/shop/cart` wins over `/shop/*` and over `/shop*`. But `/shop*` wins over `/shop`, `/shop/*` and `/shopping/*`.",
+              "tests": ["T8"]
+            }
           }
         },
         {
           "behaviour": "A pattern with the longer path `/shop/cart/*` wins over one with `/shop/*`, even if the other one has the exact host name or `https://`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "which of two matching patterns wins doesn't depend on which route is older, and isn't always the more specific one",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "longerPath": {
+              "statement": "A pattern with the longer path `/shop/cart/*` wins over one with `/shop/*`, even if the other one has the exact host name or `https://`.",
+              "tests": ["T8"]
+            }
           }
         },
         {
           "behaviour": "For the same path, `*shop.example.com` wins over `shop.example.com`, which wins over `*op.example.com`. A pattern with `https://` wins over the same one without a scheme.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "which of two matching patterns wins doesn't depend on which route is older, and isn't always the more specific one",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "The query string is part of the URL that is matched, so only a pattern with `*` at its end matches a URL that has one.",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "the path is case sensitive, and only a pattern with a wildcard at its end matches a query string",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "hostsAndSchemes": {
+              "statement": "For the same path, `*shop.example.com` wins over `shop.example.com`, which wins over `*op.example.com`. A pattern with `https://` wins over the same one without a scheme.",
+              "tests": ["T8"]
+            }
           }
         },
         {
           "behaviour": "A pattern without a scheme matches HTTPS requests, and so does one with `https://`. One with `http://` doesn't.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "a pattern without a scheme matches HTTPS, and one with `http://` doesn't",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "https": {
+              "statement": "A pattern without a scheme matches HTTPS requests, and so does one with `https://`. One with `http://` doesn't.",
+              "provider": ["S13"],
+              "tests": ["T10"]
+            }
           }
         },
         {
           "behaviour": "A pattern without a scheme, or with `http://`, matches HTTP requests. The test zone redirects HTTP to HTTPS before a Worker runs, so this wasn't tested.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
+          "claims": {
+            "http": {
+              "statement": "A pattern without a scheme, or with `http://`, matches HTTP requests.",
+              "provider": ["S13"]
+            }
           }
         },
         {
           "behaviour": "`*example.com/*` also matches the host names that end in `example.com`.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "`*name` matches `name` and the names that end in it, and `*.name` doesn't match `name`",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "suffix": {
+              "statement": "`*example.com/*` also matches the host names that end in `example.com`.",
+              "provider": ["S14"],
+              "tests": ["T11"]
+            }
           }
         },
         {
           "behaviour": "`*.example.com/*` doesn't match `example.com`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "`*name` matches `name` and the names that end in it, and `*.name` doesn't match `name`",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "apex": {
+              "statement": "`*.example.com/*` doesn't match `example.com`.",
+              "tests": ["T11"]
+            }
           }
         },
         {
           "behaviour": "`*.example.com/*` matches the subdomains of `example.com`.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
+          "claims": {
+            "subdomains": {
+              "statement": "`*.example.com/*` matches the subdomains of `example.com`.",
+              "provider": ["S14"]
+            }
           }
         },
         {
           "behaviour": "The path is case sensitive.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "the path is case sensitive, and only a pattern with a wildcard at its end matches a query string",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "case": {
+              "statement": "The path is case sensitive.",
+              "provider": ["S3"],
+              "tests": ["T7"]
+            }
           }
         },
         {
           "behaviour": "A pattern with upper-case letters in the host name is accepted, but matches no requests. Cloudflare's docs say that the host name is case sensitive only in a route created before 15 October 2023.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "a pattern with upper-case letters in the host name matches no requests until a PUT sends it in lower case",
-                "verifiedAt": "2026-12-24"
-              }
-            ],
-            "contradicts": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The host name is case sensitive only in a route created before 15 October 2023.",
+              "provider": ["S3"]
+            },
+            "observed": {
+              "statement": "A new pattern with upper-case letters in the host name was accepted, but matched no requests until a PUT sent it in lower case.",
+              "tests": ["T12"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "The case of the host name still mattered in a route created after the date that the docs give."
+            }
+          ]
         },
         {
           "behaviour": "Two routes can have patterns that differ only in the case of the host name, or only in the scheme.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "patterns that differ in the scheme, or in the case of the host name or the path, are different patterns",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "distinct": {
+              "statement": "Two routes can have patterns that differ only in the case of the host name, or only in the scheme.",
+              "tests": ["T13"]
+            }
           }
         },
         {
           "behaviour": "Reads return the pattern as it was sent. A host name in Unicode, an encoded path and a path with `..` or `//` aren't rewritten.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a pattern is returned as it was sent, with a wildcard, without a path, with encoded, Unicode and repeated characters, and for a name that only ends in the zone's name",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "returnedAsSent": {
+              "statement": "Reads return the pattern as it was sent. A host name in Unicode, an encoded path and a path with `..` or `//` aren't rewritten.",
+              "tests": ["T14"]
+            }
           }
         },
         {
           "behaviour": "Cloudflare compares only the end of the host name with the zone's name, so it also accepts a pattern for another domain that ends in the same text, such as `myexample.com/*` in the zone `example.com`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a pattern is returned as it was sent, with a wildcard, without a path, with encoded, Unicode and repeated characters, and for a name that only ends in the zone's name",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "suffixOnly": {
+              "statement": "Cloudflare compares only the end of the host name with the zone's name, so it also accepts a pattern for another domain that ends in the same text, such as `myexample.com/*` in the zone `example.com`.",
+              "tests": ["T14"]
+            }
           }
         },
         {
           "behaviour": "In the path of a pattern, a space or `%20` matches `%20` in a request. A letter outside ASCII, such as `é`, doesn't match a request that sends it as `%C3%A9`, whether the pattern has the letter or `%C3%A9`. `%2F` doesn't match `%2F`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "a path with a space or with `%20` matches the encoded space of a request, and a path with a letter outside ASCII or with `%2F` doesn't match its encoded form",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "encoding": {
+              "statement": "In the path of a pattern, a space or `%20` matches `%20` in a request. A letter outside ASCII, such as `é`, doesn't match a request that sends it as `%C3%A9`, whether the pattern has the letter or `%C3%A9`. `%2F` doesn't match `%2F`.",
+              "tests": ["T15"]
+            }
           }
         },
         {
           "behaviour": "A pattern with a host name in Unicode matches the requests for the name in Punycode.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "a pattern with Unicode in the host name matches the requests for the name in Punycode",
-                "verifiedAt": "2026-12-24"
+          "claims": {
+            "punycode": {
+              "statement": "A pattern with a host name in Unicode matches the requests for the name in Punycode.",
+              "tests": ["T16"]
+            }
+          }
+        }
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /zones/{zone_id}/workers/routes",
+          "error": {
+            "code": "10022",
+            "kind": "invalid input",
+            "message": "{reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10022.",
+                "tests": ["T17"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "The call was refused without a pattern.",
+              "tests": ["T17"]
+            }
+          }
+        },
+        {
+          "call": "PUT /zones/{zone_id}/workers/routes/{route_id}",
+          "error": {
+            "code": "10022",
+            "kind": "invalid input",
+            "message": "{reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10022.",
+                "tests": ["T17"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "The call was refused without a pattern.",
+              "tests": ["T17"]
+            }
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a pattern whose host name doesn't end in the zone's name, has a port, or has the zone's name in upper case",
+          "error": {
+            "code": "10022",
+            "kind": "invalid input",
+            "message": "{reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10022.",
+                "tests": ["T18"]
+              }
+            }
+          },
+          "everySetter": {
+            "claims": {
+              "setters": {
+                "statement": "A create and a PUT both rejected these values.",
+                "tests": ["T18"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a pattern outside the zone, or whose zone name had upper-case letters or a port.",
+              "tests": ["T18"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a pattern with a query string",
+          "error": {
+            "code": "10022",
+            "kind": "invalid input",
+            "message": "{reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10022.",
+                "tests": ["T19"]
+              }
+            }
+          },
+          "everySetter": {
+            "claims": {
+              "setters": {
+                "statement": "A create and a PUT both rejected these values.",
+                "tests": ["T19"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a pattern with a query string.",
+              "tests": ["T19"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a pattern with `*` anywhere but at the start of the host name and at the end of the path",
+          "error": {
+            "code": "10022",
+            "kind": "invalid input",
+            "message": "{reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10022.",
+                "tests": ["T20"]
+              }
+            }
+          },
+          "everySetter": {
+            "claims": {
+              "setters": {
+                "statement": "A create and a PUT both rejected these values.",
+                "tests": ["T20"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a `*` anywhere but at the start of the host name and at the end of the path.",
+              "tests": ["T20"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a pattern with a scheme other than `http://` and `https://` in lower case, or with a host name that ends in a dot",
+          "error": {
+            "code": "10022",
+            "kind": "invalid input",
+            "message": "{reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10022.",
+                "tests": ["T21"]
+              }
+            }
+          },
+          "everySetter": {
+            "claims": {
+              "setters": {
+                "statement": "A create and a PUT both rejected these values.",
+                "tests": ["T21"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a scheme other than `http://` and `https://` in lower case, and a host name that ended in a dot.",
+              "tests": ["T21"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "an empty string",
+          "error": {
+            "code": "10022",
+            "kind": "invalid input",
+            "message": "{reason}",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10022.",
+                "tests": ["T17"]
+              }
+            }
+          },
+          "everySetter": {
+            "claims": {
+              "setters": {
+                "statement": "A create and a PUT both rejected these values.",
+                "tests": ["T17"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected an empty pattern.",
+              "tests": ["T17"]
+            }
           }
         }
       ]
@@ -516,79 +490,93 @@
       "role": "input",
       "setOnCreateBy": ["POST /zones/{zone_id}/workers/routes"],
       "updatedBy": ["PUT /zones/{zone_id}/workers/routes/{route_id}"],
-      "clearedBy": ["PUT /zones/{zone_id}/workers/routes/{route_id}"],
-      "clearRequest": {
-        "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a PUT changes the pattern and the Worker and keeps the id, and a PUT without a script removes the Worker",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
-        }
-      },
       "returnedBy": [
         "GET /zones/{zone_id}/workers/routes/{route_id}",
         "GET /zones/{zone_id}/workers/routes",
         "POST /zones/{zone_id}/workers/routes",
         "PUT /zones/{zone_id}/workers/routes/{route_id}"
       ],
-      "readWhenNeverSet": {
-        "value": "null",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a route that was created without a Worker has null as its script",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
-        }
-      },
       "references": {
         "resource": "cloudflare/workers/worker",
         "field": "name",
         "whenMissing": {
           "result": "refused",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                  "name": "a create or a PUT with a Worker that doesn't exist, or with an empty script, is refused",
-                  "verifiedAt": "2026-12-24"
-                }
-              ]
+            "claims": {
+              "setters": {
+                "statement": "A create and a PUT both refused a Worker that didn't exist.",
+                "tests": ["T22"]
+              }
             }
           },
           "error": {
             "code": "10019",
             "kind": "invalid input",
-            "message": "Cannot configure a route for a Worker which does not exist. Please ensure this Worker exists and try again."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a create or a PUT with a Worker that doesn't exist, or with an empty script, is refused",
-                "verifiedAt": "2026-12-24"
+            "message": "Cannot configure a route for a Worker which does not exist. Please ensure this Worker exists and try again.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10019.",
+                "tests": ["T22"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "refused": {
+              "statement": "A create or a PUT with a Worker that didn't exist was refused.",
+              "tests": ["T22"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "The DELETE of the Worker succeeds without `force`, and deletes the Worker's routes.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-                "name": "deleting a Worker without force succeeds and deletes its routes, and leaves the routes that it no longer answers",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "deleted": {
+              "statement": "The DELETE of the Worker succeeds without `force`, and deletes the Worker's routes.",
+              "tests": ["T23"]
+            }
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A route without a Worker turns off less specific routes for its URLs.",
+          "status": "verified",
+          "claims": {
+            "exclude": {
+              "statement": "A route without a Worker turns off less specific routes for its URLs.",
+              "provider": ["S4"],
+              "tests": ["T9"]
+            }
+          }
+        },
+        {
+          "behaviour": "A `null` in a request is the same as leaving out the field.",
+          "status": "verified",
+          "claims": {
+            "nullOmits": {
+              "statement": "A `null` in a request is the same as leaving out the field.",
+              "tests": ["T24"]
+            }
+          }
+        }
+      ],
+      "clearedBy": ["PUT /zones/{zone_id}/workers/routes/{route_id}"],
+      "clearRequest": {
+        "omit": true,
+        "claims": {
+          "omitted": {
+            "statement": "A PUT without `script` removed the Worker.",
+            "tests": ["T5"]
+          }
+        }
+      },
+      "readWhenNeverSet": {
+        "value": "null",
+        "claims": {
+          "none": {
+            "statement": "A route that was created without a Worker had null as its script.",
+            "tests": ["T25"]
           }
         }
       },
@@ -598,56 +586,27 @@
           "error": {
             "code": "10019",
             "kind": "invalid input",
-            "message": "Cannot configure a route for a Worker which does not exist. Please ensure this Worker exists and try again."
-          },
-          "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                  "name": "a create or a PUT with a Worker that doesn't exist, or with an empty script, is refused",
-                  "verifiedAt": "2026-12-24"
-                }
-              ]
+            "message": "Cannot configure a route for a Worker which does not exist. Please ensure this Worker exists and try again.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10019.",
+                "tests": ["T22"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-                "name": "a create or a PUT with a Worker that doesn't exist, or with an empty script, is refused",
-                "verifiedAt": "2026-12-24"
+          "everySetter": {
+            "claims": {
+              "setters": {
+                "statement": "A create and a PUT both rejected these values.",
+                "tests": ["T22"]
               }
-            ]
-          }
-        }
-      ],
-      "notes": [
-        {
-          "behaviour": "A route without a Worker turns off less specific routes for its URLs.",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "the most specific path answers, whether its route is older or newer than the others, and a route without a Worker turns off the less specific ones",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "A `null` in a request is the same as leaving out the field.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-                "name": "a null script is the same as no script, in a create and in a PUT",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected an empty `script`.",
+              "tests": ["T22"]
+            }
           }
         }
       ]
@@ -667,19 +626,11 @@
       ],
       "readWhenNeverSet": {
         "value": "false",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "request_limit_fail_open is false by default, can be set by a create and a PUT, and stays when a PUT leaves it out or sends null",
-              "verifiedAt": "2026-12-24"
-            },
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a create returns the route, and the GET and the list return the same at once",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
+        "claims": {
+          "default": {
+            "statement": "A route that was created without the field returned false.",
+            "tests": ["T26", "T27"]
+          }
         }
       },
       "missingFromApiModel": true,
@@ -687,21 +638,21 @@
         {
           "behaviour": "A PUT that leaves out the field, or sends `null`, keeps its value, although the same PUT removes a Worker that it leaves out.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-                "name": "request_limit_fail_open is false by default, can be set by a create and a PUT, and stays when a PUT leaves it out or sends null",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "kept": {
+              "statement": "A PUT that leaves out the field, or sends `null`, keeps its value, although the same PUT removes a Worker that it leaves out.",
+              "tests": ["T26"]
+            }
           }
         },
         {
           "behaviour": "When the value is true and the account reaches its limit, requests behave as if the route had no Worker. When it is false, they get error 1027.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/platform/limits/"
+          "claims": {
+            "atLimit": {
+              "statement": "When the value is true and the account reaches its limit, requests behave as if the route had no Worker. When it is false, they get error 1027.",
+              "provider": ["S15"]
+            }
           }
         }
       ]
@@ -778,25 +729,15 @@
         }
       ],
       "permission": "Workers Routes Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/create/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a create returns the route, and the GET and the list return the same at once",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a route that was created without a Worker has null as its script",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "request_limit_fail_open is false by default, can be set by a create and a PUT, and stays when a PUT leaves it out or sends null",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Create a Worker route with `POST /zones/{zone_id}/workers/routes`.",
+          "provider": ["S5"]
+        },
+        "observed": {
+          "statement": "A create returned the route, and `request_limit_fail_open` was false unless sent.",
+          "tests": ["T27", "T25", "T26"]
+        }
       }
     },
     {
@@ -865,38 +806,29 @@
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-              "name": "a GET of an unknown route is refused with the error for an unknown Worker",
-              "verifiedAt": "2026-12-24"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T1"]
             }
-          ]
+          }
         }
       },
       "permission": "Workers Metadata Read-Only or Workers Routes Write or Workers Routes Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "a GET of an unknown route is refused with the error for an unknown Worker",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a create returns the route, and the GET and the list return the same at once",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a route that was created without a Worker has null as its script",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read a route by ID with `GET /zones/{zone_id}/workers/routes/{route_id}`.",
+          "provider": ["S6"]
+        },
+        "observed": {
+          "statement": "GET rejected an unknown route ID.",
+          "tests": ["T1"]
+        },
+        "returned": {
+          "statement": "A GET returned a new route at once, with null as the script of a route without a Worker.",
+          "tests": ["T27", "T25"]
+        }
       }
     },
     {
@@ -961,25 +893,19 @@
         }
       ],
       "permission": "Workers Metadata Read-Only or Workers Routes Write or Workers Routes Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "the list returns the routes of the zone, each with its id and pattern",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a create returns the route, and the GET and the list return the same at once",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a route that was created without a Worker has null as its script",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "List routes in the zone with `GET /zones/{zone_id}/workers/routes`.",
+          "provider": ["S7"]
+        },
+        "observed": {
+          "statement": "The list returned the routes for the zone.",
+          "tests": ["T2"]
+        },
+        "created": {
+          "statement": "The list returned a new route at once, with null as the script of a route without a Worker.",
+          "tests": ["T27", "T25"]
+        }
       }
     },
     {
@@ -1057,20 +983,15 @@
         }
       ],
       "permission": "Workers Routes Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/update/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a PUT changes the pattern and the Worker and keeps the id, and a PUT without a script removes the Worker",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "request_limit_fail_open is false by default, can be set by a create and a PUT, and stays when a PUT leaves it out or sends null",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Replace a route with `PUT /zones/{zone_id}/workers/routes/{route_id}`.",
+          "provider": ["S8"]
+        },
+        "observed": {
+          "statement": "A PUT changed the pattern and the Worker and kept the ID. It removed a Worker that it left out, and kept `request_limit_fail_open`.",
+          "tests": ["T5", "T26"]
+        }
       },
       "notFound": {
         "error": {
@@ -1078,14 +999,11 @@
           "kind": "not found",
           "message": "The route you are trying to access does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a DELETE removes the route at once, a second DELETE and a PUT are refused, and the pattern can be used again with a new id",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "A PUT of a deleted route failed with code 10009.",
+            "tests": ["T6"]
+          }
         }
       }
     },
@@ -1139,15 +1057,15 @@
         }
       ],
       "permission": "Workers Routes Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/delete/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a DELETE removes the route at once, a second DELETE and a PUT are refused, and the pattern can be used again with a new id",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Delete a route with `DELETE /zones/{zone_id}/workers/routes/{route_id}`.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "A DELETE removed the route at once.",
+          "tests": ["T6"]
+        }
       },
       "notFound": {
         "error": {
@@ -1155,14 +1073,11 @@
           "kind": "not found",
           "message": "The route you are trying to access does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a DELETE removes the route at once, a second DELETE and a PUT are refused, and the pattern can be used again with a new id",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "A DELETE of a deleted route failed with code 10009.",
+            "tests": ["T6"]
+          }
         }
       }
     }
@@ -1175,36 +1090,6 @@
           "oneOfCalls": ["POST /zones/{zone_id}/workers/routes"]
         }
       ],
-      "onCreateIfExists": {
-        "sameInput": "refused",
-        "differentInput": "refused",
-        "error": {
-          "code": "10020",
-          "kind": "already exists",
-          "message": "A route with the same pattern already exists{used_by}. Either delete the existing route or try a different pattern."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-              "name": "a create or a PUT with the pattern of another route is refused, with any Worker or none, and changes nothing",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
-        }
-      },
-      "readLag": {
-        "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a create returns the route, and the GET and the list return the same at once",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
-        }
-      },
       "notes": [
         {
           "behaviour": "A token without Workers Routes Write gets 403 without a code and with the message `No access to the specified resource.`",
@@ -1213,47 +1098,71 @@
           "testBlockReason": "The refusal was seen with the test token. A lasting test needs a token that is known to lack the permission."
         },
         {
-          "behaviour": "A route needs no DNS record to be created, or to answer a request that reaches Cloudflare. But clients can't find a host name without a record, so add a proxied one.",
+          "behaviour": "A route wins over a Workers custom domain of the same host name. Its Worker can reach the custom domain's Worker with `fetch()`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "a route answers for a host name without a DNS record, when a request reaches Cloudflare",
-                "verifiedAt": "2026-12-24"
-              }
-            ],
-            "contradicts": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
+          "claims": {
+            "priority": {
+              "statement": "A route wins over a Workers custom domain of the same host name. Its Worker can reach the custom domain's Worker with `fetch()`.",
+              "provider": ["S11"],
+              "tests": ["T28"]
+            }
           }
         },
         {
-          "behaviour": "A route wins over a Workers custom domain of the same host name. Its Worker can reach the custom domain's Worker with `fetch()`.",
+          "behaviour": "A route needs no DNS record to be created, or to answer a request that reaches Cloudflare. But clients can't find a host name without a record, so add a proxied one.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "a route wins over a custom domain of the same host name, and its Worker reaches the domain's Worker with fetch",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
-          }
+          "claims": {
+            "documented": {
+              "statement": "The host name needs a proxied DNS record. Without one, no request reaches the route.",
+              "provider": ["S10"]
+            },
+            "observed": {
+              "statement": "A route without a DNS record was created, and answered a request that reached Cloudflare.",
+              "tests": ["T29"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "A request that reached Cloudflare was answered without a DNS record."
+            }
+          ]
         },
         {
           "behaviour": "A new route, a change of its Worker and a delete reach the requests within a few seconds. The test allows a minute for each.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
-                "name": "a create, a change of the Worker and a delete reach the requests within a minute",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "propagation": {
+              "statement": "A new route, a change of its Worker and a delete reach the requests within a few seconds. The test allows a minute for each.",
+              "tests": ["T30"]
+            }
           }
         }
-      ]
+      ],
+      "onCreateIfExists": {
+        "sameInput": "refused",
+        "differentInput": "refused",
+        "error": {
+          "code": "10020",
+          "kind": "already exists",
+          "message": "A route with the same pattern already exists{used_by}. Either delete the existing route or try a different pattern."
+        },
+        "claims": {
+          "refused": {
+            "statement": "A create with the pattern of another route was refused, with any Worker or none, and changed nothing.",
+            "tests": ["T4"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "The GET and the list returned a new route at once.",
+            "tests": ["T27"]
+          }
+        }
+      }
     },
     {
       "name": "read",
@@ -1273,16 +1182,13 @@
       ],
       "notes": [
         {
-          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "behaviour": "An unknown zone can look like a permission failure. Check the zone ID as well as the token if you get HTTP 403 with code 10000.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-                "name": "the list of an unknown zone is refused as a missing permission",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "unknownZone": {
+              "statement": "The request for an unknown zone returned HTTP 403 with authentication error 10000.",
+              "tests": ["T3"]
+            }
           }
         }
       ]
@@ -1294,19 +1200,16 @@
           "oneOfCalls": ["PUT /zones/{zone_id}/workers/routes/{route_id}"]
         }
       ],
+      "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a PUT changes the pattern and the Worker and keeps the id, and a PUT without a script removes the Worker",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "Reads returned a change at once.",
+            "tests": ["T5"]
+          }
         }
-      },
-      "notes": []
+      }
     },
     {
       "name": "delete",
@@ -1315,19 +1218,16 @@
           "oneOfCalls": ["DELETE /zones/{zone_id}/workers/routes/{route_id}"]
         }
       ],
+      "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-              "name": "a DELETE removes the route at once, a second DELETE and a PUT are refused, and the pattern can be used again with a new id",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "A deleted route was gone at once.",
+            "tests": ["T6"]
+          }
         }
-      },
-      "notes": []
+      }
     }
   ],
   "errors": [
@@ -1337,19 +1237,11 @@
       "message": "This Worker does not exist on your account.",
       "status": 404,
       "calls": ["GET /zones/{zone_id}/workers/routes/{route_id}"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "a GET of an unknown route is refused with the error for an unknown Worker",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a DELETE removes the route at once, a second DELETE and a PUT are refused, and the pattern can be used again with a new id",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 10007 for an unknown route ID.",
+          "tests": ["T1", "T6"]
+        }
       }
     },
     {
@@ -1358,14 +1250,11 @@
       "message": "Authentication error",
       "status": 403,
       "calls": ["GET /zones/{zone_id}/workers/routes"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "the list of an unknown zone is refused as a missing permission",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 10000 for an unknown zone.",
+          "tests": ["T3"]
+        }
       }
     },
     {
@@ -1377,14 +1266,11 @@
         "PUT /zones/{zone_id}/workers/routes/{route_id}",
         "DELETE /zones/{zone_id}/workers/routes/{route_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
-            "name": "a DELETE removes the route at once, a second DELETE and a PUT are refused, and the pattern can be used again with a new id",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 10009 for a PUT or a DELETE of a deleted route.",
+          "tests": ["T6"]
+        }
       }
     },
     {
@@ -1396,25 +1282,19 @@
         "POST /zones/{zone_id}/workers/routes",
         "PUT /zones/{zone_id}/workers/routes/{route_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-            "name": "a create or a PUT with the pattern of another route is refused, with any Worker or none, and changes nothing",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-              "name": "a create or a PUT with the pattern of another route is refused, with any Worker or none, and changes nothing",
-              "verifiedAt": "2026-12-24"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "A refused create or PUT changed nothing.",
+            "tests": ["T4"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 409 with code 10020 for the pattern of another route.",
+          "tests": ["T4"]
         }
       }
     },
@@ -1427,34 +1307,11 @@
         "POST /zones/{zone_id}/workers/routes",
         "PUT /zones/{zone_id}/workers/routes/{route_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-            "name": "a pattern outside the zone, or whose zone name has upper-case letters or a port, is refused",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-            "name": "a pattern with a query string is refused",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-            "name": "a pattern with a wildcard anywhere but the start of the host name and the end of the path is refused",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-            "name": "a pattern with a scheme other than http and https in lower case, or with a host name that ends in a dot, is refused",
-            "verifiedAt": "2026-12-24"
-          },
-          {
-            "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-            "name": "a create or a PUT without a pattern, or with an empty one, is refused",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10022 for an invalid or missing pattern.",
+          "tests": ["T18", "T19", "T20", "T21", "T17"]
+        }
       }
     },
     {
@@ -1466,14 +1323,11 @@
         "POST /zones/{zone_id}/workers/routes",
         "PUT /zones/{zone_id}/workers/routes/{route_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-            "name": "a create or a PUT with a Worker that doesn't exist, or with an empty script, is refused",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10019 for a Worker that doesn't exist, or an empty `script`.",
+          "tests": ["T22"]
+        }
       }
     },
     {
@@ -1485,14 +1339,11 @@
         "POST /zones/{zone_id}/workers/routes",
         "PUT /zones/{zone_id}/workers/routes/{route_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
-            "name": "a create or a PUT with a value of the wrong type is refused",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10026 for a value of the wrong type.",
+          "tests": ["T31"]
+        }
       }
     }
   ],
@@ -1501,9 +1352,222 @@
       "scope": "resource",
       "measure": "Routes of one zone",
       "max": "1000",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      "claims": {
+        "maximum": {
+          "statement": "Routes of one zone cannot exceed 1000.",
+          "provider": ["S12"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/workers/configuration/routing/routes/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Matching behavior, most specific pattern",
+        "S2": "Matching behavior, query strings",
+        "S3": "Matching behavior, case sensitivity",
+        "S4": "Matching behavior, routes without scripts",
+        "S10": "Set up a route, proxied DNS records",
+        "S11": "Routes on Custom Domains",
+        "S13": "Matching behavior, schemes",
+        "S14": "Matching behavior, wildcard host names"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/create/",
+      "basis": "specification",
+      "locations": {
+        "S5": "POST /zones/{zone_id}/workers/routes"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/",
+      "basis": "specification",
+      "locations": {
+        "S6": "GET /zones/{zone_id}/workers/routes/{route_id}",
+        "S7": "GET /zones/{zone_id}/workers/routes"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/update/",
+      "basis": "specification",
+      "locations": {
+        "S8": "PUT /zones/{zone_id}/workers/routes/{route_id}"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/delete/",
+      "basis": "specification",
+      "locations": {
+        "S9": "DELETE /zones/{zone_id}/workers/routes/{route_id}"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S12": "Routes of one zone",
+        "S15": "Daily request limits, fail open and fail closed"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/workers-routing/route/read.test.ts",
+      "name": "a GET of an unknown route is refused with the error for an unknown Worker",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/workers-routing/route/read.test.ts",
+      "name": "the list returns the routes of the zone, each with its id and pattern",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/workers-routing/route/read.test.ts",
+      "name": "the list of an unknown zone is refused as a missing permission",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a create or a PUT with the pattern of another route is refused, with any Worker or none, and changes nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
+      "name": "a PUT changes the pattern and the Worker and keeps the id, and a PUT without a script removes the Worker",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
+      "name": "a DELETE removes the route at once, a second DELETE and a PUT are refused, and the pattern can be used again with a new id",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "the path is case sensitive, and only a pattern with a wildcard at its end matches a query string",
+      "verifiedAt": "2026-12-24"
+    },
+    "T8": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "which of two matching patterns wins doesn't depend on which route is older, and isn't always the more specific one",
+      "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "the most specific path answers, whether its route is older or newer than the others, and a route without a Worker turns off the less specific ones",
+      "verifiedAt": "2026-12-24"
+    },
+    "T10": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "a pattern without a scheme matches HTTPS, and one with `http://` doesn't",
+      "verifiedAt": "2026-12-24"
+    },
+    "T11": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "`*name` matches `name` and the names that end in it, and `*.name` doesn't match `name`",
+      "verifiedAt": "2026-12-24"
+    },
+    "T12": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "a pattern with upper-case letters in the host name matches no requests until a PUT sends it in lower case",
+      "verifiedAt": "2026-12-24"
+    },
+    "T13": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "patterns that differ in the scheme, or in the case of the host name or the path, are different patterns",
+      "verifiedAt": "2026-12-24"
+    },
+    "T14": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a pattern is returned as it was sent, with a wildcard, without a path, with encoded, Unicode and repeated characters, and for a name that only ends in the zone's name",
+      "verifiedAt": "2026-12-24"
+    },
+    "T15": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "a path with a space or with `%20` matches the encoded space of a request, and a path with a letter outside ASCII or with `%2F` doesn't match its encoded form",
+      "verifiedAt": "2026-12-24"
+    },
+    "T16": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "a pattern with Unicode in the host name matches the requests for the name in Punycode",
+      "verifiedAt": "2026-12-24"
+    },
+    "T17": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a create or a PUT without a pattern, or with an empty one, is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T18": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a pattern outside the zone, or whose zone name has upper-case letters or a port, is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T19": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a pattern with a query string is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T20": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a pattern with a wildcard anywhere but the start of the host name and the end of the path is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T21": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a pattern with a scheme other than http and https in lower case, or with a host name that ends in a dot, is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T22": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a create or a PUT with a Worker that doesn't exist, or with an empty script, is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T23": {
+      "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
+      "name": "deleting a Worker without force succeeds and deletes its routes, and leaves the routes that it no longer answers",
+      "verifiedAt": "2026-12-24"
+    },
+    "T24": {
+      "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
+      "name": "a null script is the same as no script, in a create and in a PUT",
+      "verifiedAt": "2026-12-24"
+    },
+    "T25": {
+      "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
+      "name": "a route that was created without a Worker has null as its script",
+      "verifiedAt": "2026-12-24"
+    },
+    "T26": {
+      "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
+      "name": "request_limit_fail_open is false by default, can be set by a create and a PUT, and stays when a PUT leaves it out or sends null",
+      "verifiedAt": "2026-12-24"
+    },
+    "T27": {
+      "path": "tests/cloudflare/workers-routing/route/lifecycle.test.ts",
+      "name": "a create returns the route, and the GET and the list return the same at once",
+      "verifiedAt": "2026-12-24"
+    },
+    "T28": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "a route wins over a custom domain of the same host name, and its Worker reaches the domain's Worker with fetch",
+      "verifiedAt": "2026-12-24"
+    },
+    "T29": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "a route answers for a host name without a DNS record, when a request reaches Cloudflare",
+      "verifiedAt": "2026-12-24"
+    },
+    "T30": {
+      "path": "tests/cloudflare/workers-routing/route/serving.test.ts",
+      "name": "a create, a change of the Worker and a delete reach the requests within a minute",
+      "verifiedAt": "2026-12-24"
+    },
+    "T31": {
+      "path": "tests/cloudflare/workers-routing/route/validation.test.ts",
+      "name": "a create or a PUT with a value of the wrong type is refused",
+      "verifiedAt": "2026-12-24"
+    }
+  }
 }

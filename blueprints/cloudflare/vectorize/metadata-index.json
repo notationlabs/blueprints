@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/vectorize/metadata-index",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "provider": "Cloudflare",
   "service": "Vectorize",
   "name": "MetadataIndex",
@@ -14,37 +14,33 @@
         "behaviour": "The property name can be reused once Cloudflare has processed the delete. While the delete is queued, Cloudflare refuses a create for the property with 40004, whichever type it requests.",
         "appliesTo": "reuseDelay",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
-              "name": "a create is refused while the delete of its property is queued, and a second delete is accepted",
-              "verifiedAt": "2026-12-24"
-            },
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-              "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "queued": {
+            "statement": "While the delete of a property was queued, a create for it was refused with 40004, with the same type or another.",
+            "tests": ["T15"]
+          },
+          "processed": {
+            "statement": "Once Cloudflare had processed the delete, a create for the property succeeded.",
+            "tests": ["T1"]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-            "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "reused": {
+          "statement": "A create with the same property name and another type succeeded once Cloudflare had processed the delete and the list was empty.",
+          "tests": ["T1"]
+        }
       }
     }
   },
   "referencedResources": [
-    { "id": "cloudflare/vectorize/index", "name": "Index" }
+    {
+      "id": "cloudflare/vectorize/index",
+      "name": "Index"
+    }
   ],
   "fields": [
     {
@@ -55,20 +51,29 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/create",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1create/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/list",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1list/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/delete",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1delete/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
           }
         }
       ],
@@ -77,14 +82,11 @@
       ],
       "notes": [],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-              "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The create, list and delete responses contained neither `account_id` nor its value.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -99,54 +101,59 @@
         "whenMissing": {
           "result": "refused",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                  "name": "all metadata operations distinguish an unknown parent index from a deleted parent",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "refused": {
+                "statement": "Create, the only call that sets the field, failed with this error for an index that had never existed.",
+                "tests": ["T2"]
+              }
             }
           },
-          "error": { "code": "3000", "kind": "not found" }
+          "error": {
+            "code": "3000",
+            "kind": "not found"
+          }
         },
         "whenDeleted": {
           "behaviour": "The metadata calls report the parent as gone. Recreating the index under the same name starts with an empty metadata index list.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "all metadata operations distinguish an unknown parent index from a deleted parent",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/index/reuse.test.ts",
-                "name": "reusing a populated index name yields the new configuration without the old vectors, metadata indexes or progress",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "gone": {
+              "statement": "Create, list and delete failed with error 3005 and status 410 after the parent index had been deleted.",
+              "tests": ["T2"]
+            },
+            "startsEmpty": {
+              "statement": "After the index name was reused, polling the metadata index list reached an empty list.",
+              "tests": ["T3"]
+            }
           }
         }
       },
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/create",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1create/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `index_name` in the path.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/list",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1list/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `index_name` in the path.",
+              "provider": ["S5"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/delete",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1delete/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `index_name` in the path.",
+              "provider": ["S6"]
+            }
           }
         }
       ],
@@ -155,14 +162,11 @@
       ],
       "notes": [],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-              "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The create, list and delete responses contained neither `index_name` nor its value.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -177,16 +181,20 @@
           "error": {
             "code": "40026",
             "kind": "invalid input",
-            "message": "Failed to deserialize the JSON body into the target type: missing field `propertyName` at line 1 column {column}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "create requires a property name and valid type and delete requires a property name",
-                "verifiedAt": "2026-12-17"
+            "message": "Failed to deserialize the JSON body into the target type: missing field `propertyName` at line 1 column {column}",
+            "claims": {
+              "omitted": {
+                "statement": "Create without `propertyName` failed with this error.",
+                "tests": ["T4"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "Create requires `propertyName`.",
+              "provider": ["S7"],
+              "tests": ["T4"]
+            }
           }
         },
         {
@@ -194,16 +202,20 @@
           "error": {
             "code": "40026",
             "kind": "invalid input",
-            "message": "Failed to deserialize the JSON body into the target type: missing field `propertyName` at line 1 column {column}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "create requires a property name and valid type and delete requires a property name",
-                "verifiedAt": "2026-12-17"
+            "message": "Failed to deserialize the JSON body into the target type: missing field `propertyName` at line 1 column {column}",
+            "claims": {
+              "omitted": {
+                "statement": "Delete without `propertyName` failed with this error.",
+                "tests": ["T4"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "Delete requires `propertyName`.",
+              "provider": ["S8"],
+              "tests": ["T4"]
+            }
           }
         }
       ],
@@ -227,34 +239,29 @@
             "kind": "invalid input",
             "message": "Failed to parse the request body as JSON: propertyName: {reason} at line 1 column {column}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "metadata create and delete reject numeric property names and unpaired surrogates",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Create and delete failed with this error for names with an unpaired high or low surrogate.",
+              "tests": ["T6"]
+            }
           }
         },
         {
           "valueOrPattern": "An empty name or a name longer than 512 bytes",
           "calls": [
-            "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/create"
+            "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/create",
+            "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/delete"
           ],
           "error": {
             "code": "40002",
             "kind": "invalid input",
             "message": "invalid metadata index name; length in bytes must be > 0 and <= 512"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Create and delete failed with this error for an empty name and a name of 513 bytes.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -267,14 +274,11 @@
             "kind": "invalid input",
             "message": "invalid metadata index name; cannot start with a $"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Create failed with this error for `$price`.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -287,14 +291,11 @@
             "kind": "invalid input",
             "message": "invalid metadata index name; cannot contain \" (the double-quote character)"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Create failed with this error for `a\"b`.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -307,14 +308,11 @@
             "kind": "invalid input",
             "message": "invalid metadata index name; cannot begin nor end with a dot"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Create failed with this error for `.price` and `price.`.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -327,17 +325,29 @@
             "kind": "invalid input",
             "message": "invalid metadata index name; cannot contain more than one dot; metadata can be indexed with one level of nesting at most"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Create failed with this error for `a.b.c`.",
+              "tests": ["T7"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "nested": {
+          "statement": "An index on `product.category` was created and listed under that name.",
+          "tests": ["T1"]
+        },
+        "nestedFilter": {
+          "statement": "With an index on `item.size`, a filter on that name matched the nested value `{\"item\": {\"size\": \"m\"}}`.",
+          "provider": ["S9"],
+          "tests": ["T5"]
+        },
+        "unicode": {
+          "statement": "Creates accepted a name with an emoji and a name of 512 bytes that ended in a two-byte letter.",
+          "tests": ["T6", "T7"]
+        }
+      }
     },
     {
       "name": "indexType",
@@ -361,16 +371,20 @@
           "error": {
             "code": "40026",
             "kind": "invalid input",
-            "message": "Failed to deserialize the JSON body into the target type: missing field `indexType` at line 1 column {column}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "create requires a property name and valid type and delete requires a property name",
-                "verifiedAt": "2026-12-17"
+            "message": "Failed to deserialize the JSON body into the target type: missing field `indexType` at line 1 column {column}",
+            "claims": {
+              "omitted": {
+                "statement": "Create without `indexType` failed with this error.",
+                "tests": ["T4"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "Create requires `indexType`.",
+              "provider": ["S7"],
+              "tests": ["T4"]
+            }
           }
         }
       ],
@@ -384,85 +398,65 @@
         {
           "behaviour": "List returns String, Number or Bool, whichever accepted spelling the create request used.",
           "status": "verified",
-          "proof": {
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_list-metadata-index-response",
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-                "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
-                "name": "number and boolean indexes have distinct keys and list returns the stored type spellings",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
-                "name": "create accepts capitalized types and the num and bool aliases and list returns one spelling per type",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "Create also accepts the capitalized spellings, including Boolean, and the short forms num and bool.",
-          "status": "verified",
-          "proof": {
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_create-metadata-index-request",
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
-                "name": "create accepts capitalized types and the num and bool aliases and list returns one spelling per type",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "create requires a property name and valid type and delete requires a property name",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          }
+          "claims": {
+            "documentedTypes": {
+              "statement": "List returns only `string`, `number` or `boolean`, the values of the `indexType` enum.",
+              "provider": ["S10"]
+            },
+            "returnedTypes": {
+              "statement": "List returned `String` for `string`, `Number` for `number` and `Bool` for `boolean`.",
+              "tests": ["T1", "T8"]
+            },
+            "aliasesReturned": {
+              "statement": "List returned `String` for `String`, `Number` for `Number` and `num`, and `Bool` for `Bool`, `Boolean` and `bool`.",
+              "tests": ["T9"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documentedTypes", "returnedTypes"],
+              "reason": "The API model gives lowercase types in the response, but list returned other spellings."
+            }
+          ]
         },
         {
           "behaviour": "Numeric metadata indexes use float64 precision.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/filtering.test.ts",
-                "name": "a new numeric metadata index includes a previously stored vector only after another upsert",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "float64": {
+              "statement": "Indexed numbers have float64 precision. A filter told apart 1 and 1 + 2^-30, which float32 rounds to 1.",
+              "provider": ["S12"],
+              "tests": ["T10"]
+            }
           }
         },
         {
           "behaviour": "To change the type, delete the metadata index, wait for Cloudflare to process the deletion and create it again.",
           "appliesTo": "createOnly",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-                "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "changeRefused": {
+              "statement": "A create with another type for an indexed property was refused, and the list kept the original type.",
+              "tests": ["T1"]
+            },
+            "recreated": {
+              "statement": "After Cloudflare had processed the delete, a create with another type succeeded and the list showed the new type.",
+              "tests": ["T1"]
+            }
           }
         },
         {
           "behaviour": "A number index treats a numeric string as a number, both in the stored metadata and in a filter.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/vector/filters.test.ts",
-                "name": "filters compare indexed strings, numbers, booleans and nested properties, and negative filters match vectors without the property",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "metadataString": {
+              "statement": "Range filters on a number index matched a vector whose metadata had the string `2`.",
+              "tests": ["T5"]
+            },
+            "filterString": {
+              "statement": "A filter for the string `2` matched the vectors with the number 2 and the string `2`.",
+              "tests": ["T5"]
+            }
           }
         }
       ],
@@ -477,14 +471,11 @@
             "kind": "invalid input",
             "message": "Failed to parse the request body as JSON: indexType: {reason} at line 1 column {column}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "metadata create and delete reject numeric property names and unpaired surrogates",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Create failed with this error for a type with an unpaired high or low surrogate.",
+              "tests": ["T6"]
+            }
           }
         },
         {
@@ -497,18 +488,35 @@
             "kind": "invalid input",
             "message": "Failed to deserialize the JSON body into the target type: indexType: unknown variant `integer`, expected one of `String`, `string`, `Number`, `num`, `number`, `Bool`, `Boolean`, `bool`, `boolean` at line 1 column {column}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-                "name": "create requires a property name and valid type and delete requires a property name",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Create with the type `integer` failed with this error.",
+              "tests": ["T4"]
+            }
           }
         }
       ],
-      "createOnly": true
+      "createOnly": true,
+      "claims": {
+        "documentedTypes": {
+          "statement": "Create accepts only `string`, `number` and `boolean`, the values of the `indexType` enum.",
+          "provider": ["S11"]
+        },
+        "otherSpellings": {
+          "statement": "Create accepted `String`, `Number`, `num`, `Bool`, `Boolean` and `bool`.",
+          "tests": ["T9"]
+        },
+        "errorLists": {
+          "statement": "The error for an unknown type listed all nine spellings.",
+          "tests": ["T4"]
+        }
+      },
+      "conflicts": [
+        {
+          "between": ["documentedTypes", "otherSpellings"],
+          "reason": "The API model lists only the lowercase types, but create accepted six other spellings."
+        }
+      ]
     }
   ],
   "calls": [
@@ -516,19 +524,54 @@
       "name": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/create",
       "clientFunction": "createMetadataIndex",
       "sends": [
-        { "path": "account_id", "field": "account_id", "in": "path" },
-        { "path": "index_name", "field": "index_name", "in": "path" },
-        { "path": "propertyName", "field": "propertyName" },
-        { "path": "indexType", "field": "indexType" }
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        },
+        {
+          "path": "propertyName",
+          "field": "propertyName"
+        },
+        {
+          "path": "indexType",
+          "field": "indexType"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
         {
           "path": "result.mutationId",
           "type": "string",
@@ -537,110 +580,161 @@
         {
           "path": "result_info",
           "type": "object",
-          "nullWhen": "The request succeeds."
+          "nullWhen": "The request succeeds.",
+          "claims": {
+            "nullOnSuccess": {
+              "statement": "`result_info` was null in a successful response.",
+              "tests": ["T11"]
+            }
+          }
         }
       ],
       "permission": "Vectorize Write or Auto Rag Write Run Engine on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1create/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-            "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
-            "name": "number and boolean indexes have distinct keys and list returns the stored type spellings",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
-            "name": "create accepts capitalized types and the num and bool aliases and list returns one spelling per type",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "create requires a property name and valid type and delete requires a property name",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
-            "name": "info, metadata and vector calls return null result_info on success",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "request": {
+          "statement": "Create takes the account ID and index name in the path and the property name and type in the body.",
+          "provider": ["S13", "S14"]
+        },
+        "response": {
+          "statement": "Create returns the ID of the queued mutation.",
+          "provider": ["S15"],
+          "tests": ["T1", "T8", "T9", "T7"]
+        },
+        "permission": {
+          "statement": "The call accepts an API token with Vectorize Write or Auto Rag Write Run Engine.",
+          "provider": ["S16"]
+        }
       }
     },
     {
       "name": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/list",
       "clientFunction": "listMetadataIndexes",
       "sends": [
-        { "path": "account_id", "field": "account_id", "in": "path" },
-        { "path": "index_name", "field": "index_name", "in": "path" }
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
         {
           "path": "result.metadataIndexes[].propertyName",
           "field": "propertyName"
         },
-        { "path": "result.metadataIndexes[].indexType", "field": "indexType" },
+        {
+          "path": "result.metadataIndexes[].indexType",
+          "field": "indexType"
+        },
         {
           "path": "result_info",
           "type": "object",
-          "nullWhen": "The request succeeds."
+          "nullWhen": "The request succeeds.",
+          "claims": {
+            "nullOnSuccess": {
+              "statement": "`result_info` was null in a successful response.",
+              "tests": ["T11"]
+            }
+          }
         }
       ],
       "permission": "Vectorize Read, Vectorize Write or Auto Rag Write Run Engine on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1list/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-            "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
-            "name": "number and boolean indexes have distinct keys and list returns the stored type spellings",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
-            "name": "info, metadata and vector calls return null result_info on success",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "request": {
+          "statement": "List takes the account ID and index name in the path.",
+          "provider": ["S17"]
+        },
+        "response": {
+          "statement": "List returns the property name and type of each metadata index.",
+          "provider": ["S18"],
+          "tests": ["T1", "T8"]
+        },
+        "permission": {
+          "statement": "The call accepts an API token with Vectorize Read, Vectorize Write or Auto Rag Write Run Engine.",
+          "provider": ["S19"]
+        }
       }
     },
     {
       "name": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/delete",
       "clientFunction": "deleteMetadataIndex",
       "sends": [
-        { "path": "account_id", "field": "account_id", "in": "path" },
-        { "path": "index_name", "field": "index_name", "in": "path" },
-        { "path": "propertyName", "field": "propertyName" }
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        },
+        {
+          "path": "propertyName",
+          "field": "propertyName"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
         {
           "path": "result.mutationId",
           "type": "string",
@@ -649,45 +743,45 @@
         {
           "path": "result_info",
           "type": "object",
-          "nullWhen": "The request succeeds."
+          "nullWhen": "The request succeeds.",
+          "claims": {
+            "nullOnSuccess": {
+              "statement": "`result_info` was null in a successful response.",
+              "tests": ["T11"]
+            }
+          }
         }
       ],
       "permission": "Vectorize Write or Auto Rag Write Run Engine on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1delete/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-            "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
-            "name": "number and boolean indexes have distinct keys and list returns the stored type spellings",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
-            "name": "info, metadata and vector calls return null result_info on success",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "notFound": {
-        "error": { "code": "40005", "kind": "not found" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-              "name": "create requires a property name and valid type and delete requires a property name",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-              "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "error": {
+          "code": "40005",
+          "kind": "not found"
+        },
+        "claims": {
+          "neverCreated": {
+            "statement": "Delete failed with this error for a property that had never been indexed.",
+            "tests": ["T4"]
+          },
+          "alreadyDeleted": {
+            "statement": "Repeating a delete failed with this error after Cloudflare had processed the first one.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "claims": {
+        "request": {
+          "statement": "Delete takes the account ID and index name in the path and the property name in the body.",
+          "provider": ["S20", "S21"]
+        },
+        "response": {
+          "statement": "Delete returns the ID of the queued mutation.",
+          "provider": ["S22"],
+          "tests": ["T1", "T8"]
+        },
+        "permission": {
+          "statement": "The call accepts an API token with Vectorize Write or Auto Rag Write Run Engine.",
+          "provider": ["S23"]
         }
       }
     }
@@ -707,70 +801,70 @@
           "behaviour": "While a create is pending, Cloudflare can queue a retry for the same property and return a new mutation ID, even if the retry requests a different type. After Cloudflare processed requests for number, number and string in that order, the list showed a single Number index.",
           "appliesTo": "onCreateIfExists",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/pending.slow.test.ts",
-                "name": "retries with the same or a different type can queue while a metadata index is pending",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "queued": {
+              "statement": "While a create was pending, further creates for the same property with the same type and with another type each returned a new mutation ID.",
+              "tests": ["T12"]
+            },
+            "firstKept": {
+              "statement": "After Cloudflare had processed requests for number, number and string in that order, the list showed a single `Number` index.",
+              "tests": ["T12"]
+            }
           }
         },
         {
           "behaviour": "Creating a metadata index does not index existing vectors. Upsert those vectors again to make their metadata available to filters.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/filtering.test.ts",
-                "name": "a new numeric metadata index includes a previously stored vector only after another upsert",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "A metadata index leaves out vectors that were upserted before it was created. Upserting them again indexes them.",
+              "provider": ["S24"],
+              "tests": ["T10"]
+            }
           }
         },
         {
           "behaviour": "Cloudflare can queue creates beyond the limit of ten and return a mutation ID for each. It keeps ten metadata indexes and drops the rest without an error, so check the list after processing.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
-                "name": "an index keeps ten metadata indexes, drops an eleventh that was queued with them and then refuses another",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "allQueued": {
+              "statement": "Eleven creates sent together each returned a mutation ID.",
+              "tests": ["T13"]
+            },
+            "tenKept": {
+              "statement": "Ten of the eleven metadata indexes were listed. The missing one did not appear after a later delete had made room for it.",
+              "tests": ["T13"]
+            }
           }
         },
         {
           "behaviour": "When the index already has ten metadata indexes, a create for a property that has one fails with the quota error 40003 instead of 40004. A queued delete does not make room until Cloudflare processes it. Until then, a create for any property fails with 40003.",
           "appliesTo": "onCreateIfExists",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
-                "name": "at the limit, a create returns the quota error for an indexed property, and for any property while a delete is queued",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "quotaFirst": {
+              "statement": "With ten metadata indexes, a create for an indexed property failed with 40003 instead of 40004.",
+              "tests": ["T16"]
+            },
+            "queuedDelete": {
+              "statement": "While a delete was queued at the limit, a create for any property failed with 40003.",
+              "tests": ["T16"]
+            }
           }
         }
       ],
       "onCreateIfExists": {
         "sameInput": "refused",
         "differentInput": "refused",
-        "error": { "code": "40004", "kind": "already exists" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-              "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "error": {
+          "code": "40004",
+          "kind": "already exists"
+        },
+        "claims": {
+          "bothRefused": {
+            "statement": "Creates with the same type and with another type were refused once the metadata index was listed.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -787,19 +881,11 @@
         {
           "behaviour": "After creating or deleting a metadata index, wait for the parent index to process the mutation, then check result.metadataIndexes for the requested propertyName until the list reflects the change.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-                "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
-                "name": "number and boolean indexes have distinct keys and list returns the stored type spellings",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "listed": {
+              "statement": "After Cloudflare had processed a create or delete, polling the list reached the expected metadata indexes.",
+              "tests": ["T1", "T8"]
+            }
           }
         }
       ]
@@ -817,14 +903,11 @@
         {
           "behaviour": "After a create or a delete, the list can return the new entries, then the old ones again, several times, even once the parent index reports the mutation as processed. In 18 measured changes, the old entries kept coming back for 5 to 23 seconds after the first list with the new ones. A single list that shows the change doesn't mean that the next one does.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/list-lag.test.ts",
-                "name": "a list with a new change can be followed by lists without it, even after the index reports the mutation",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "reverts": {
+              "statement": "After a create or a delete, the list can return the new entries, then the old ones again, several times, even once the parent index reports the mutation as processed. In 18 measured changes, the old entries kept coming back for 5 to 23 seconds after the first list with the new ones. A single list that shows the change doesn't mean that the next one does.",
+              "tests": ["T17"]
+            }
           }
         }
       ]
@@ -842,32 +925,21 @@
         {
           "behaviour": "While the create of a property is queued, Cloudflare refuses a delete of that property with 40005. The refused delete does not cancel the create, so the metadata index appears in the list later. To remove it, wait for Cloudflare to process the create, then delete it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
-                "name": "a delete is refused while the create of its property is queued, and the create still takes effect",
-                "verifiedAt": "2026-12-24"
-              },
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
-                "name": "a create is refused while the delete of its property is queued, and a second delete is accepted",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "While the create of a property is queued, Cloudflare refuses a delete of that property with 40005. The refused delete does not cancel the create, so the metadata index appears in the list later. To remove it, wait for Cloudflare to process the create, then delete it.",
+              "tests": ["T18", "T15"]
+            }
           }
         },
         {
           "behaviour": "While a delete is queued, Cloudflare accepts another delete of the same property and returns a new mutation ID.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
-                "name": "a create is refused while the delete of its property is queued, and a second delete is accepted",
-                "verifiedAt": "2026-12-24"
-              }
-            ]
+          "claims": {
+            "repeated": {
+              "statement": "While a delete is queued, Cloudflare accepts another delete of the same property and returns a new mutation ID.",
+              "tests": ["T15"]
+            }
           }
         }
       ]
@@ -881,14 +953,11 @@
       "status": 404,
       "missingFromApiModel": true,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-              "name": "all metadata operations distinguish an unknown parent index from a deleted parent",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "unknownIndex": {
+            "statement": "Create, list and delete failed with this error for an index that had never existed.",
+            "tests": ["T2"]
+          }
         }
       }
     },
@@ -899,14 +968,11 @@
       "status": 410,
       "missingFromApiModel": true,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-              "name": "all metadata operations distinguish an unknown parent index from a deleted parent",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "deletedIndex": {
+            "statement": "Create, list and delete failed with this error for a deleted index.",
+            "tests": ["T2"]
+          }
         }
       }
     },
@@ -920,14 +986,11 @@
         "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/delete"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "Create and delete failed with this error for an empty name and a name of 513 bytes.",
+          "tests": ["T7"]
+        }
       }
     },
     {
@@ -939,14 +1002,11 @@
         "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/create"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
-            "name": "an index keeps ten metadata indexes, drops an eleventh that was queued with them and then refuses another",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "A create failed with this error when the index had ten metadata indexes.",
+          "tests": ["T13"]
+        }
       }
     },
     {
@@ -958,25 +1018,19 @@
         "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/create"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-            "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-              "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "After each refused create, the list still showed the original type.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "claims": {
+        "refused": {
+          "statement": "Creates for an indexed property failed with this error.",
+          "tests": ["T1"]
         }
       }
     },
@@ -989,24 +1043,15 @@
         "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/delete"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "create requires a property name and valid type and delete requires a property name",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
-            "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "notIndexed": {
+          "statement": "Delete failed with this error for a property without a metadata index.",
+          "tests": ["T4", "T1"]
+        },
+        "invalidNames": {
+          "statement": "Delete failed with this error, not 40024, for `$price`, `a\"b`, `.price`, `price.` and `a.b.c`.",
+          "tests": ["T7"]
+        }
       }
     },
     {
@@ -1018,14 +1063,11 @@
         "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/create"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "Create failed with this error for names with a leading dollar sign, a double quote, a leading or trailing dot or more than one dot.",
+          "tests": ["T7"]
+        }
       }
     },
     {
@@ -1038,19 +1080,15 @@
         "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/metadata_index/delete"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "create requires a property name and valid type and delete requires a property name",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "metadata create and delete reject numeric property names and unpaired surrogates",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "missingOrUnknown": {
+          "statement": "Create failed with this error without a property name or type and for an unknown type. Delete failed with it without a property name.",
+          "tests": ["T4"]
+        },
+        "wrongJson": {
+          "statement": "Create and delete failed with this error for the number 42 as a property name and for names with an unpaired surrogate.",
+          "tests": ["T6"]
+        }
       }
     }
   ],
@@ -1059,47 +1097,219 @@
       "scope": "resource",
       "measure": "Metadata indexes per Vectorize index",
       "max": "10",
-      "proof": {
-        "source": "https://developers.cloudflare.com/vectorize/platform/limits/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
-            "name": "an index keeps ten metadata indexes, drops an eleventh that was queued with them and then refuses another",
-            "verifiedAt": "2026-12-24"
-          }
-        ]
+      "error": {
+        "code": "40003",
+        "kind": "quota"
       },
-      "error": { "code": "40003", "kind": "quota" }
+      "claims": {
+        "documented": {
+          "statement": "A Vectorize index can have 10 metadata indexes.",
+          "provider": ["S25"],
+          "tests": ["T13"]
+        },
+        "enforced": {
+          "statement": "With ten metadata indexes, a further create was refused.",
+          "tests": ["T13"]
+        }
+      }
     },
     {
       "scope": "resource",
       "measure": "Indexed string value per property and vector",
       "max": "64 bytes",
-      "proof": {
-        "source": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/vector/search.test.ts",
-            "name": "query uses vectorId or values, restricts the namespace and projects indexed or full metadata",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "A metadata index on a string property covers the first 64 bytes of each value, cut at a UTF-8 character boundary.",
+          "provider": ["S12", "S26"]
+        },
+        "truncated": {
+          "statement": "For a value of 63 ASCII letters followed by `éabc`, a query for indexed metadata returned only the 63 letters.",
+          "tests": ["T14"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Metadata index property name",
       "max": "512 bytes",
-      "error": { "code": "40002", "kind": "invalid input" },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
-            "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "error": {
+        "code": "40002",
+        "kind": "invalid input"
+      },
+      "claims": {
+        "maximum": {
+          "statement": "Create accepted a name of 512 bytes and refused one of 513.",
+          "tests": ["T7"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1create/post",
+      "basis": "specification",
+      "locations": {
+        "S1": "parameters, account_id",
+        "S4": "parameters, index_name",
+        "S13": "parameters",
+        "S14": "requestBody",
+        "S15": "responses, 200",
+        "S16": "x-api-token-group"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1list/get",
+      "basis": "specification",
+      "locations": {
+        "S2": "parameters, account_id",
+        "S5": "parameters, index_name",
+        "S17": "parameters",
+        "S18": "responses, 200",
+        "S19": "x-api-token-group"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1metadata_index~1delete/post",
+      "basis": "specification",
+      "locations": {
+        "S3": "parameters, account_id",
+        "S6": "parameters, index_name",
+        "S20": "parameters",
+        "S21": "requestBody",
+        "S22": "responses, 200",
+        "S23": "x-api-token-group"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_create-metadata-index-request",
+      "basis": "specification",
+      "locations": {
+        "S7": "required",
+        "S11": "properties, indexType"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_delete-metadata-index-request",
+      "basis": "specification",
+      "locations": {
+        "S8": "required"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/",
+      "basis": "specification",
+      "locations": {
+        "S9": "Valid filter examples, Keys define nesting",
+        "S12": "Metadata indexes",
+        "S24": "Metadata indexes, Enable metadata filtering"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_list-metadata-index-response",
+      "basis": "specification",
+      "locations": {
+        "S10": "properties, metadataIndexes, indexType"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/vectorize/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S25": "Limits table, Maximum metadata indexes per Vectorize index",
+        "S26": "Limits table, Maximum indexed data per metadata index per vector"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
+      "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
+      "name": "all metadata operations distinguish an unknown parent index from a deleted parent",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/cloudflare/vectorize/index/reuse.test.ts",
+      "name": "reusing a populated index name yields the new configuration without the old vectors, metadata indexes or progress",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
+      "name": "create requires a property name and valid type and delete requires a property name",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/cloudflare/vectorize/vector/filters.test.ts",
+      "name": "filters compare indexed strings, numbers, booleans and nested properties, and negative filters match vectors without the property",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
+      "name": "metadata create and delete reject numeric property names and unpaired surrogates",
+      "verifiedAt": "2026-12-17"
+    },
+    "T7": {
+      "path": "tests/cloudflare/vectorize/metadata-index/validation.test.ts",
+      "name": "metadata property names reject empty or oversized keys, a leading dollar, quotes, edge dots and deep paths",
+      "verifiedAt": "2026-12-17"
+    },
+    "T8": {
+      "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
+      "name": "number and boolean indexes have distinct keys and list returns the stored type spellings",
+      "verifiedAt": "2026-12-17"
+    },
+    "T9": {
+      "path": "tests/cloudflare/vectorize/metadata-index/lifecycle.test.ts",
+      "name": "create accepts capitalized types and the num and bool aliases and list returns one spelling per type",
+      "verifiedAt": "2026-12-17"
+    },
+    "T10": {
+      "path": "tests/cloudflare/vectorize/metadata-index/filtering.test.ts",
+      "name": "a new numeric metadata index includes a previously stored vector only after another upsert",
+      "verifiedAt": "2026-12-17"
+    },
+    "T11": {
+      "path": "tests/cloudflare/vectorize/index/responses.test.ts",
+      "name": "info, metadata and vector calls return null result_info on success",
+      "verifiedAt": "2026-12-17"
+    },
+    "T12": {
+      "path": "tests/cloudflare/vectorize/metadata-index/pending.slow.test.ts",
+      "name": "retries with the same or a different type can queue while a metadata index is pending",
+      "verifiedAt": "2026-12-17"
+    },
+    "T13": {
+      "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
+      "name": "an index keeps ten metadata indexes, drops an eleventh that was queued with them and then refuses another",
+      "verifiedAt": "2026-12-24"
+    },
+    "T14": {
+      "path": "tests/cloudflare/vectorize/vector/search.test.ts",
+      "name": "query uses vectorId or values, restricts the namespace and projects indexed or full metadata",
+      "verifiedAt": "2026-12-17"
+    },
+    "T15": {
+      "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
+      "name": "a create is refused while the delete of its property is queued, and a second delete is accepted",
+      "verifiedAt": "2026-12-24"
+    },
+    "T16": {
+      "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
+      "name": "at the limit, a create returns the quota error for an indexed property, and for any property while a delete is queued",
+      "verifiedAt": "2026-12-24"
+    },
+    "T17": {
+      "path": "tests/cloudflare/vectorize/metadata-index/list-lag.test.ts",
+      "name": "a list with a new change can be followed by lists without it, even after the index reports the mutation",
+      "verifiedAt": "2026-12-24"
+    },
+    "T18": {
+      "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
+      "name": "a delete is refused while the create of its property is queued, and the create still takes effect",
+      "verifiedAt": "2026-12-24"
+    }
+  }
 }

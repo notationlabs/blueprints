@@ -117,6 +117,19 @@ export const otherResources: Resource[] = [
     "DeleteClientCertificate",
   ),
   aws(
+    "cloudfront",
+    "function",
+    "CreateFunction",
+    { Name: "body:Name" },
+    async ({ Name }, api) => {
+      const { ETag } = await api.aws("cloudfront", "DescribeFunction", {
+        Name,
+      });
+      await api.aws("cloudfront", "DeleteFunction", { Name, IfMatch: ETag });
+    },
+    { removedBy: "DeleteFunction" },
+  ),
+  aws(
     "cloudwatch-logs",
     "account-policy",
     "PutAccountPolicy",
@@ -357,6 +370,7 @@ export const harmlessCalls = [
   "ecr.InitiateLayerUpload",
   "kms.GenerateDataKey",
   "lambda.CreateAlias",
+  "cloudfront.PublishFunction",
   "lambda.PublishVersion",
   // The SDK's own calls to get credentials.
   "signin.CreateOAuth2Token",

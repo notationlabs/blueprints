@@ -1,38 +1,99 @@
 ---
 name: proving-a-behaviour
-description: Prove a blueprint claim with a live provider test.
+description: Write a live API test and cite it in a blueprint.
 ---
 
-Use the generated client in `tests/<id>/<behaviour>.test.ts`. Use `as never` for deliberately invalid inputs. For unmodelled calls or raw responses use the AWS SDK or Cloudflare transport `call`. The generated Cloudflare client exposes `result` and sometimes `result_info`.
+# Proving a behaviour
 
-Check errors with `expectError(await failure(call), Class, entry)` using `expectError` from `tests/helpers.ts`. Expect the provider base error for unknown or unmatched responses and distinguish ambiguous matches with `matchError`. Separate account restrictions from invalid inputs.
+## What to assert
 
-For new AWS services, use `fixtures()` from the scaffolded helper. Unreleased fixture IDs stay in `node_modules/.cache/blueprints/fixtures/`. Own each fixture and register cleanup as soon as it exists, including unexpected successes. Bound polling, attempt all cleanups and check for leftovers. Create any required Organizations policy inside the test, attach only to the test account, then detach and delete it. Leave existing policies untouched.
+When a blueprint describes how an API call changes a resource, read the resource after the call and assert the resulting state.
 
-Identify which API calls will take longest to verify, including waits for downstream effects, and start those tests first so you can work on other tasks while they run.
+For example, the [Step Functions alias blueprint](../../blueprints/aws/sfn/state-machine-alias.json) records `onOmittedFields: "kept"` for `UpdateStateMachineAlias`. To prove that AWS preserves each omitted field, the [routing test](../../tests/aws/sfn/state-machine-alias/routing.test.ts) makes the following updates.
 
-Test uncertain behaviour early when the outcome affects other tests. Batch independent files in one `pok test` run. A failed file yields no citations, so isolate rare cases and waits over ten minutes in `.slow.test.ts` files and run them with `--slow`.
+| Update | Expected result from `DescribeStateMachineAlias` |
+|---|---|
+| Change only the description | The alias has the new description and the original routes. |
+| Change only the routes | The alias has the new routes and the previous description. |
 
-Use the same run name from the first batch through final verification. `pok test <files> --run <name> --record` reuses unchanged passing files and preserves their verification dates. A pass is reused for up to a year, and only in the same account, region and test setup.
+Checking only the description after a routing change would let the test pass before AWS applied the update.
 
-When `BLUEPRINTS_CACHE_URL` is set, `--run` also reuses passes from other worktrees and machines, and shares its own results with them. If a file fails in any of them, its older passes are no longer reused. Failures without `--run` aren't shared. If the cache can't be read, the batch warns and uses the evidence of its own run. `--replay` doesn't use the cache. See `test-cache/README.md`.
+## Before running live tests
 
-Before a long batch, add `--plan` to the command to see which files would run and why, without running or changing anything. With the shared cache, it only asks the provider which account the credentials are of. Add `--details` to explain each file. A change to shared test helpers or a generated client can rerun a whole service, so finish review fixes and offline checks first. Start reviews while the batch runs instead of waiting for it.
+Check the test account using the [AWS](../writing-a-blueprint/aws.md#check-the-test-account) or [Cloudflare](../writing-a-blueprint/cloudflare.md#check-the-test-account) instructions.
 
-Don't edit the tests, their helpers or the blueprints they use while a batch runs. A file whose inputs change during the batch gives no citations and has to run again. `pok coverage --run <name>` also fails for passes that are out of date with the current code, and names what changed.
+You may create resources and run live tests in the configured test account without separate approval. Tell the user before incurring charges above the ordinary allowance. Minimise costs and respect their budget.
 
-To run a single file again, such as after external conditions changed or to repeat an intermittent test, use `pok test --run <name> --force-file <file>`. Other files keep their evidence. Give the path or a unique part of it, and repeat the flag for more files. `--force` retests every selected file.
+### Shared helpers
 
-The output also says how many files method-level reuse would skip, because they called none of the client methods that changed. This is a trial, so those files still run. If it warns that such a file failed, find out whether the code change caused the failure, and report it.
+Changes to a shared helper can invalidate saved results for every test file that imports it, even indirectly.
 
-For a slow or expensive test, consider splitting the provider calls from the assertions with `defineObservation`, as `tests/cloudflare/workers-builds/build/timeout.observation.ts` does. Keep other tests whole. The shape lists the facts to save, so include those that a later assertion is likely to need. Never put provider text, such as log lines or credentials, in a shape's labels.
+Install dependencies and write the shared setup and cleanup helpers before running the first batch. Keep helpers specific to a single test file in that file.
 
-When only the assertions change and the saved facts can settle them, recheck with `pok test <files> --run <name> --replay`, plus the `--slow` or `--cost` flags of the live run. It makes no provider calls and keeps the date of the observation. Without `--replay`, a missing or outdated observation starts a live run. Get fresh live evidence when a claim needs a fact that the observation lacks, or when the provider may have changed since. An unchanged observation that settles the claim needs no final `--force` run.
+## Write the test
 
-Report what the assertions prove and cite the file. Add `--evidence` to print citations. Once a long batch starts, work on independent tasks and use `pok wait <name>` when you need the result.
+### File and title
 
-Only one local test run can use the providers at a time. With the shared cache, this also applies to machines that test the same account. Add `--queue` to wait for the current run instead of failing, and start the command in the background. `pok wait <name>` also waits for a queued batch. While live tests run, each call that makes a resource is recorded in `~/.cache/notation-blueprints/teardown`, with the resource's identifiers and no secrets. If a batch is interrupted, run `pok teardown`. It removes the recorded resources that are left and releases the locks. The next batch that uses the same account also does this before it runs. If `pok teardown` can't remove something, it names it. Remove it yourself, verify that it is gone, then use the `--forget` command that the error shows. A queued batch refuses to start after an interrupted run that has no record. Check that its tests stopped and its fixtures are gone, then remove the file that the error names. Never remove a lock or an `.interrupted` file, or use `pok unlock` or `--without-shared-lock`, just to get past the error.
+Blueprints cite tests by file path and title.
 
-Blueprint authoring includes running end-to-end tests in the configured test account, including fixture writes and billable tests. Warn before incurring charges, minimise costs and respect the user's budget. Proceed without separate approval.
+- Save the test in `tests/<blueprint-id>/<behaviour>.test.ts`.
+- Write the title as a string literal in the `test` or `it` call. It must be unique within the file, even across `describe` blocks.
+- For `test.each`, cite the title as written in the file. Every row must pass.
 
-Tag billable tests `cost`, keep their setup inside the gate and run them with `--cost`. Isolate quota exhaustion behind explicit opt-in and check the applied quota first.
+### Calling the API
+
+Use the generated service client. If you need the raw response or a call the client doesn't expose, use the AWS SDK or the [Cloudflare transport](../writing-a-blueprint/cloudflare.md#check-the-api-response).
+
+If you already know which calls and assertions to make, write the test directly. For slow or expensive calls, you can [save the observations](runs.md#replay-an-observation) and rerun the assertions without calling the provider again.
+
+### Test resources
+
+Register each resource for cleanup as soon as the provider creates it, even if you expect the call to fail. For AWS, use the [fixture helper](../writing-a-blueprint/aws.md#create-test-resources).
+
+If deletion is asynchronous, repeat the read until the provider reports the resource missing. Set a timeout for this and any other polling loop.
+
+During cleanup, attempt to delete every resource the test created, even if a deletion fails. Report the IDs of any resources that remain after cleanup.
+
+### Tests that need an opt-in
+
+| Test | How to run it |
+|---|---|
+| Uses billable resources | Tag the test with `{ tags: ["cost"] }` and run with `--cost`. Keep billable setup inside the tagged test. |
+| Exhausts an account quota | Skip the test unless explicitly enabled, for example with an environment variable. Check the applied quota before creating resources. |
+| Depends on a rare event or waits over ten minutes | Put the test in a `.slow.test.ts` file. Use `--slow` to run only these files. Increase the test's `timeout` if it needs longer than the ten-minute default. |
+
+### Testing errors
+
+For deliberately invalid input, use `as never` to bypass the TypeScript check. Check the provider's error to distinguish an invalid value from a lack of permission.
+
+| Expected error | Assertion |
+|---|---|
+| An error listed in the blueprint | Use [`expectError`](../../tests/helpers.ts) to compare the error class, code and any status or message specified in the entry. |
+| Several entries could match the same response | Also use `matchError` to check which entry the client selected. |
+| The blueprint has no matching entry | Expect the provider's base error class. |
+
+If the blueprint says a failed update leaves a field unchanged, read the field before and after the rejected request and compare the values.
+
+## Run the tests
+
+Use the same run name for all batches. You'll need it to [check the citations](runs.md#check-service-coverage) across the whole service.
+
+```sh
+pok test tests/aws/sfn/state-machine-alias/routing.test.ts --run sfn-tests --evidence --record
+```
+
+Pass several file paths to run a batch. Start with the tests you expect to take longest and those whose results you need to write other tests.
+
+Use [`--plan`](runs.md#decide-what-to-rerun) to see which files will run. While a batch is running, leave those files and their dependencies unchanged. If you edit them, the CLI discards the affected results.
+
+Use `pok wait <name>` to wait for a [queued batch](runs.md#queue-a-batch) to finish. If a batch stops unexpectedly, [check for leftover resources](runs.md#recover-from-interruption).
+
+## Cite the result
+
+`--evidence` prints citations for passing tests. If a test or cleanup hook fails, you won't get citations for any test in that file.
+
+For a new citation, add the object containing `path`, `name` and `verifiedAt` to the blueprint’s `tests` under a unique ID such as `T1`. Include that ID in `claims.<key>.tests`. In the alias example, cite the test on the claim about omitted fields in the `UpdateStateMachineAlias` call.
+
+If a test contradicts the documentation, record [separate claims](../writing-a-blueprint/SKILL.md#evidence-for-individual-claims) for the documented rule and the observed exception. Cite the test on the observation. If the same test establishes several claims, cite it on each.
+
+For existing citations, `--record` updates `verifiedAt` for tests that ran or whose results came from the shared cache. For locally reused results, keep the date shown by `--evidence`.

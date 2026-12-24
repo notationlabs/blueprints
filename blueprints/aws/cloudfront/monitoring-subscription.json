@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/monitoring-subscription",
-  "version": "2.0.0",
+  "version": "2.0.2",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "MonitoringSubscription",
@@ -33,47 +33,54 @@
             "code": "NoSuchDistribution",
             "kind": "not found"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                "name": "Create, Get and Delete of a well-formed ID that no distribution has are NoSuchDistribution 404 'The specified distribution does not exist.', and of a malformed ID are NoSuchDistribution 404 'DistributionId format is invalid'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "unknown": {
+              "statement": "CreateMonitoringSubscription with a well-formed or malformed ID that no distribution has failed with NoSuchDistribution 404.",
+              "tests": ["T1"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "An enabled subscription does not block deletion of the distribution. GetMonitoringSubscription then returns `NoSuchDistribution`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/monitoring-subscription/distribution.slow.test.ts",
-                "name": "DeleteDistribution of a disabled, deployed distribution with an Enabled subscription succeeds, after which GetMonitoringSubscription is NoSuchDistribution",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "deleted": {
+              "statement": "DeleteDistribution of a disabled, deployed distribution with an Enabled subscription succeeded.",
+              "tests": ["T2"]
+            },
+            "gone": {
+              "statement": "After that delete, GetMonitoringSubscription failed with NoSuchDistribution 404.",
+              "tests": ["T2"]
+            }
           }
         }
       },
       "requiredBy": [
         {
           "call": "CreateMonitoringSubscription",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "CreateMonitoringSubscription requires DistributionId.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GetMonitoringSubscription",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "GetMonitoringSubscription requires DistributionId.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "DeleteMonitoringSubscription",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "DeleteMonitoringSubscription requires DistributionId.",
+              "provider": ["S3"]
+            }
           }
         }
       ],
@@ -83,40 +90,31 @@
         {
           "behaviour": "An `Enabled` subscription is kept when the distribution is changed with UpdateDistribution, both while the change is InProgress and once it is Deployed.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/monitoring-subscription/distribution.slow.test.ts",
-                "name": "an Enabled subscription is kept when the distribution is updated, both while the update is InProgress and once it is Deployed",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "kept": {
+              "statement": "GetMonitoringSubscription answered Enabled after UpdateDistribution changed the comment, both right after the update and once it was Deployed.",
+              "tests": ["T3"]
+            }
           }
         },
         {
           "behaviour": "A staging distribution, made by CopyDistribution with `Staging` true, can have a subscription.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/monitoring-subscription/distribution.slow.test.ts",
-                "name": "a staging distribution made by CopyDistribution with Staging true can have an Enabled subscription",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "staging": {
+              "statement": "A distribution made by CopyDistribution with Staging true accepted an Enabled subscription, and GetMonitoringSubscription returned it.",
+              "tests": ["T4"]
+            }
           }
         },
         {
           "behaviour": "An ID that isn't in the form of a distribution's ID is refused with `NoSuchDistribution` 404 and the message `DistributionId format is invalid`; a well-formed ID that no distribution has gives `The specified distribution does not exist.`",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                "name": "Create, Get and Delete of a well-formed ID that no distribution has are NoSuchDistribution 404 'The specified distribution does not exist.', and of a malformed ID are NoSuchDistribution 404 'DistributionId format is invalid'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "ids": {
+              "statement": "Create, Get and Delete failed with NoSuchDistribution 404, with `The specified distribution does not exist.` for a well-formed unused ID and `DistributionId format is invalid` for a malformed one.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -146,14 +144,11 @@
                     "kind": "invalid input",
                     "message": "1 validation error detected: Value null at '{path}' failed to satisfy constraint: Member must not be null"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                        "name": "CreateMonitoringSubscription without MonitoringSubscription, or with a RealtimeMetricsSubscriptionConfig without RealtimeMetricsSubscriptionStatus, is MalformedXML 400; with an empty MonitoringSubscription it answers Disabled and keeps no subscription",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "required": {
+                      "statement": "CreateMonitoringSubscription with a RealtimeMetricsSubscriptionConfig without RealtimeMetricsSubscriptionStatus failed with this MalformedXML error.",
+                      "tests": ["T5"]
+                    }
                   }
                 }
               ],
@@ -166,19 +161,15 @@
                 {
                   "behaviour": "CreateMonitoringSubscription with `Disabled` answers `Disabled` but stores nothing: GetMonitoringSubscription and DeleteMonitoringSubscription then answer `NoSuchMonitoringSubscription`, and Create can be made again. So a subscription that exists is always `Enabled`, and the way to go from `Enabled` to `Disabled` is DeleteMonitoringSubscription.",
                   "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                        "name": "CreateMonitoringSubscription with Disabled answers Disabled but keeps no subscription: GetMonitoringSubscription and DeleteMonitoringSubscription answer NoSuchMonitoringSubscription, and a second Create with Disabled succeeds",
-                        "verifiedAt": "2026-12-14"
-                      },
-                      {
-                        "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                        "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "notStored": {
+                      "statement": "CreateMonitoringSubscription with `Disabled` answered `Disabled`, then Get and Delete failed with NoSuchMonitoringSubscription, and a second Create with `Disabled` succeeded.",
+                      "tests": ["T6"]
+                    },
+                    "noUpdate": {
+                      "statement": "After a Create with `Disabled`, a Create with `Enabled` succeeded. Further Creates with either status then failed with MonitoringSubscriptionAlreadyExists and left it `Enabled` until it was deleted.",
+                      "tests": ["T7"]
+                    }
                   }
                 }
               ]
@@ -194,14 +185,11 @@
             {
               "behaviour": "CreateMonitoringSubscription with an empty `MonitoringSubscription`, without `RealtimeMetricsSubscriptionConfig`, is accepted, answers `Disabled` and stores nothing.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                    "name": "CreateMonitoringSubscription without MonitoringSubscription, or with a RealtimeMetricsSubscriptionConfig without RealtimeMetricsSubscriptionStatus, is MalformedXML 400; with an empty MonitoringSubscription it answers Disabled and keeps no subscription",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "empty": {
+                  "statement": "CreateMonitoringSubscription with an empty MonitoringSubscription answered `Disabled`, and GetMonitoringSubscription then failed with NoSuchMonitoringSubscription.",
+                  "tests": ["T5"]
+                }
               }
             }
           ]
@@ -215,14 +203,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at '{path}' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                "name": "CreateMonitoringSubscription without MonitoringSubscription, or with a RealtimeMetricsSubscriptionConfig without RealtimeMetricsSubscriptionStatus, is MalformedXML 400; with an empty MonitoringSubscription it answers Disabled and keeps no subscription",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "CreateMonitoringSubscription without MonitoringSubscription failed with this MalformedXML error.",
+              "tests": ["T5"]
+            }
           }
         }
       ],
@@ -254,8 +239,11 @@
         }
       ],
       "permission": "cloudfront:CreateMonitoringSubscription",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "operation": {
+          "statement": "CreateMonitoringSubscription takes DistributionId and MonitoringSubscription.",
+          "provider": ["S4"]
+        }
       }
     },
     {
@@ -273,28 +261,27 @@
         }
       ],
       "permission": "cloudfront:GetMonitoringSubscription",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      },
       "notFound": {
         "error": {
           "code": "NoSuchMonitoringSubscription",
           "kind": "not found",
           "message": "The monitoring subscription does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-              "name": "GetMonitoringSubscription and DeleteMonitoringSubscription of a distribution that never had a subscription are NoSuchMonitoringSubscription 404 'The monitoring subscription does not exist.'",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-              "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "never": {
+            "statement": "GetMonitoringSubscription of a distribution that never had a subscription failed with NoSuchMonitoringSubscription 404.",
+            "tests": ["T8"]
+          },
+          "afterDelete": {
+            "statement": "GetMonitoringSubscription after the subscription was deleted failed with NoSuchMonitoringSubscription.",
+            "tests": ["T7"]
+          }
+        }
+      },
+      "claims": {
+        "operation": {
+          "statement": "GetMonitoringSubscription takes DistributionId and returns MonitoringSubscription.",
+          "provider": ["S5"]
         }
       }
     },
@@ -308,28 +295,27 @@
       ],
       "returns": [],
       "permission": "cloudfront:DeleteMonitoringSubscription",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      },
       "notFound": {
         "error": {
           "code": "NoSuchMonitoringSubscription",
           "kind": "not found",
           "message": "The monitoring subscription does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-              "name": "GetMonitoringSubscription and DeleteMonitoringSubscription of a distribution that never had a subscription are NoSuchMonitoringSubscription 404 'The monitoring subscription does not exist.'",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-              "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "never": {
+            "statement": "DeleteMonitoringSubscription of a distribution that never had a subscription failed with NoSuchMonitoringSubscription 404.",
+            "tests": ["T8"]
+          },
+          "afterDelete": {
+            "statement": "DeleteMonitoringSubscription after the subscription was deleted failed with NoSuchMonitoringSubscription.",
+            "tests": ["T7"]
+          }
+        }
+      },
+      "claims": {
+        "operation": {
+          "statement": "DeleteMonitoringSubscription takes DistributionId.",
+          "provider": ["S6"]
         }
       }
     }
@@ -351,26 +337,20 @@
           "kind": "already exists",
           "message": "A monitoring subscription already exists for this distribution"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-              "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "repeat": {
+            "statement": "With an Enabled subscription, a second CreateMonitoringSubscription with `Enabled` or with `Disabled` failed with MonitoringSubscriptionAlreadyExists and left it `Enabled`.",
+            "tests": ["T7"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-              "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetMonitoringSubscription made right after the create returned the subscription.",
+            "tests": ["T7"]
+          }
         }
       }
     },
@@ -393,14 +373,11 @@
       "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-              "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetMonitoringSubscription made right after the delete failed with NoSuchMonitoringSubscription.",
+            "tests": ["T7"]
+          }
         }
       }
     }
@@ -415,8 +392,11 @@
         "GetMonitoringSubscription",
         "DeleteMonitoringSubscription"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "listed": {
+          "statement": "The API model lists AccessDenied for CreateMonitoringSubscription, GetMonitoringSubscription and DeleteMonitoringSubscription.",
+          "provider": ["S7"]
+        }
       }
     },
     {
@@ -424,17 +404,17 @@
       "code": "MonitoringSubscriptionAlreadyExists",
       "status": 409,
       "calls": ["CreateMonitoringSubscription"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-            "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "message": "A monitoring subscription already exists for this distribution"
+      "message": "A monitoring subscription already exists for this distribution",
+      "claims": {
+        "listed": {
+          "statement": "The API model lists MonitoringSubscriptionAlreadyExists, with status 409, for CreateMonitoringSubscription.",
+          "provider": ["S8"]
+        },
+        "observed": {
+          "statement": "A CreateMonitoringSubscription for a distribution with an Enabled subscription failed with MonitoringSubscriptionAlreadyExists.",
+          "tests": ["T7"]
+        }
+      }
     },
     {
       "kind": "not found",
@@ -445,48 +425,34 @@
         "GetMonitoringSubscription",
         "DeleteMonitoringSubscription"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-            "name": "Create, Get and Delete of a well-formed ID that no distribution has are NoSuchDistribution 404 'The specified distribution does not exist.', and of a malformed ID are NoSuchDistribution 404 'DistributionId format is invalid'",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "notes": [
-        {
-          "behaviour": "The message is `The specified distribution does not exist.` for a well-formed ID that no distribution has, and `DistributionId format is invalid` for a malformed one.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                "name": "Create, Get and Delete of a well-formed ID that no distribution has are NoSuchDistribution 404 'The specified distribution does not exist.', and of a malformed ID are NoSuchDistribution 404 'DistributionId format is invalid'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
-          }
+      "notes": [],
+      "claims": {
+        "listed": {
+          "statement": "The API model lists NoSuchDistribution, with status 404, for Create, Get and DeleteMonitoringSubscription.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "All three calls failed with NoSuchDistribution 404 for an ID that no distribution has.",
+          "tests": ["T1"]
         }
-      ]
+      }
     },
     {
       "kind": "not found",
       "code": "NoSuchMonitoringSubscription",
       "status": 404,
       "calls": ["GetMonitoringSubscription", "DeleteMonitoringSubscription"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-            "name": "GetMonitoringSubscription and DeleteMonitoringSubscription of a distribution that never had a subscription are NoSuchMonitoringSubscription 404 'The monitoring subscription does not exist.'",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "message": "The monitoring subscription does not exist."
+      "message": "The monitoring subscription does not exist.",
+      "claims": {
+        "listed": {
+          "statement": "The API model lists NoSuchMonitoringSubscription, with status 404, for GetMonitoringSubscription and DeleteMonitoringSubscription.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "Both calls failed with NoSuchMonitoringSubscription for a distribution that never had a subscription.",
+          "tests": ["T8"]
+        }
+      }
     },
     {
       "kind": "refused",
@@ -498,8 +464,11 @@
         "GetMonitoringSubscription",
         "DeleteMonitoringSubscription"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "listed": {
+          "statement": "The API model lists UnsupportedOperation, with status 400, for the three calls, for an operation that is not supported in the Region.",
+          "provider": ["S11"]
+        }
       }
     },
     {
@@ -509,16 +478,74 @@
       "message": "1 validation error detected: Value null at '{path}' failed to satisfy constraint: Member must not be null",
       "calls": ["CreateMonitoringSubscription"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-            "name": "CreateMonitoringSubscription without MonitoringSubscription, or with a RealtimeMetricsSubscriptionConfig without RealtimeMetricsSubscriptionStatus, is MalformedXML 400; with an empty MonitoringSubscription it answers Disabled and keeps no subscription",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateMonitoringSubscription failed with MalformedXML 400 without MonitoringSubscription, or with a config that lacks its status.",
+          "tests": ["T5"]
+        }
       }
     }
   ],
-  "limits": []
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "CreateMonitoringSubscriptionRequest, DistributionId, required",
+        "S2": "GetMonitoringSubscriptionRequest, DistributionId, required",
+        "S3": "DeleteMonitoringSubscriptionRequest, DistributionId, required",
+        "S4": "CreateMonitoringSubscriptionRequest, DistributionId and MonitoringSubscription",
+        "S5": "GetMonitoringSubscriptionRequest and GetMonitoringSubscriptionResult",
+        "S6": "DeleteMonitoringSubscriptionRequest",
+        "S7": "Create, Get and DeleteMonitoringSubscription, errors",
+        "S8": "CreateMonitoringSubscription, errors; MonitoringSubscriptionAlreadyExists",
+        "S9": "Create, Get and DeleteMonitoringSubscription, errors; NoSuchDistribution",
+        "S10": "Get and DeleteMonitoringSubscription, errors; NoSuchMonitoringSubscription",
+        "S11": "Create, Get and DeleteMonitoringSubscription, errors; UnsupportedOperation"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
+      "name": "Create, Get and Delete of a well-formed ID that no distribution has are NoSuchDistribution 404 'The specified distribution does not exist.', and of a malformed ID are NoSuchDistribution 404 'DistributionId format is invalid'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/monitoring-subscription/distribution.slow.test.ts",
+      "name": "DeleteDistribution of a disabled, deployed distribution with an Enabled subscription succeeds, after which GetMonitoringSubscription is NoSuchDistribution",
+      "verifiedAt": "2026-12-14"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/monitoring-subscription/distribution.slow.test.ts",
+      "name": "an Enabled subscription is kept when the distribution is updated, both while the update is InProgress and once it is Deployed",
+      "verifiedAt": "2026-12-14"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/monitoring-subscription/distribution.slow.test.ts",
+      "name": "a staging distribution made by CopyDistribution with Staging true can have an Enabled subscription",
+      "verifiedAt": "2026-12-14"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
+      "name": "CreateMonitoringSubscription without MonitoringSubscription, or with a RealtimeMetricsSubscriptionConfig without RealtimeMetricsSubscriptionStatus, is MalformedXML 400; with an empty MonitoringSubscription it answers Disabled and keeps no subscription",
+      "verifiedAt": "2026-12-14"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
+      "name": "CreateMonitoringSubscription with Disabled answers Disabled but keeps no subscription: GetMonitoringSubscription and DeleteMonitoringSubscription answer NoSuchMonitoringSubscription, and a second Create with Disabled succeeds",
+      "verifiedAt": "2026-12-14"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
+      "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
+      "verifiedAt": "2026-12-14"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
+      "name": "GetMonitoringSubscription and DeleteMonitoringSubscription of a distribution that never had a subscription are NoSuchMonitoringSubscription 404 'The monitoring subscription does not exist.'",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }

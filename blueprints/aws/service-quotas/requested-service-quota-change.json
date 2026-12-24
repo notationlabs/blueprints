@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/service-quotas/requested-service-quota-change",
-  "version": "1.3.0",
+  "version": "1.3.2",
   "provider": "AWS",
   "service": "Service Quotas",
   "name": "RequestedServiceQuotaChange",
@@ -13,14 +13,11 @@
       {
         "behaviour": "A request can only be found in the region where it was submitted, even when the quota is global. In another region, GetRequestedServiceQuotaChange returns NoSuchResourceException and ListRequestedServiceQuotaChangeHistory leaves the request out. Tested with a CloudFront quota request from us-east-1 read in us-west-2.",
         "status": "assumed",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-              "name": "A request for a global quota in us-east-1 cannot be read or listed in us-west-2",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "region": {
+            "statement": "A CloudFront quota request made in us-east-1 was refused with NoSuchResourceException by GetRequestedServiceQuotaChange in us-west-2, and ListRequestedServiceQuotaChangeHistory there left it out.",
+            "tests": ["T11"]
+          }
         }
       }
     ]
@@ -42,25 +39,28 @@
       "requiredBy": [
         {
           "call": "GetRequestedServiceQuotaChange",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "GetRequestedServiceQuotaChange rejects a missing or malformed ID with ValidationException and a well-formed unknown ID with NoSuchResourceException",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          },
           "error": {
             "kind": "invalid input",
             "code": "ValidationException"
+          },
+          "claims": {
+            "model": {
+              "statement": "The API model requires RequestId.",
+              "provider": ["S1"]
+            },
+            "omitted": {
+              "statement": "GetRequestedServiceQuotaChange without RequestId returned ValidationException.",
+              "tests": ["T2"]
+            }
           }
         },
         {
           "call": "CreateSupportCase",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+          "claims": {
+            "model": {
+              "statement": "The API model requires RequestId.",
+              "provider": ["S2"]
+            }
           }
         }
       ],
@@ -74,14 +74,11 @@
             "code": "ValidationException",
             "message": "1 validation error detected: Value at 'requestId' failed to satisfy constraint: Member must satisfy regular expression pattern: [0-9a-zA-Z][a-zA-Z0-9-]{1,128}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "GetRequestedServiceQuotaChange rejects a missing or malformed ID with ValidationException and a well-formed unknown ID with NoSuchResourceException",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "malformed": {
+              "statement": "GetRequestedServiceQuotaChange with the ID `!` returned ValidationException for the pattern of requestId.",
+              "tests": ["T2"]
+            }
           }
         }
       ]
@@ -102,22 +99,17 @@
         {
           "behaviour": "AWS omits RequestType when a user submitted the request manually.",
           "status": "verified",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/increase.test.ts",
-                "name": "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
-                "verifiedAt": "2026-12-15"
-              },
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "Both histories and GetRequestedServiceQuotaChange return the same account request details",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          },
-          "appliesTo": "omittedFromResponseWhen"
+          "appliesTo": "omittedFromResponseWhen",
+          "claims": {
+            "model": {
+              "statement": "A request without RequestType was created manually by a user.",
+              "provider": ["S3"]
+            },
+            "manual": {
+              "statement": "A manually submitted request had no RequestType, in the create response and in later reads.",
+              "tests": ["T1", "T9"]
+            }
+          }
         }
       ],
       "omittedFromResponseWhen": "The caller submitted the request manually."
@@ -137,16 +129,13 @@
         {
           "behaviour": "AWS omitted CaseId from the initial response to a manual request with PENDING status.",
           "status": "assumed",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/increase.test.ts",
-                "name": "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
-                "verifiedAt": "2026-12-15"
-              }
-            ]
-          },
-          "appliesTo": "omittedFromResponseWhen"
+          "appliesTo": "omittedFromResponseWhen",
+          "claims": {
+            "initial": {
+              "statement": "The initial response to a manual request with status PENDING had no CaseId.",
+              "tests": ["T1"]
+            }
+          }
         }
       ],
       "omittedFromResponseWhen": "AWS has not opened a support case."
@@ -167,25 +156,28 @@
       "requiredBy": [
         {
           "call": "RequestServiceQuotaIncrease",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+          "claims": {
+            "model": {
+              "statement": "The API model requires ServiceCode.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "ListRequestedServiceQuotaChangeHistoryByQuota",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects a malformed quota code and returns empty history for an unknown quota code",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          },
           "error": {
             "kind": "invalid input",
             "code": "ValidationException"
+          },
+          "claims": {
+            "model": {
+              "statement": "The API model requires ServiceCode.",
+              "provider": ["S7"]
+            },
+            "omitted": {
+              "statement": "ListRequestedServiceQuotaChangeHistoryByQuota without ServiceCode returned ValidationException.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -202,19 +194,11 @@
             "code": "NoSuchResourceException",
             "message": "This service is not available in the current Region. Choose a different Region or a different service. "
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "unknown": {
+              "statement": "ListRequestedServiceQuotaChangeHistory and ListRequestedServiceQuotaChangeHistoryByQuota returned NoSuchResourceException for a random service code.",
+              "tests": ["T5", "T6"]
+            }
           }
         }
       ]
@@ -248,25 +232,28 @@
       "requiredBy": [
         {
           "call": "RequestServiceQuotaIncrease",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+          "claims": {
+            "model": {
+              "statement": "The API model requires QuotaCode.",
+              "provider": ["S5"]
+            }
           }
         },
         {
           "call": "ListRequestedServiceQuotaChangeHistoryByQuota",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects a malformed quota code and returns empty history for an unknown quota code",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          },
           "error": {
             "kind": "invalid input",
             "code": "ValidationException"
+          },
+          "claims": {
+            "model": {
+              "statement": "The API model requires QuotaCode.",
+              "provider": ["S8"]
+            },
+            "omitted": {
+              "statement": "ListRequestedServiceQuotaChangeHistoryByQuota without QuotaCode returned ValidationException.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -280,14 +267,11 @@
             "code": "IllegalArgumentException",
             "message": "QuotaCode failed to satisfy constraint: Member must satisfy regular expression pattern: [a-zA-Z][a-zA-Z0-9-]{1,128}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects a malformed quota code and returns empty history for an unknown quota code",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "malformed": {
+              "statement": "ListRequestedServiceQuotaChangeHistoryByQuota with the quota code `!` returned IllegalArgumentException for its pattern.",
+              "tests": ["T7"]
+            }
           }
         }
       ]
@@ -321,8 +305,11 @@
       "requiredBy": [
         {
           "call": "RequestServiceQuotaIncrease",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+          "claims": {
+            "model": {
+              "statement": "The API model requires DesiredValue.",
+              "provider": ["S6"]
+            }
           }
         }
       ],
@@ -353,52 +340,52 @@
         {
           "behaviour": "Both history calls accept PARTIALLY_APPROVED as a Status filter even though the AWS SDK omits it from the enum.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistory accepts PARTIALLY_APPROVED and ACCOUNT, RESOURCE and ALL requested-at-level filters",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota accepts PARTIALLY_APPROVED and ACCOUNT, RESOURCE and ALL requested-at-level filters",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          }
+          "claims": {
+            "model": {
+              "statement": "The RequestStatus enum of the API model has no PARTIALLY_APPROVED.",
+              "provider": ["S9"]
+            },
+            "accepted": {
+              "statement": "ListRequestedServiceQuotaChangeHistory and ListRequestedServiceQuotaChangeHistoryByQuota accepted PARTIALLY_APPROVED as a Status filter with each requested-at level.",
+              "tests": ["T3", "T4"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "accepted"],
+              "reason": "The model enum, and so the AWS SDK, leaves out a value that the service accepts as a filter."
+            }
+          ]
         },
         {
           "behaviour": "AWS may also return PARTIALLY_APPROVED for a partial increase. We observed it only as a filter.",
           "status": "assumed",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistory accepts PARTIALLY_APPROVED and ACCOUNT, RESOURCE and ALL requested-at-level filters",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota accepts PARTIALLY_APPROVED and ACCOUNT, RESOURCE and ALL requested-at-level filters",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          },
-          "appliesTo": "values"
+          "appliesTo": "values",
+          "claims": {
+            "filterOnly": {
+              "statement": "PARTIALLY_APPROVED was accepted as a Status filter. No request with that status was observed.",
+              "tests": ["T3", "T4"]
+            }
+          }
         },
         {
           "behaviour": "PENDING means AWS is reviewing the request. For CASE_OPENED, use CaseId to follow the AWS Support case. For CASE_CLOSED, read the case correspondence to learn the outcome. Closure alone does not establish approval.",
           "status": "assumed",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_RequestedServiceQuotaChange.html"
+          "claims": {
+            "open": {
+              "statement": "PENDING is under review by AWS, CASE_OPENED has a support case to follow up, and the outcome of CASE_CLOSED is in the case correspondence.",
+              "provider": ["S10"]
+            }
           }
         },
         {
           "behaviour": "APPROVED means AWS approved the increase. For DENIED or NOT_APPROVED, contact AWS Support for details. For INVALID_REQUEST, check the resource ARN in ContextId.",
           "status": "assumed",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_RequestedServiceQuotaChange.html"
+          "claims": {
+            "outcome": {
+              "statement": "APPROVED is an approved increase. For DENIED or NOT_APPROVED, contact AWS Support. INVALID_REQUEST means that the resource ARN in ContextId is invalid.",
+              "provider": ["S10"]
+            }
           }
         }
       ],
@@ -414,19 +401,11 @@
             "code": "ValidationException",
             "message": "1 validation error detected: Value at 'status' failed to satisfy constraint: Member must satisfy enum value set: [{values}]"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "enum": {
+              "statement": "ListRequestedServiceQuotaChangeHistory and ListRequestedServiceQuotaChangeHistoryByQuota returned ValidationException for a status outside the enum.",
+              "tests": ["T5", "T6"]
+            }
           }
         }
       ]
@@ -459,16 +438,13 @@
         {
           "behaviour": "AWS omitted LastUpdated from the initial response to a manual request with PENDING status.",
           "status": "assumed",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/increase.test.ts",
-                "name": "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
-                "verifiedAt": "2026-12-15"
-              }
-            ]
-          },
-          "appliesTo": "omittedFromResponseWhen"
+          "appliesTo": "omittedFromResponseWhen",
+          "claims": {
+            "initial": {
+              "statement": "The initial response to a manual request with status PENDING had no LastUpdated.",
+              "tests": ["T1"]
+            }
+          }
         }
       ],
       "omittedFromResponseWhen": "AWS has yet to report an update."
@@ -488,14 +464,11 @@
         {
           "behaviour": "For a manual request, Requester is a JSON string with accountId and callerArn.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "Both histories and GetRequestedServiceQuotaChange return the same account request details",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "format": {
+              "statement": "Requester of a manual request parsed as JSON with a 12-digit accountId and an AWS callerArn.",
+              "tests": ["T9"]
+            }
           }
         }
       ]
@@ -555,10 +528,13 @@
         {
           "behaviour": "AWS documents ALL as a filter. We have not observed ALL on an individual request.",
           "status": "assumed",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-          },
-          "appliesTo": "values"
+          "appliesTo": "values",
+          "claims": {
+            "filter": {
+              "statement": "The API model describes ALL as a level that filters the response.",
+              "provider": ["S11"]
+            }
+          }
         }
       ],
       "rejectedInputs": [
@@ -573,19 +549,11 @@
             "code": "ValidationException",
             "message": "1 validation error detected: Value at 'quotaRequestedAtLevel' failed to satisfy constraint: Member must satisfy enum value set: [ALL, ACCOUNT, RESOURCE]"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "enum": {
+              "statement": "ListRequestedServiceQuotaChangeHistory and ListRequestedServiceQuotaChangeHistoryByQuota returned ValidationException for a level outside ALL, ACCOUNT and RESOURCE.",
+              "tests": ["T5", "T6"]
+            }
           }
         }
       ]
@@ -759,25 +727,28 @@
         }
       ],
       "permission": "servicequotas:RequestServiceQuotaIncrease",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-        "tests": [
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/increase.test.ts",
-            "name": "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
-            "verifiedAt": "2026-12-15"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "If a request requires a support case and SupportCaseAllowed is false, AWS can return NOT_APPROVED without opening a case.",
           "status": "assumed",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_RequestServiceQuotaIncrease.html"
+          "claims": {
+            "noCase": {
+              "statement": "With SupportCaseAllowed false, AWS opens no support case and sets the request status to Not approved.",
+              "provider": ["S13"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "model": {
+          "statement": "RequestServiceQuotaIncrease submits a quota increase request at the account or resource level.",
+          "provider": ["S12"]
+        },
+        "observed": {
+          "statement": "A manual request for a CloudFront quota in us-east-1 returned a request ID that GetRequestedServiceQuotaChange and both history calls found.",
+          "tests": ["T1"]
+        }
+      }
     },
     {
       "name": "GetRequestedServiceQuotaChange",
@@ -858,40 +829,35 @@
         }
       ],
       "permission": "servicequotas:GetRequestedServiceQuotaChange",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-        "tests": [
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/increase.test.ts",
-            "name": "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
-            "verifiedAt": "2026-12-15"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "GetRequestedServiceQuotaChange rejects a missing or malformed ID with ValidationException and a well-formed unknown ID with NoSuchResourceException",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "Both histories and GetRequestedServiceQuotaChange return the same account request details",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "notFound": {
         "error": {
           "kind": "not found",
           "code": "NoSuchResourceException",
           "message": "The request failed because the specified requestId to increase the service quota does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-              "name": "GetRequestedServiceQuotaChange rejects a missing or malformed ID with ValidationException and a well-formed unknown ID with NoSuchResourceException",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "unknown": {
+            "statement": "A random well-formed request ID returned NoSuchResourceException.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "claims": {
+        "model": {
+          "statement": "GetRequestedServiceQuotaChange retrieves a quota increase request.",
+          "provider": ["S14"]
+        },
+        "found": {
+          "statement": "GetRequestedServiceQuotaChange returned a newly submitted request by its ID.",
+          "tests": ["T1"]
+        },
+        "errors": {
+          "statement": "GetRequestedServiceQuotaChange returned ValidationException for a missing or malformed ID, and NoSuchResourceException for a well-formed unknown ID.",
+          "tests": ["T2"]
+        },
+        "same": {
+          "statement": "GetRequestedServiceQuotaChange returned the same details of an account request as ListRequestedServiceQuotaChangeHistoryByQuota.",
+          "tests": ["T9"]
         }
       }
     },
@@ -1004,47 +970,41 @@
         }
       ],
       "permission": "servicequotas:ListRequestedServiceQuotaChangeHistory",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-        "tests": [
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/increase.test.ts",
-            "name": "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
-            "verifiedAt": "2026-12-15"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistory accepts PARTIALLY_APPROVED and ACCOUNT, RESOURCE and ALL requested-at-level filters",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistory accepts omitted ServiceCode",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "Both histories and GetRequestedServiceQuotaChange return the same account request details",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "Both histories filter requests by status and requested-at level",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "A request for a global quota in us-east-1 cannot be read or listed in us-west-2",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
-      "pageParameter": "NextToken"
+      "pageParameter": "NextToken",
+      "claims": {
+        "model": {
+          "statement": "ListRequestedServiceQuotaChangeHistory lists the quota increase requests for a service.",
+          "provider": ["S15"]
+        },
+        "found": {
+          "statement": "ListRequestedServiceQuotaChangeHistory included a newly submitted request.",
+          "tests": ["T1"]
+        },
+        "filters": {
+          "statement": "ListRequestedServiceQuotaChangeHistory accepted the PARTIALLY_APPROVED status with each of ACCOUNT, RESOURCE and ALL.",
+          "tests": ["T3"]
+        },
+        "rejected": {
+          "statement": "ListRequestedServiceQuotaChangeHistory refused an invalid status, level, MaxResults or NextToken and an unknown service code.",
+          "tests": ["T5"]
+        },
+        "same": {
+          "statement": "ListRequestedServiceQuotaChangeHistory returned the same details of an account request as GetRequestedServiceQuotaChange.",
+          "tests": ["T9"]
+        },
+        "filtering": {
+          "statement": "In ListRequestedServiceQuotaChangeHistory, an account request matched its own status, ACCOUNT and ALL, and was left out for another status and for RESOURCE.",
+          "tests": ["T10"]
+        },
+        "allServices": {
+          "statement": "ListRequestedServiceQuotaChangeHistory succeeded without ServiceCode.",
+          "tests": ["T8"]
+        },
+        "region": {
+          "statement": "In us-west-2, ListRequestedServiceQuotaChangeHistory left out a global quota request made in us-east-1.",
+          "tests": ["T11"]
+        }
+      }
     },
     {
       "name": "ListRequestedServiceQuotaChangeHistoryByQuota",
@@ -1159,57 +1119,49 @@
         }
       ],
       "permission": "servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-        "tests": [
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/increase.test.ts",
-            "name": "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
-            "verifiedAt": "2026-12-15"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistoryByQuota accepts PARTIALLY_APPROVED and ACCOUNT, RESOURCE and ALL requested-at-level filters",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects a malformed quota code and returns empty history for an unknown quota code",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "Both histories and GetRequestedServiceQuotaChange return the same account request details",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "Both histories filter requests by status and requested-at level",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "pageParameter": "NextToken",
       "notes": [
         {
           "behaviour": "For a known service and an unknown well-formed quota code, AWS returns an empty RequestedQuotas list without a NextToken.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects a malformed quota code and returns empty history for an unknown quota code",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "The unknown quota code `not-a-real-quota-code` of CloudFront returned an empty RequestedQuotas list and no NextToken.",
+              "tests": ["T7"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "model": {
+          "statement": "ListRequestedServiceQuotaChangeHistoryByQuota lists the quota increase requests for a quota.",
+          "provider": ["S16"]
+        },
+        "found": {
+          "statement": "ListRequestedServiceQuotaChangeHistoryByQuota included a newly submitted request.",
+          "tests": ["T1"]
+        },
+        "filters": {
+          "statement": "ListRequestedServiceQuotaChangeHistoryByQuota accepted the PARTIALLY_APPROVED status with each of ACCOUNT, RESOURCE and ALL.",
+          "tests": ["T4"]
+        },
+        "rejected": {
+          "statement": "ListRequestedServiceQuotaChangeHistoryByQuota refused an invalid status, level, MaxResults or NextToken and an unknown service code.",
+          "tests": ["T6"]
+        },
+        "same": {
+          "statement": "ListRequestedServiceQuotaChangeHistoryByQuota returned the same details of an account request as GetRequestedServiceQuotaChange and ListRequestedServiceQuotaChangeHistory.",
+          "tests": ["T9"]
+        },
+        "filtering": {
+          "statement": "In ListRequestedServiceQuotaChangeHistoryByQuota, an account request matched its own status, ACCOUNT and ALL, and was left out for another status and for RESOURCE.",
+          "tests": ["T10"]
+        },
+        "codes": {
+          "statement": "ListRequestedServiceQuotaChangeHistoryByQuota required ServiceCode and QuotaCode, refused a malformed quota code and returned an empty list for an unknown one.",
+          "tests": ["T7"]
+        }
+      }
     },
     {
       "name": "CreateSupportCase",
@@ -1221,18 +1173,24 @@
       ],
       "returns": [],
       "permission": "servicequotas:CreateSupportCase",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
       "notes": [
         {
           "behaviour": "AWS can open a support case for an existing request only while its status is PENDING.",
           "status": "assumed",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_CreateSupportCase.html"
+          "claims": {
+            "pending": {
+              "statement": "CreateSupportCase creates a case only for a request with Pending status.",
+              "provider": ["S18"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "model": {
+          "statement": "CreateSupportCase creates a support case for an existing quota increase request.",
+          "provider": ["S17"]
+        }
+      }
     }
   ],
   "operations": [
@@ -1247,15 +1205,21 @@
         {
           "behaviour": "Service Quotas has no API to change or withdraw a submitted request.",
           "status": "verified",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+          "claims": {
+            "operations": {
+              "statement": "The API model lists no operation that changes or withdraws a submitted request.",
+              "provider": ["S19"]
+            }
           }
         },
         {
           "behaviour": "AWS may reject a second request for the same quota with ResourceAlreadyExistsException while the previous request is open.",
           "status": "assumed",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+          "claims": {
+            "error": {
+              "statement": "The API model lists ResourceAlreadyExistsException for RequestServiceQuotaIncrease. It doesn't say which condition causes it.",
+              "provider": ["S20"]
+            }
           }
         }
       ]
@@ -1271,8 +1235,11 @@
         {
           "behaviour": "To check available capacity, read Quota.Value with GetServiceQuota for the same service, quota and scope. AWS does not expose the applied value for every quota.",
           "status": "assumed",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_GetServiceQuota.html"
+          "claims": {
+            "applied": {
+              "statement": "GetServiceQuota returns the applied quota value. For some quotas only the default is available, and a quota without an applied value isn't retrieved.",
+              "provider": ["S21"]
+            }
           }
         }
       ]
@@ -1291,19 +1258,15 @@
         {
           "behaviour": "Both history calls return ValidationException for MaxResults outside 1 through 100 or a malformed NextToken. A well-formed but invalid token produces InvalidPaginationTokenException.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-                "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "validation": {
+              "statement": "ListRequestedServiceQuotaChangeHistory and ListRequestedServiceQuotaChangeHistoryByQuota returned ValidationException for MaxResults 0 and 101 and for the NextToken `!`.",
+              "tests": ["T5", "T6"]
+            },
+            "token": {
+              "statement": "ListRequestedServiceQuotaChangeHistory and ListRequestedServiceQuotaChangeHistoryByQuota returned InvalidPaginationTokenException for the well-formed NextToken `abcd`.",
+              "tests": ["T5", "T6"]
+            }
           }
         }
       ]
@@ -1319,179 +1282,183 @@
     {
       "code": "AccessDeniedException",
       "kind": "permission",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+        "claims": {
+          "listed": {
+            "statement": "The API model lists AccessDeniedException for all five calls of this resource.",
+            "provider": ["S23"]
+          }
+        }
+      },
+      "claims": {
+        "model": {
+          "statement": "The API model describes AccessDeniedException as insufficient permission, with HTTP 403.",
+          "provider": ["S22"]
         }
       }
     },
     {
       "code": "DependencyAccessDeniedException",
       "kind": "permission",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
-      "calls": ["RequestServiceQuotaIncrease", "CreateSupportCase"]
+      "calls": ["RequestServiceQuotaIncrease", "CreateSupportCase"],
+      "claims": {
+        "model": {
+          "statement": "The API model says that the action can't be performed because a dependency doesn't have access.",
+          "provider": ["S24"]
+        }
+      }
     },
     {
       "code": "IllegalArgumentException",
       "kind": "invalid input",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-        "tests": [
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects a malformed quota code and returns empty history for an unknown quota code",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+        "claims": {
+          "listed": {
+            "statement": "The API model lists IllegalArgumentException for all five calls of this resource.",
+            "provider": ["S23"]
+          }
         }
       },
-      "status": 400
+      "status": 400,
+      "claims": {
+        "model": {
+          "statement": "The API model describes IllegalArgumentException as invalid input, with HTTP 400.",
+          "provider": ["S25"]
+        },
+        "observed": {
+          "statement": "A malformed quota code returned IllegalArgumentException with HTTP 400.",
+          "tests": ["T7"]
+        }
+      }
     },
     {
       "code": "InvalidResourceStateException",
       "kind": "refused",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
-      "calls": ["RequestServiceQuotaIncrease", "CreateSupportCase"]
+      "calls": ["RequestServiceQuotaIncrease", "CreateSupportCase"],
+      "claims": {
+        "model": {
+          "statement": "The API model says that the resource is in an invalid state.",
+          "provider": ["S26"]
+        }
+      }
     },
     {
       "code": "NoSuchResourceException",
       "kind": "not found",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "GetRequestedServiceQuotaChange rejects a missing or malformed ID with ValidationException and a well-formed unknown ID with NoSuchResourceException",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "A request for a global quota in us-east-1 cannot be read or listed in us-west-2",
-            "verifiedAt": "2026-12-17"
-          }
-        ],
-        "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+        "claims": {
+          "listed": {
+            "statement": "The API model lists NoSuchResourceException for all five calls of this resource.",
+            "provider": ["S23"]
+          }
         }
       },
-      "status": 400
+      "status": 400,
+      "claims": {
+        "model": {
+          "statement": "The API model declares NoSuchResourceException with HTTP 404.",
+          "provider": ["S27"]
+        },
+        "observed": {
+          "statement": "An unknown request ID, an unknown service code and a read from another region returned NoSuchResourceException with HTTP 400. The region test did not check the message.",
+          "tests": ["T2", "T5", "T6", "T11"]
+        }
+      },
+      "conflicts": [
+        {
+          "between": ["model", "observed"],
+          "reason": "The model gives HTTP 404 and the service answered 400."
+        }
+      ]
     },
     {
       "code": "QuotaExceededException",
       "kind": "quota",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
-      "calls": ["RequestServiceQuotaIncrease"]
+      "calls": ["RequestServiceQuotaIncrease"],
+      "claims": {
+        "model": {
+          "statement": "The API model says that a quota has been exceeded.",
+          "provider": ["S28"]
+        }
+      }
     },
     {
       "code": "ResourceAlreadyExistsException",
       "kind": "already exists",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
-      "calls": ["RequestServiceQuotaIncrease", "CreateSupportCase"]
+      "calls": ["RequestServiceQuotaIncrease", "CreateSupportCase"],
+      "claims": {
+        "model": {
+          "statement": "The API model says that the specified resource already exists.",
+          "provider": ["S29"]
+        }
+      }
     },
     {
       "code": "ServiceException",
       "kind": "retry",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+        "claims": {
+          "listed": {
+            "statement": "The API model lists ServiceException for all five calls of this resource.",
+            "provider": ["S23"]
+          }
+        }
+      },
+      "claims": {
+        "model": {
+          "statement": "The API model describes ServiceException as a server error.",
+          "provider": ["S30"]
         }
       }
     },
     {
       "code": "TooManyRequestsException",
       "kind": "retry",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
-      },
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+        "claims": {
+          "listed": {
+            "statement": "The API model lists TooManyRequestsException for all five calls of this resource.",
+            "provider": ["S23"]
+          }
+        }
+      },
+      "claims": {
+        "model": {
+          "statement": "The API model says that the request was denied by throttling.",
+          "provider": ["S31"]
         }
       }
     },
     {
       "code": "InvalidPaginationTokenException",
       "kind": "invalid input",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
-        "tests": [
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
       "calls": [
         "ListRequestedServiceQuotaChangeHistory",
         "ListRequestedServiceQuotaChangeHistoryByQuota"
       ],
-      "status": 400
+      "status": 400,
+      "claims": {
+        "model": {
+          "statement": "The API model describes InvalidPaginationTokenException as invalid input, with HTTP 400.",
+          "provider": ["S32"]
+        },
+        "observed": {
+          "statement": "A well-formed invalid NextToken returned InvalidPaginationTokenException with HTTP 400 from both history calls.",
+          "tests": ["T5", "T6"]
+        }
+      }
     },
     {
       "code": "ValidationException",
       "kind": "invalid input",
       "status": 400,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "GetRequestedServiceQuotaChange rejects a missing or malformed ID with ValidationException and a well-formed unknown ID with NoSuchResourceException",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
-            "name": "ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects a malformed quota code and returns empty history for an unknown quota code",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
-      },
-      "missingFromApiModel": true
+      "missingFromApiModel": true,
+      "claims": {
+        "observed": {
+          "statement": "Missing inputs, a malformed request ID, a status or level outside the enum, an out-of-range MaxResults and a malformed NextToken returned ValidationException with HTTP 400.",
+          "tests": ["T2", "T5", "T6", "T7"]
+        }
+      }
     }
   ],
   "limits": [
@@ -1499,9 +1466,133 @@
       "scope": "call",
       "measure": "Age of open or closed requests in ListRequestedServiceQuotaChangeHistory",
       "max": "90 days",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json"
+      "claims": {
+        "model": {
+          "statement": "Responses of ListRequestedServiceQuotaChangeHistory include open and closed requests within 90 days.",
+          "provider": ["S15"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/service-quotas/service/2019-06-24/service-quotas-2019-06-24.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "GetRequestedServiceQuotaChangeRequest.RequestId",
+        "S2": "CreateSupportCaseRequest.RequestId",
+        "S3": "RequestedServiceQuotaChange.RequestType",
+        "S4": "RequestServiceQuotaIncreaseRequest.ServiceCode",
+        "S5": "RequestServiceQuotaIncreaseRequest.QuotaCode",
+        "S6": "RequestServiceQuotaIncreaseRequest.DesiredValue",
+        "S7": "ListRequestedServiceQuotaChangeHistoryByQuotaRequest.ServiceCode",
+        "S8": "ListRequestedServiceQuotaChangeHistoryByQuotaRequest.QuotaCode",
+        "S9": "RequestStatus enum",
+        "S11": "AppliedLevelEnum and QuotaRequestedAtLevel",
+        "S12": "RequestServiceQuotaIncrease",
+        "S14": "GetRequestedServiceQuotaChange",
+        "S15": "ListRequestedServiceQuotaChangeHistory",
+        "S16": "ListRequestedServiceQuotaChangeHistoryByQuota",
+        "S17": "CreateSupportCase",
+        "S19": "AWS.ServiceQuotas service operations",
+        "S20": "RequestServiceQuotaIncrease errors",
+        "S22": "AccessDeniedException",
+        "S23": "Operation errors",
+        "S24": "DependencyAccessDeniedException",
+        "S25": "IllegalArgumentException",
+        "S26": "InvalidResourceStateException",
+        "S27": "NoSuchResourceException",
+        "S28": "QuotaExceededException",
+        "S29": "ResourceAlreadyExistsException",
+        "S30": "ServiceException",
+        "S31": "TooManyRequestsException",
+        "S32": "InvalidPaginationTokenException"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_RequestedServiceQuotaChange.html",
+      "basis": "specification",
+      "locations": {
+        "S10": "Status"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_RequestServiceQuotaIncrease.html",
+      "basis": "specification",
+      "locations": {
+        "S13": "SupportCaseAllowed"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_CreateSupportCase.html",
+      "basis": "specification",
+      "locations": {
+        "S18": "Operation description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_GetServiceQuota.html",
+      "basis": "specification",
+      "locations": {
+        "S21": "Operation description"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/increase.test.ts",
+      "name": "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
+      "verifiedAt": "2026-12-15"
+    },
+    "T2": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "GetRequestedServiceQuotaChange rejects a missing or malformed ID with ValidationException and a well-formed unknown ID with NoSuchResourceException",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "ListRequestedServiceQuotaChangeHistory accepts PARTIALLY_APPROVED and ACCOUNT, RESOURCE and ALL requested-at-level filters",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "ListRequestedServiceQuotaChangeHistoryByQuota accepts PARTIALLY_APPROVED and ACCOUNT, RESOURCE and ALL requested-at-level filters",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "ListRequestedServiceQuotaChangeHistory rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "ListRequestedServiceQuotaChangeHistoryByQuota rejects invalid filters, malformed and invalid pagination tokens, and unknown services",
+      "verifiedAt": "2026-12-17"
+    },
+    "T7": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects a malformed quota code and returns empty history for an unknown quota code",
+      "verifiedAt": "2026-12-17"
+    },
+    "T8": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "ListRequestedServiceQuotaChangeHistory accepts omitted ServiceCode",
+      "verifiedAt": "2026-12-17"
+    },
+    "T9": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "Both histories and GetRequestedServiceQuotaChange return the same account request details",
+      "verifiedAt": "2026-12-17"
+    },
+    "T10": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "Both histories filter requests by status and requested-at level",
+      "verifiedAt": "2026-12-17"
+    },
+    "T11": {
+      "path": "tests/aws/service-quotas/requested-service-quota-change/reads.test.ts",
+      "name": "A request for a global quota in us-east-1 cannot be read or listed in us-west-2",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }

@@ -50,6 +50,8 @@ const typeName = (ref: string) => {
 };
 
 function objectType(schema: JsonObject, indent: string): string {
+  if (schema.propertyNames && schema.additionalProperties && !schema.properties)
+    return `{ [key: string]: ${type(schema.additionalProperties, indent)} }`;
   if (schema.additionalProperties !== false) {
     throw new Error(
       `An object type has to be closed: ${JSON.stringify(schema)}`,
@@ -90,6 +92,12 @@ function type(schema: JsonObject, indent = ""): string {
     case "object":
       return objectType(schema, indent);
     case "array": {
+      if (schema.prefixItems && schema.items === false) {
+        const items = schema.prefixItems.map((item: JsonObject) =>
+          type(item, indent),
+        );
+        return `[${items.join(", ")}]`;
+      }
       const item = type(schema.items, indent);
       const items = item.includes(" | ") ? `(${item})[]` : `${item}[]`;
       return schema.minItems === 1 ? `[${item}, ...${items}]` : items;
@@ -99,7 +107,7 @@ function type(schema: JsonObject, indent = ""): string {
 }
 
 function declaration(name: string, schema: JsonObject) {
-  return schema.type === "object"
+  return schema.type === "object" && !schema.$ref
     ? `${docs(schema)}export interface ${name} ${type(schema)}\n`
     : `${docs(schema)}export type ${name} = ${type(schema)};\n`;
 }

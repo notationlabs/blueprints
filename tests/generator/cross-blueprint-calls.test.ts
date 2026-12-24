@@ -166,7 +166,7 @@ test("a call of another service, of a missing blueprint, or a missing call is re
 test("a call without a template form of the referring blueprint is refused", () => {
   const all = [part(), thing(tagging([thingForm]))];
   const refused = (prop: string, name: string) =>
-    `field tags.${prop} names ${name} of ${THING}, which sends no name with a template form whose blueprintId is ${PART}. A field can name a call of another blueprint only when the call is made on its own resource.`;
+    `field tags.${prop} names ${name} of ${THING}, which does not identify ${PART} through a template or a sub-resource mapping.`;
   expect(run(crossCallsResolve, all)).toEqual([
     refused("updatedBy", PUT),
     refused("returnedBy", GET),

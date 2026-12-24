@@ -1,13 +1,16 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/iam/role-policy-attachment",
-  "version": "2.1.0",
+  "version": "2.2.1",
   "provider": "AWS",
   "service": "IAM",
   "name": "AttachedPolicy",
   "title": "IAM role managed policy attachment",
   "summary": "The attachment of one managed policy to one role, which grants the role the policy's permissions.",
-  "identity": { "fields": ["RoleName", "PolicyArn"], "notes": [] },
+  "identity": {
+    "fields": ["RoleName", "PolicyArn"],
+    "notes": []
+  },
   "referencedResources": [
     {
       "id": "aws/iam/role",
@@ -27,20 +30,29 @@
       "requiredBy": [
         {
           "call": "AttachRolePolicy",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks `RoleName` as required by AttachRolePolicy.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "DetachRolePolicy",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks `RoleName` as required by DetachRolePolicy.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "ListAttachedRolePolicies",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks `RoleName` as required by ListAttachedRolePolicies.",
+              "provider": ["S3"]
+            }
           }
         }
       ],
@@ -56,27 +68,21 @@
             "kind": "invalid input",
             "message": "The role with name {RoleName} cannot be found."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-                "name": "attaching a policy to a role that doesn't exist is NoSuchEntityException 404 'The role with name {name} cannot be found.', also when the policy doesn't exist either",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "AttachRolePolicy on a role that doesn't exist was refused with NoSuchEntityException 404.",
+              "tests": ["T1"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "The role can't be deleted while a managed policy is attached to it. DeleteRole is refused with `DeleteConflictException` (409) and the message `Cannot delete entity, must detach all policies first.`, and the role and the attachment remain.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role/delete.test.ts",
-                "name": "DeleteRole of a role with an attached managed policy is refused with DeleteConflictException 409 'Cannot delete entity, must detach all policies first.', and the role still exists",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "DeleteRole of a role with an attached managed policy was refused with DeleteConflictException, and the role remained.",
+              "tests": ["T2"]
+            }
           }
         }
       },
@@ -90,24 +96,18 @@
             "kind": "invalid input",
             "message": "The specified value for roleName is invalid. It must contain only alphanumeric characters and/or the following: +=,.@_-"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/role-name.test.ts",
-                "name": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies refuse a role name with a space or a / with ValidationError (400) of the characters",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies refused a role name with a space or `/`.",
+              "tests": ["T3"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/iam/role-policy-attachment/role-name.test.ts",
-                  "name": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies refuse a role name with a space or a / with ValidationError (400) of the characters",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "setters": {
+                "statement": "AttachRolePolicy refused the value.",
+                "tests": ["T3"]
+              }
             }
           }
         },
@@ -118,51 +118,39 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value at 'roleName' failed to satisfy constraint: Member must have length less than or equal to 64"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/role-name.test.ts",
-                "name": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies refuse a role name of 65 characters with ValidationError (400) of the length",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies refused a role name of 65 characters.",
+              "tests": ["T4"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/iam/role-policy-attachment/role-name.test.ts",
-                  "name": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies refuse a role name of 65 characters with ValidationError (400) of the length",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "setters": {
+                "statement": "AttachRolePolicy refused the value.",
+                "tests": ["T4"]
+              }
             }
           }
         }
       ],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/never-returned.test.ts",
-              "name": "AttachRolePolicy, ListAttachedRolePolicies and DetachRolePolicy answer without the RoleName",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "AttachRolePolicy, ListAttachedRolePolicies and DetachRolePolicy answered without RoleName.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "When neither the role nor the policy exists, AttachRolePolicy returns the error for the missing role.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-                "name": "attaching a policy to a role that doesn't exist is NoSuchEntityException 404 'The role with name {name} cannot be found.', also when the policy doesn't exist either",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "role": {
+              "statement": "With neither the role nor the policy present, AttachRolePolicy returned the error for the missing role.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -175,14 +163,20 @@
       "requiredBy": [
         {
           "call": "AttachRolePolicy",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks `PolicyArn` as required by AttachRolePolicy.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "DetachRolePolicy",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks `PolicyArn` as required by DetachRolePolicy.",
+              "provider": ["S5"]
+            }
           }
         }
       ],
@@ -198,27 +192,21 @@
             "kind": "invalid input",
             "message": "Policy {PolicyArn} does not exist or is not attachable."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-                "name": "attaching a customer managed policy ARN or an AWS managed policy ARN that doesn't exist is NoSuchEntityException 404 'Policy {arn} does not exist or is not attachable.', of kind invalid input, and attaches nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "AttachRolePolicy with a policy ARN that doesn't exist was refused with NoSuchEntityException 404 and attached nothing.",
+              "tests": ["T6"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "A customer managed policy can't be deleted while it is attached. DeletePolicy is refused with `DeleteConflictException` (409) and the message `Cannot delete a policy attached to entities.`, and the attachment remains. After DetachRolePolicy, the policy can be deleted.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-                "name": "deleting a customer managed policy that is attached to a role is refused with DeleteConflict 409, and after detaching it the policy can be deleted",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "An attached customer managed policy couldn't be deleted. After it was detached, it could.",
+              "tests": ["T7"]
+            }
           }
         }
       },
@@ -234,14 +222,11 @@
             "kind": "invalid input",
             "message": "ARN {PolicyArn} is not valid."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-                "name": "attaching a policy ARN that isn't an ARN, or the ARN of a role, is ValidationError 400 'ARN {arn} is not valid.', and attaches nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "AttachRolePolicy refused text that isn't an ARN and the ARN of a role.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -252,14 +237,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value at 'policyArn' failed to satisfy constraint: Member must have length greater than or equal to 20"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-                "name": "attaching a policy ARN shorter than 20 characters is ValidationError 400 for the length constraint, and attaches nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "AttachRolePolicy refused a policy ARN shorter than 20 characters.",
+              "tests": ["T9"]
+            }
           }
         },
         {
@@ -270,14 +252,11 @@
             "kind": "invalid input",
             "message": "Invalid ARN:  Could not be parsed!"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-                "name": "detaching a policy ARN that isn't an ARN is ValidationError 400 'Invalid ARN:  Could not be parsed!'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "DetachRolePolicy refused a policy ARN that isn't an ARN.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -288,14 +267,11 @@
             "kind": "invalid input",
             "message": "Cannot attach AWS reserved policy to an IAM role."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-                "name": "attaching an AWS service-linked role policy is PolicyNotAttachableException 400 'Cannot attach AWS reserved policy to an IAM role.', and attaches nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "AttachRolePolicy refused an AWS service-linked role policy.",
+              "tests": ["T11"]
+            }
           }
         }
       ],
@@ -325,15 +301,15 @@
       ],
       "returns": [],
       "permission": "iam:AttachRolePolicy",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/attach-list.test.ts",
-            "name": "AttachRolePolicy attaches the policy, and ListAttachedRolePolicies lists it at once with its PolicyName and PolicyArn",
-            "verifiedAt": "2026-12-09"
-          }
-        ],
-        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachRolePolicy.html"
+      "claims": {
+        "documented": {
+          "statement": "AttachRolePolicy attaches the specified managed policy to the role.",
+          "provider": ["S6"]
+        },
+        "listed": {
+          "statement": "ListAttachedRolePolicies listed the attached policy at once, with PolicyName and PolicyArn.",
+          "tests": ["T12"]
+        }
       }
     },
     {
@@ -350,15 +326,15 @@
       ],
       "returns": [],
       "permission": "iam:DetachRolePolicy",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-            "name": "DetachRolePolicy removes the attachment at once and leaves the role's other attachments; detaching it again is NoSuchEntityException 404 'Policy {arn} was not found.'",
-            "verifiedAt": "2026-12-09"
-          }
-        ],
-        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_DetachRolePolicy.html"
+      "claims": {
+        "documented": {
+          "statement": "DetachRolePolicy removes the specified managed policy from the role.",
+          "provider": ["S7"]
+        },
+        "observed": {
+          "statement": "DetachRolePolicy removed the attachment at once and left the role's other attachments.",
+          "tests": ["T13"]
+        }
       },
       "notFound": {
         "error": {
@@ -366,14 +342,11 @@
           "kind": "not found",
           "message": "Policy {PolicyArn} was not found."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-              "name": "DetachRolePolicy removes the attachment at once and leaves the role's other attachments; detaching it again is NoSuchEntityException 404 'Policy {arn} was not found.'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "again": {
+            "statement": "Detaching the same policy again was refused with NoSuchEntityException 404.",
+            "tests": ["T13"]
+          }
         }
       }
     },
@@ -420,51 +393,43 @@
       ],
       "pageParameter": "Marker",
       "permission": "iam:ListAttachedRolePolicies",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/attach-list.test.ts",
-            "name": "AttachRolePolicy attaches the policy, and ListAttachedRolePolicies lists it at once with its PolicyName and PolicyArn",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
-            "name": "MaxItems 1 pages through 3 attachments one at a time with IsTruncated true and a Marker, and the last page has IsTruncated false and no Marker; the pages together give each attachment exactly once",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
-            "name": "PathPrefix /service-role/ lists only the attached policies whose path begins with it",
-            "verifiedAt": "2026-12-09"
-          }
-        ],
-        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_ListAttachedRolePolicies.html"
+      "claims": {
+        "documented": {
+          "statement": "ListAttachedRolePolicies lists the managed policies attached to the role. PathPrefix limits the list, and a role without them gives an empty list.",
+          "provider": ["S8"]
+        },
+        "listed": {
+          "statement": "ListAttachedRolePolicies listed a new attachment at once.",
+          "tests": ["T12"]
+        },
+        "pages": {
+          "statement": "ListAttachedRolePolicies with MaxItems 1 paged through 3 attachments and returned each once.",
+          "tests": ["T14"]
+        },
+        "prefix": {
+          "statement": "ListAttachedRolePolicies with PathPrefix `/service-role/` listed only the policies under that path.",
+          "tests": ["T15"]
+        }
       },
       "notes": [
         {
           "behaviour": "A role with no attached policies lists `AttachedPolicies` as an empty list.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
-                "name": "a role with no attached policies lists AttachedPolicies [] and IsTruncated false, without a Marker",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "A role with no attached policies listed an empty AttachedPolicies, without a Marker.",
+              "tests": ["T16"]
+            }
           }
         },
         {
           "behaviour": "A `PathPrefix` that doesn't begin with `/` is refused with `ValidationError` (400) and the message `The specified value for pathPrefix is invalid. It must begin with the / character and contain only alphanumeric characters and/or / characters.`",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
-                "name": "a PathPrefix that doesn't begin with / is ValidationError 400 'The specified value for pathPrefix is invalid. ...'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A PathPrefix that doesn't begin with `/` was refused with ValidationError.",
+              "tests": ["T17"]
+            }
           }
         }
       ]
@@ -473,83 +438,88 @@
   "operations": [
     {
       "name": "create",
-      "steps": [{ "oneOfCalls": ["AttachRolePolicy"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["AttachRolePolicy"]
+        }
+      ],
       "onCreateIfExists": {
         "sameInput": "kept",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/attach-existing.test.ts",
-              "name": "attaching a policy that is already attached to the role succeeds and the role still has it attached once",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/iam/role-policy-attachment/limit.test.ts",
-              "name": "a role accepts 20 managed policies; the 21st is LimitExceededException 409 'Cannot exceed quota for PoliciesPerRole: 20' and attaches nothing, while attaching one of the 20 again still succeeds",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "same": {
+            "statement": "Attaching an attached policy again succeeded, and the role had it once.",
+            "tests": ["T18"]
+          },
+          "full": {
+            "statement": "Attaching one of the 20 attached policies again succeeded at the limit.",
+            "tests": ["T19"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/read-lag.test.ts",
-              "name": "in 5 rounds, ListAttachedRolePolicies lists a policy at once after AttachRolePolicy, and doesn't at once after DetachRolePolicy",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "rounds": {
+            "statement": "In 5 rounds, ListAttachedRolePolicies listed a policy at once after AttachRolePolicy.",
+            "tests": ["T20"]
+          }
         }
       },
       "notes": []
     },
     {
       "name": "read",
-      "steps": [{ "oneOfCalls": ["ListAttachedRolePolicies"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["ListAttachedRolePolicies"]
+        }
+      ],
       "notes": [
         {
           "behaviour": "No call reads one attachment. ListAttachedRolePolicies lists every policy attached to the role, so the program pages through the list and keeps the entry whose `PolicyArn` equals the attachment's. The attachment doesn't exist when no entry has it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
-                "name": "MaxItems 1 pages through 3 attachments one at a time with IsTruncated true and a Marker, and the last page has IsTruncated false and no Marker; the pages together give each attachment exactly once",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-                "name": "DetachRolePolicy removes the attachment at once and leaves the role's other attachments; detaching it again is NoSuchEntityException 404 'Policy {arn} was not found.'",
-                "verifiedAt": "2026-12-09"
-              }
-            ],
-            "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_ListAttachedRolePolicies.html"
+          "claims": {
+            "documented": {
+              "statement": "ListAttachedRolePolicies lists all managed policies attached to the role.",
+              "provider": ["S8"]
+            },
+            "pages": {
+              "statement": "The pages together gave each attachment once.",
+              "tests": ["T14"]
+            },
+            "detach": {
+              "statement": "DetachRolePolicy removed one attachment and left the others.",
+              "tests": ["T13"]
+            }
           }
         }
       ]
     },
     {
       "name": "delete",
-      "steps": [{ "oneOfCalls": ["DetachRolePolicy"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["DetachRolePolicy"]
+        }
+      ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/read-lag.test.ts",
-              "name": "in 5 rounds, ListAttachedRolePolicies lists a policy at once after AttachRolePolicy, and doesn't at once after DetachRolePolicy",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "rounds": {
+            "statement": "In 5 rounds, ListAttachedRolePolicies no longer listed a policy at once after DetachRolePolicy.",
+            "tests": ["T20"]
+          }
         }
       },
       "notes": []
     },
     {
       "name": "list",
-      "steps": [{ "oneOfCalls": ["ListAttachedRolePolicies"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["ListAttachedRolePolicies"]
+        }
+      ],
       "notes": []
     }
   ],
@@ -559,28 +529,26 @@
       "kind": "not found",
       "status": 404,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+        "claims": {
+          "model": {
+            "statement": "The API model declares NoSuchEntityException on each of these operations.",
+            "provider": ["S9"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-            "name": "DetachRolePolicy removes the attachment at once and leaves the role's other attachments; detaching it again is NoSuchEntityException 404 'Policy {arn} was not found.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/iam/role-policy-attachment/not-found.test.ts",
-            "name": "listing the attached policies of a role that doesn't exist is NoSuchEntityException 404 'The role with name {name} cannot be found.'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-            "name": "detaching from a role that doesn't exist is NoSuchEntityException 404 'The role with name {name} cannot be found.'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "detach": {
+          "statement": "Detaching a policy that isn't attached answered NoSuchEntityException.",
+          "tests": ["T13"]
+        },
+        "list": {
+          "statement": "Listing the policies of a missing role answered NoSuchEntityException 404.",
+          "tests": ["T21"]
+        },
+        "missingRole": {
+          "statement": "Detaching from a missing role answered NoSuchEntityException 404.",
+          "tests": ["T22"]
+        }
       }
     },
     {
@@ -589,25 +557,19 @@
       "message": "Policy {PolicyArn} does not exist or is not attachable.",
       "status": 404,
       "calls": ["AttachRolePolicy"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-            "name": "attaching a customer managed policy ARN or an AWS managed policy ARN that doesn't exist is NoSuchEntityException 404 'Policy {arn} does not exist or is not attachable.', of kind invalid input, and attaches nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "Attaching a policy ARN that doesn't exist answered NoSuchEntityException.",
+          "tests": ["T6"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-              "name": "attaching a customer managed policy ARN or an AWS managed policy ARN that doesn't exist is NoSuchEntityException 404 'Policy {arn} does not exist or is not attachable.', of kind invalid input, and attaches nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "nothing": {
+            "statement": "No policy was attached to the role.",
+            "tests": ["T6"]
+          }
         }
       }
     },
@@ -616,82 +578,49 @@
       "kind": "invalid input",
       "status": 400,
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-            "name": "attaching a policy ARN that isn't an ARN, or the ARN of a role, is ValidationError 400 'ARN {arn} is not valid.', and attaches nothing",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-            "name": "detaching a policy ARN that isn't an ARN is ValidationError 400 'Invalid ARN:  Could not be parsed!'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
-            "name": "a PathPrefix that doesn't begin with / is ValidationError 400 'The specified value for pathPrefix is invalid. ...'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "input": {
+          "statement": "A bad policy ARN and a bad PathPrefix were refused with ValidationError 400.",
+          "tests": ["T8", "T10", "T17"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-              "name": "attaching a policy ARN that isn't an ARN, or the ARN of a role, is ValidationError 400 'ARN {arn} is not valid.', and attaches nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "nothing": {
+            "statement": "No policy was attached to the role.",
+            "tests": ["T8"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The API model lists `InvalidInputException` for a value that isn't valid, but the calls return `ValidationError` for each value that the tests sent.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-                "name": "attaching a policy ARN that isn't an ARN, or the ARN of a role, is ValidationError 400 'ARN {arn} is not valid.', and attaches nothing",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-                "name": "detaching a policy ARN that isn't an ARN is ValidationError 400 'Invalid ARN:  Could not be parsed!'",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
-                "name": "a PathPrefix that doesn't begin with / is ValidationError 400 'The specified value for pathPrefix is invalid. ...'",
-                "verifiedAt": "2026-12-09"
-              }
-            ],
-            "contradicts": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachRolePolicy.html"
-          }
+          "claims": {
+            "model": {
+              "statement": "The AttachRolePolicy page lists InvalidInput for a request with a value that isn't valid.",
+              "provider": ["S10"]
+            },
+            "observed": {
+              "statement": "The policy attachment calls returned ValidationError for each invalid value that the tests sent.",
+              "tests": ["T8", "T10", "T17"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "observed"],
+              "reason": "The documented error for invalid values is InvalidInput. The calls returned ValidationError."
+            }
+          ]
         }
       ],
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-              "name": "attaching a policy ARN that isn't an ARN, or the ARN of a role, is ValidationError 400 'ARN {arn} is not valid.', and attaches nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
-              "name": "detaching a policy ARN that isn't an ARN is ValidationError 400 'Invalid ARN:  Could not be parsed!'",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
-              "name": "a PathPrefix that doesn't begin with / is ValidationError 400 'The specified value for pathPrefix is invalid. ...'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "calls": {
+            "statement": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies answered ValidationError.",
+            "tests": ["T8", "T10", "T17"]
+          }
         }
       }
     },
@@ -700,12 +629,18 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+        "claims": {
+          "model": {
+            "statement": "The API model declares InvalidInputException on each of these operations.",
+            "provider": ["S12"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+      "claims": {
+        "model": {
+          "statement": "The API model declares InvalidInputException for an invalid value.",
+          "provider": ["S11"]
+        }
       }
     },
     {
@@ -713,26 +648,23 @@
       "kind": "quota",
       "status": 409,
       "calls": ["AttachRolePolicy", "DetachRolePolicy"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/limit.test.ts",
-            "name": "a role accepts 20 managed policies; the 21st is LimitExceededException 409 'Cannot exceed quota for PoliciesPerRole: 20' and attaches nothing, while attaching one of the 20 again still succeeds",
-            "verifiedAt": "2026-12-09"
-          }
-        ],
-        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_DetachRolePolicy.html"
+      "claims": {
+        "documented": {
+          "statement": "The DetachRolePolicy page lists LimitExceeded for a request that goes beyond a limit of the account.",
+          "provider": ["S13"]
+        },
+        "observed": {
+          "statement": "The 21st managed policy was refused with LimitExceededException 409.",
+          "tests": ["T19"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/limit.test.ts",
-              "name": "a role accepts 20 managed policies; the 21st is LimitExceededException 409 'Cannot exceed quota for PoliciesPerRole: 20' and attaches nothing, while attaching one of the 20 again still succeeds",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "nothing": {
+            "statement": "The refused call attached nothing.",
+            "tests": ["T19"]
+          }
         }
       }
     },
@@ -743,26 +675,23 @@
       "message": "Cannot perform the operation on the protected role '{RoleName}' - this role is only modifiable by AWS",
       "status": 400,
       "calls": ["AttachRolePolicy", "DetachRolePolicy"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json",
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/service-linked.test.ts",
-            "name": "AttachRolePolicy and DetachRolePolicy on a service-linked role are refused with UnmodifiableEntityException (400), and the role's attachments are unchanged",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model declares UnmodifiableEntityException for a change to a service-linked role.",
+          "provider": ["S14"]
+        },
+        "observed": {
+          "statement": "AttachRolePolicy and DetachRolePolicy on a service-linked role were refused with UnmodifiableEntityException.",
+          "tests": ["T23"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/service-linked.test.ts",
-              "name": "AttachRolePolicy and DetachRolePolicy on a service-linked role are refused with UnmodifiableEntityException (400), and the role's attachments are unchanged",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The role's attachments were unchanged.",
+            "tests": ["T23"]
+          }
         }
       }
     },
@@ -771,12 +700,18 @@
       "kind": "retry",
       "status": 500,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+        "claims": {
+          "model": {
+            "statement": "The API model declares ServiceFailureException on each of these operations.",
+            "provider": ["S16"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+      "claims": {
+        "model": {
+          "statement": "The API model declares ServiceFailureException for an error of the service.",
+          "provider": ["S15"]
+        }
       }
     },
     {
@@ -785,25 +720,19 @@
       "message": "Cannot attach AWS reserved policy to an IAM role.",
       "status": 400,
       "calls": ["AttachRolePolicy"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-            "name": "attaching an AWS service-linked role policy is PolicyNotAttachableException 400 'Cannot attach AWS reserved policy to an IAM role.', and attaches nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "AttachRolePolicy with an AWS service-linked role policy answered PolicyNotAttachableException.",
+          "tests": ["T11"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
-              "name": "attaching an AWS service-linked role policy is PolicyNotAttachableException 400 'Cannot attach AWS reserved policy to an IAM role.', and attaches nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "nothing": {
+            "statement": "No policy was attached to the role.",
+            "tests": ["T11"]
+          }
         }
       }
     },
@@ -813,36 +742,27 @@
       "message": "User: {principal_arn} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action. Go to {details_url} for complete details, or call the GetRequestAuthorizationDetails API with the following authorization id: {authorization_id}",
       "status": 403,
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/permission-errors.test.ts",
-            "name": "a caller with no IAM permissions is refused AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies with AccessDenied (403), whose message names the resource as 'role {name}', and the role's attachments are kept",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "calls": {
+          "statement": "A caller without IAM permissions was refused all three calls with AccessDenied 403.",
+          "tests": ["T24"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/permission-errors.test.ts",
-              "name": "a caller with no IAM permissions is refused AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies with AccessDenied (403), whose message names the resource as 'role {name}', and the role's attachments are kept",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "The role's attachments were kept.",
+            "tests": ["T24"]
+          }
         }
       },
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/iam/role-policy-attachment/permission-errors.test.ts",
-              "name": "a caller with no IAM permissions is refused AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies with AccessDenied (403), whose message names the resource as 'role {name}', and the role's attachments are kept",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "calls": {
+            "statement": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies each answered AccessDenied.",
+            "tests": ["T24"]
+          }
         }
       }
     },
@@ -852,14 +772,11 @@
       "message": "The security token included in the request is invalid.",
       "status": 403,
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/permission-errors.test.ts",
-            "name": "a made-up access key is refused ListAttachedRolePolicies with InvalidClientTokenId (403)",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "madeUp": {
+          "statement": "A made-up access key was refused ListAttachedRolePolicies with InvalidClientTokenId 403.",
+          "tests": ["T25"]
+        }
       }
     }
   ],
@@ -874,16 +791,192 @@
         "message": "Cannot exceed quota for PoliciesPerRole: {quota}"
       },
       "adjustable": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/iam/role-policy-attachment/limit.test.ts",
-            "name": "a role accepts 20 managed policies; the 21st is LimitExceededException 409 'Cannot exceed quota for PoliciesPerRole: 20' and attaches nothing, while attaching one of the 20 again still succeeds",
-            "verifiedAt": "2026-12-09"
-          }
-        ],
-        "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html"
+      "claims": {
+        "documented": {
+          "statement": "The quota is 20 managed policies per role and can be raised to 25.",
+          "provider": ["S17"]
+        },
+        "observed": {
+          "statement": "A role accepted 20 managed policies and refused the 21st.",
+          "tests": ["T19"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "AttachRolePolicyRequest.RoleName",
+        "S2": "DetachRolePolicyRequest.RoleName",
+        "S3": "ListAttachedRolePoliciesRequest.RoleName",
+        "S4": "AttachRolePolicyRequest.PolicyArn",
+        "S5": "DetachRolePolicyRequest.PolicyArn",
+        "S9": "NoSuchEntityException on each operation",
+        "S11": "InvalidInputException",
+        "S12": "InvalidInputException on each operation",
+        "S14": "UnmodifiableEntityException",
+        "S15": "ServiceFailureException",
+        "S16": "ServiceFailureException on each operation"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachRolePolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S6": "Operation description",
+        "S10": "InvalidInput error"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_DetachRolePolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S7": "Operation description",
+        "S13": "LimitExceeded error"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_ListAttachedRolePolicies.html",
+      "basis": "specification",
+      "locations": {
+        "S8": "Operation description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html",
+      "basis": "specification",
+      "locations": {
+        "S17": "Managed policies per role"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
+      "name": "attaching a policy to a role that doesn't exist is NoSuchEntityException 404 'The role with name {name} cannot be found.', also when the policy doesn't exist either",
+      "verifiedAt": "2026-12-09"
+    },
+    "T2": {
+      "path": "tests/aws/iam/role/delete.test.ts",
+      "name": "DeleteRole of a role with an attached managed policy is refused with DeleteConflictException 409 'Cannot delete entity, must detach all policies first.', and the role still exists",
+      "verifiedAt": "2026-12-09"
+    },
+    "T3": {
+      "path": "tests/aws/iam/role-policy-attachment/role-name.test.ts",
+      "name": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies refuse a role name with a space or a / with ValidationError (400) of the characters",
+      "verifiedAt": "2026-12-09"
+    },
+    "T4": {
+      "path": "tests/aws/iam/role-policy-attachment/role-name.test.ts",
+      "name": "AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies refuse a role name of 65 characters with ValidationError (400) of the length",
+      "verifiedAt": "2026-12-09"
+    },
+    "T5": {
+      "path": "tests/aws/iam/role-policy-attachment/never-returned.test.ts",
+      "name": "AttachRolePolicy, ListAttachedRolePolicies and DetachRolePolicy answer without the RoleName",
+      "verifiedAt": "2026-12-12"
+    },
+    "T6": {
+      "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
+      "name": "attaching a customer managed policy ARN or an AWS managed policy ARN that doesn't exist is NoSuchEntityException 404 'Policy {arn} does not exist or is not attachable.', of kind invalid input, and attaches nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T7": {
+      "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
+      "name": "deleting a customer managed policy that is attached to a role is refused with DeleteConflict 409, and after detaching it the policy can be deleted",
+      "verifiedAt": "2026-12-09"
+    },
+    "T8": {
+      "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
+      "name": "attaching a policy ARN that isn't an ARN, or the ARN of a role, is ValidationError 400 'ARN {arn} is not valid.', and attaches nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T9": {
+      "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
+      "name": "attaching a policy ARN shorter than 20 characters is ValidationError 400 for the length constraint, and attaches nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T10": {
+      "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
+      "name": "detaching a policy ARN that isn't an ARN is ValidationError 400 'Invalid ARN:  Could not be parsed!'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T11": {
+      "path": "tests/aws/iam/role-policy-attachment/references.test.ts",
+      "name": "attaching an AWS service-linked role policy is PolicyNotAttachableException 400 'Cannot attach AWS reserved policy to an IAM role.', and attaches nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T12": {
+      "path": "tests/aws/iam/role-policy-attachment/attach-list.test.ts",
+      "name": "AttachRolePolicy attaches the policy, and ListAttachedRolePolicies lists it at once with its PolicyName and PolicyArn",
+      "verifiedAt": "2026-12-09"
+    },
+    "T13": {
+      "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
+      "name": "DetachRolePolicy removes the attachment at once and leaves the role's other attachments; detaching it again is NoSuchEntityException 404 'Policy {arn} was not found.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T14": {
+      "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
+      "name": "MaxItems 1 pages through 3 attachments one at a time with IsTruncated true and a Marker, and the last page has IsTruncated false and no Marker; the pages together give each attachment exactly once",
+      "verifiedAt": "2026-12-09"
+    },
+    "T15": {
+      "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
+      "name": "PathPrefix /service-role/ lists only the attached policies whose path begins with it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T16": {
+      "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
+      "name": "a role with no attached policies lists AttachedPolicies [] and IsTruncated false, without a Marker",
+      "verifiedAt": "2026-12-09"
+    },
+    "T17": {
+      "path": "tests/aws/iam/role-policy-attachment/list.test.ts",
+      "name": "a PathPrefix that doesn't begin with / is ValidationError 400 'The specified value for pathPrefix is invalid. ...'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T18": {
+      "path": "tests/aws/iam/role-policy-attachment/attach-existing.test.ts",
+      "name": "attaching a policy that is already attached to the role succeeds and the role still has it attached once",
+      "verifiedAt": "2026-12-09"
+    },
+    "T19": {
+      "path": "tests/aws/iam/role-policy-attachment/limit.test.ts",
+      "name": "a role accepts 20 managed policies; the 21st is LimitExceededException 409 'Cannot exceed quota for PoliciesPerRole: 20' and attaches nothing, while attaching one of the 20 again still succeeds",
+      "verifiedAt": "2026-12-09"
+    },
+    "T20": {
+      "path": "tests/aws/iam/role-policy-attachment/read-lag.test.ts",
+      "name": "in 5 rounds, ListAttachedRolePolicies lists a policy at once after AttachRolePolicy, and doesn't at once after DetachRolePolicy",
+      "verifiedAt": "2026-12-09"
+    },
+    "T21": {
+      "path": "tests/aws/iam/role-policy-attachment/not-found.test.ts",
+      "name": "listing the attached policies of a role that doesn't exist is NoSuchEntityException 404 'The role with name {name} cannot be found.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T22": {
+      "path": "tests/aws/iam/role-policy-attachment/detach.test.ts",
+      "name": "detaching from a role that doesn't exist is NoSuchEntityException 404 'The role with name {name} cannot be found.'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T23": {
+      "path": "tests/aws/iam/role-policy-attachment/service-linked.test.ts",
+      "name": "AttachRolePolicy and DetachRolePolicy on a service-linked role are refused with UnmodifiableEntityException (400), and the role's attachments are unchanged",
+      "verifiedAt": "2026-12-09"
+    },
+    "T24": {
+      "path": "tests/aws/iam/role-policy-attachment/permission-errors.test.ts",
+      "name": "a caller with no IAM permissions is refused AttachRolePolicy, DetachRolePolicy and ListAttachedRolePolicies with AccessDenied (403), whose message names the resource as 'role {name}', and the role's attachments are kept",
+      "verifiedAt": "2026-12-09"
+    },
+    "T25": {
+      "path": "tests/aws/iam/role-policy-attachment/permission-errors.test.ts",
+      "name": "a made-up access key is refused ListAttachedRolePolicies with InvalidClientTokenId (403)",
+      "verifiedAt": "2026-12-09"
+    }
+  }
 }

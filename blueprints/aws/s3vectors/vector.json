@@ -1,15 +1,21 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/s3vectors/vector",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "provider": "AWS",
   "service": "S3 Vectors",
   "name": "Vector",
   "title": "S3 Vectors vector",
   "summary": "A keyed float32 embedding and its metadata in a vector index.",
-  "identity": { "fields": ["indexArn", "key"], "notes": [] },
+  "identity": {
+    "fields": ["indexArn", "key"],
+    "notes": []
+  },
   "referencedResources": [
-    { "id": "aws/s3vectors/vector-index", "name": "Index" }
+    {
+      "id": "aws/s3vectors/vector-index",
+      "name": "Index"
+    }
   ],
   "fields": [
     {
@@ -28,28 +34,25 @@
             "kind": "not found",
             "message": "The specified index could not be found"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-                "name": "All vector calls reject incomplete or combined selectors and report a deleted index",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "PutVectors on a deleted index answered NotFoundException.",
+              "tests": ["T1"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "Deleting an index deletes its vectors. Reusing the same ARN starts with an empty index.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-delete.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
-                "name": "Deleting a populated index allows immediate reuse of its ARN without the deleted vectors or tags",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that deleting an index permanently removes it and all its vectors.",
+              "provider": ["S1"]
+            },
+            "reused": {
+              "statement": "An index created again with the same ARN had none of the deleted vectors.",
+              "tests": ["T2"]
+            }
           }
         }
       },
@@ -58,28 +61,25 @@
         {
           "behaviour": "Writing the same key to another index creates a separate vector.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectors.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-                "name": "The same key identifies independent vectors in different indexes",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that PutVectors adds vectors to the index that the request names.",
+              "provider": ["S2"]
+            },
+            "separate": {
+              "statement": "A key used in two indexes identified two independent vectors.",
+              "tests": ["T3"]
+            }
           },
           "appliesTo": "createOnly"
         }
       ],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "GetVectors and ListVectors default to keys and project data and metadata independently",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetVectors and ListVectors did not return the index ARN with the vectors.",
+            "tests": ["T4"]
+          }
         }
       }
     },
@@ -90,14 +90,11 @@
       "requiredBy": [
         {
           "call": "PutVectors",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "PutVectors without key was refused.",
+              "tests": ["T5"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -107,14 +104,11 @@
         },
         {
           "call": "GetVectors",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "GetVectors without key was refused.",
+              "tests": ["T5"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -124,14 +118,11 @@
         },
         {
           "call": "DeleteVectors",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "DeleteVectors without key was refused.",
+              "tests": ["T5"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -148,15 +139,15 @@
         {
           "behaviour": "Writing a different key creates a separate vector. Writing the same key replaces the data for that key.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectors.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-                "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that PutVectors adds vectors to an index.",
+              "provider": ["S2"]
+            },
+            "replaced": {
+              "statement": "Writing an existing key replaced its data and metadata and left other keys unchanged.",
+              "tests": ["T6"]
+            }
           },
           "appliesTo": "createOnly"
         }
@@ -170,14 +161,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected. Value with length {length} at '/vectors/0/key' failed to satisfy constraint: Member must have length between 1 and 1024, inclusive"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "PutVectors refused an empty key and a key of more than 1,024 characters.",
+              "tests": ["T5"]
+            }
           }
         },
         {
@@ -188,14 +176,11 @@
             "kind": "invalid input",
             "message": "Request must not contain duplicate keys"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Duplicate keys and a wrong dimension reject a batch without applying the valid entries",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A batch with a repeated key was refused and none of it was applied.",
+              "tests": ["T7"]
+            }
           }
         }
       ]
@@ -207,14 +192,11 @@
       "requiredBy": [
         {
           "call": "PutVectors",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "PutVectors without data was refused.",
+              "tests": ["T5"]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -234,14 +216,11 @@
           "requiredBy": [
             {
               "call": "PutVectors",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                    "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "PutVectors without float32 was refused.",
+                  "tests": ["T5"]
+                }
               },
               "error": {
                 "code": "ValidationException",
@@ -258,15 +237,15 @@
             {
               "behaviour": "Round each component to float32 before comparing stored data to the original values.",
               "status": "verified",
-              "proof": {
-                "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-create.html",
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-                    "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "documented": {
+                  "statement": "The user guide says that values with higher precision are converted to float32.",
+                  "provider": ["S3"]
+                },
+                "observed": {
+                  "statement": "PutVectors stored the values rounded to float32.",
+                  "tests": ["T6"]
+                }
               }
             }
           ],
@@ -279,14 +258,11 @@
                 "kind": "invalid input",
                 "message": "Invalid record for key '{key}': vector must have length {expected}, but has length {actual}"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                    "name": "Duplicate keys and a wrong dimension reject a batch without applying the valid entries",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "A batch with a vector of the wrong dimension was refused.",
+                  "tests": ["T7"]
+                }
               }
             },
             {
@@ -297,14 +273,11 @@
                 "kind": "invalid input",
                 "message": "Invalid record for key '{key}': cosine distance does not support vectors with zero norm"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                    "name": "Cosine rejects zero vectors and invalid dimensions while Euclidean stores the zero vector",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "A cosine index refused a zero vector.",
+                  "tests": ["T8"]
+                }
               }
             }
           ]
@@ -326,67 +299,52 @@
         {
           "behaviour": "An explicit empty map also clears previously stored metadata.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-                "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A write with an empty map cleared the stored metadata.",
+              "tests": ["T6"]
+            }
           }
         },
         {
           "behaviour": "AWS counts overhead as well as the data. On ENHANCED, one non-filterable string under the key body fit 102,384 ASCII characters. Splitting the value between body and extra reduced the combined maximum to 102,371.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "ENHANCED enforces separate byte limits on filterable metadata and the whole metadata object",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The ENHANCED byte limit counted overhead: a non-filterable string under one key fit 102,384 ASCII characters, and split over two keys 102,371.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
       "constraints": "Use 1 to 63 characters per key. Values can be strings, numbers, booleans, nonempty lists of strings or nonempty lists of numbers.",
       "onOmittedEntries": {
         "entries": "removed",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A write replaced the metadata, without keeping earlier entries.",
+            "tests": ["T6"]
+          }
         }
       },
       "clearedBy": ["PutVectors"],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A write that omitted metadata cleared the stored metadata.",
+            "tests": ["T6"]
+          }
         }
       },
       "readWhenNeverSet": {
         "value": "{}",
         "note": "When returnMetadata is true.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A vector without metadata read `{}` when returnMetadata was true.",
+            "tests": ["T6"]
+          }
         }
       },
       "rejectedInputs": [
@@ -398,14 +356,11 @@
             "kind": "invalid input",
             "message": "Invalid record for key '{key}': Metadata values must be strings, numbers, booleans, or arrays"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Metadata accepts scalar values and homogeneous number and string lists but refuses nested objects, null and invalid arrays",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A nested object and `null` were refused.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -416,14 +371,11 @@
             "kind": "invalid input",
             "message": "Invalid record for key '{key}': Metadata array values must be strings or numbers"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Metadata accepts scalar values and homogeneous number and string lists but refuses nested objects, null and invalid arrays",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "An array of booleans, or of mixed numbers and strings, was refused.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -434,14 +386,11 @@
             "kind": "invalid input",
             "message": "Invalid record for key '{key}': Empty arrays are not allowed in metadata"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Metadata accepts scalar values and homogeneous number and string lists but refuses nested objects, null and invalid arrays",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "An empty array was refused.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -452,14 +401,11 @@
             "kind": "invalid input",
             "message": "Invalid record for key '{key}': Metadata keys must have between 1 and 63 characters"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Metadata limits count keys and bytes and a long non-filterable string survives the filterable value limit",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A metadata key of 64 characters was refused.",
+              "tests": ["T11"]
+            }
           }
         },
         {
@@ -470,14 +416,11 @@
             "kind": "invalid input",
             "message": "Invalid record for key '{key}': Metadata object must have at most 50 keys"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Metadata limits count keys and bytes and a long non-filterable string survives the filterable value limit",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "More metadata keys than a vector allows were refused.",
+              "tests": ["T11"]
+            }
           }
         },
         {
@@ -488,14 +431,11 @@
             "kind": "invalid input",
             "message": "Invalid record for key '{key}': Metadata value is invalid: exceeds 2048 byte string limit"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Metadata limits count keys and bytes and a long non-filterable string survives the filterable value limit",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A filterable string over the byte limit was refused.",
+              "tests": ["T11"]
+            }
           }
         },
         {
@@ -506,14 +446,11 @@
             "kind": "invalid input",
             "message": "Invalid record for key '{key}': Metadata object must have at most 102400 bytes"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "ENHANCED enforces separate byte limits on filterable metadata and the whole metadata object",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "Metadata over the ENHANCED total byte limit was refused.",
+              "tests": ["T9"]
+            }
           }
         },
         {
@@ -524,14 +461,11 @@
             "kind": "invalid input",
             "message": "Invalid record for key '{key}': Filterable metadata must have at most 40960 bytes"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "ENHANCED enforces separate byte limits on filterable metadata and the whole metadata object",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "Filterable metadata over the ENHANCED byte limit was refused.",
+              "tests": ["T9"]
+            }
           }
         }
       ]
@@ -546,67 +480,74 @@
           "type": "string",
           "text": "When addressing the index by name, specify its bucket and index names together."
         },
-        { "path": "indexName", "type": "string" },
+        {
+          "path": "indexName",
+          "type": "string"
+        },
         {
           "path": "indexArn",
           "field": "indexArn",
           "text": "Use the index ARN instead of the bucket and index names."
         },
-        { "path": "vectors", "type": "list<object>", "required": true },
-        { "path": "vectors[].key", "field": "key" },
-        { "path": "vectors[].data", "field": "data" },
-        { "path": "vectors[].metadata", "field": "metadata" }
+        {
+          "path": "vectors",
+          "type": "list<object>",
+          "required": true
+        },
+        {
+          "path": "vectors[].key",
+          "field": "key"
+        },
+        {
+          "path": "vectors[].data",
+          "field": "data"
+        },
+        {
+          "path": "vectors[].metadata",
+          "field": "metadata"
+        }
       ],
       "returns": [],
       "onOmittedFields": "removed",
       "permission": "s3vectors:PutVectors. For an index encrypted with a customer managed KMS key, the caller also needs kms:Decrypt.",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "Metadata accepts scalar values and homogeneous number and string lists but refuses nested objects, null and invalid arrays",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "All vector calls reject incomplete or combined selectors and report a deleted index",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The user guide says that PutVectors on an index with a customer managed key needs kms:Decrypt.",
+          "provider": ["S4"]
+        },
+        "write": {
+          "statement": "PutVectors replaced a stored vector, clearing omitted metadata, and refused a vector without a key or data.",
+          "tests": ["T6", "T5"]
+        },
+        "selector": {
+          "statement": "PutVectors refused incomplete or combined index selectors.",
+          "tests": ["T1"]
+        },
+        "kms": {
+          "statement": "With a customer managed key, the caller needed the KMS permission on the key.",
+          "tests": ["T12"]
+        },
+        "metadata": {
+          "statement": "PutVectors accepted scalar values and number or string lists.",
+          "tests": ["T10"]
+        }
       },
       "notes": [
         {
           "behaviour": "A duplicate key or wrong dimension rejects the batch. Neither the valid insert nor the replacement took effect in these cases.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Duplicate keys and a wrong dimension reject a batch without applying the valid entries",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "After a batch with a duplicate key or a wrong dimension was refused, neither the insert nor the replacement had taken effect.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        }
       ]
     },
     {
@@ -617,14 +558,24 @@
           "type": "string",
           "text": "When addressing the index by name, specify its bucket and index names together."
         },
-        { "path": "indexName", "type": "string" },
+        {
+          "path": "indexName",
+          "type": "string"
+        },
         {
           "path": "indexArn",
           "field": "indexArn",
           "text": "Use the index ARN instead of the bucket and index names."
         },
-        { "path": "keys", "type": "list<string>", "required": true },
-        { "path": "keys[]", "field": "key" },
+        {
+          "path": "keys",
+          "type": "list<string>",
+          "required": true
+        },
+        {
+          "path": "keys[]",
+          "field": "key"
+        },
         {
           "path": "returnData",
           "type": "boolean",
@@ -637,70 +588,63 @@
         }
       ],
       "returns": [
-        { "path": "vectors[].key", "field": "key" },
-        { "path": "vectors[].data", "field": "data" },
-        { "path": "vectors[].metadata", "field": "metadata" }
+        {
+          "path": "vectors[].key",
+          "field": "key"
+        },
+        {
+          "path": "vectors[].data",
+          "field": "data"
+        },
+        {
+          "path": "vectors[].metadata",
+          "field": "metadata"
+        }
       ],
       "permission": "s3vectors:GetVectors. For an index encrypted with a customer managed KMS key, the caller also needs kms:Decrypt.",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "GetVectors and ListVectors default to keys and project data and metadata independently",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "Reads skip missing keys and collapse duplicates while repeated deletes of absent keys succeed",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "All vector calls reject incomplete or combined selectors and report a deleted index",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The user guide says that GetVectors on an index with a customer managed key needs kms:Decrypt.",
+          "provider": ["S4"]
+        },
+        "read": {
+          "statement": "GetVectors returned keys by default, needed keys, and skipped keys that don't exist.",
+          "tests": ["T4", "T5", "T13"]
+        },
+        "selector": {
+          "statement": "GetVectors refused incomplete or combined index selectors.",
+          "tests": ["T1"]
+        },
+        "kms": {
+          "statement": "With a customer managed key, the caller needed the KMS permission on the key.",
+          "tests": ["T12"]
+        }
       },
       "notFound": {
         "emptyListAt": "vectors",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "Reads skip missing keys and collapse duplicates while repeated deletes of absent keys succeed",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetVectors of a key that doesn't exist returned no vector for it.",
+            "tests": ["T13"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Results skip missing keys and include a repeated key only once.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-                "name": "Reads skip missing keys and collapse duplicates while repeated deletes of absent keys succeed",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "GetVectors skipped missing keys and returned a repeated key once.",
+              "tests": ["T13"]
+            }
           }
         }
       ],
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        }
       ]
     },
     {
@@ -711,7 +655,10 @@
           "type": "string",
           "text": "When addressing the index by name, specify its bucket and index names together."
         },
-        { "path": "indexName", "type": "string" },
+        {
+          "path": "indexName",
+          "type": "string"
+        },
         {
           "path": "indexArn",
           "field": "indexArn",
@@ -722,7 +669,10 @@
           "type": "integer",
           "text": "Defaults to 500. Follow nextToken even if a page contains fewer vectors than requested."
         },
-        { "path": "nextToken", "type": "string" },
+        {
+          "path": "nextToken",
+          "type": "string"
+        },
         {
           "path": "segmentCount",
           "type": "integer",
@@ -745,9 +695,18 @@
         }
       ],
       "returns": [
-        { "path": "vectors[].key", "field": "key" },
-        { "path": "vectors[].data", "field": "data" },
-        { "path": "vectors[].metadata", "field": "metadata" },
+        {
+          "path": "vectors[].key",
+          "field": "key"
+        },
+        {
+          "path": "vectors[].data",
+          "field": "data"
+        },
+        {
+          "path": "vectors[].metadata",
+          "field": "metadata"
+        },
         {
           "path": "nextToken",
           "type": "string",
@@ -756,69 +715,72 @@
       ],
       "pageParameter": "nextToken",
       "permission": "s3vectors:ListVectors. Returning data or metadata also requires s3vectors:GetVectors. For an index encrypted with a customer managed KMS key, the caller also needs kms:Decrypt.",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "GetVectors and ListVectors default to keys and project data and metadata independently",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-            "name": "ListVectors partitions the index into disjoint segments and resumes each segment with its own token",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/permissions.test.ts",
-            "name": "Denying GetVectors still allows key listings and distances but blocks data, metadata, filters and text queries",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "All vector calls reject incomplete or combined selectors and report a deleted index",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The user guide says that ListVectors on an index with a customer managed key needs kms:Decrypt.",
+          "provider": ["S4"]
+        },
+        "pages": {
+          "statement": "ListVectors listed keys by default and resumed each segment with its own token.",
+          "tests": ["T4", "T14"]
+        },
+        "permission": {
+          "statement": "A caller without s3vectors:GetVectors could list keys, and was refused data and metadata.",
+          "tests": ["T15"]
+        },
+        "selector": {
+          "statement": "ListVectors refused incomplete or combined index selectors.",
+          "tests": ["T1"]
+        },
+        "kms": {
+          "statement": "With a customer managed key, the caller needed the KMS permission on the key.",
+          "tests": ["T12"]
+        }
       },
       "notes": [
         {
           "behaviour": "AWS treated segmentCount alone as a request for segment zero and segmentIndex zero alone as a full scan. Changing either value when reusing a nextToken returned ValidationException.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-                "name": "ListVectors partitions the index into disjoint segments and resumes each segment with its own token",
-                "verifiedAt": "2026-12-17"
-              }
-            ],
-            "contradicts": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListVectors.html"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that segmentCount and segmentIndex must be given together.",
+              "provider": ["S5"]
+            },
+            "observed": {
+              "statement": "segmentCount alone read segment zero, and segmentIndex zero alone was a full scan. Changing either with a reused nextToken returned ValidationException.",
+              "tests": ["T14"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "ListVectors accepted each member without the other."
+            }
+          ]
         },
         {
           "behaviour": "AWS returned 1,440,000 bytes of metadata in a single page. The service model describes a 60 MB processing cutoff. The test covers only the smaller response.",
           "status": "verified",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-                "name": "ListVectors returns more than a megabyte of metadata on a single page",
-                "verifiedAt": "2026-12-17"
-              }
-            ],
-            "contradicts": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListVectors.html"
+          "claims": {
+            "documented": {
+              "statement": "The API model describes a cutoff of 60 MB of processed data per page.",
+              "provider": ["S6"]
+            },
+            "reference": {
+              "statement": "The API reference says that a page stops at 60 MB of processed data.",
+              "provider": ["S7"]
+            },
+            "observed": {
+              "statement": "ListVectors returned 1,440,000 bytes of metadata on a single page. A larger page was not tested.",
+              "tests": ["T16"]
+            }
           }
         }
       ],
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        }
       ]
     },
     {
@@ -829,7 +791,10 @@
           "type": "string",
           "text": "When addressing the index by name, specify its bucket and index names together."
         },
-        { "path": "indexName", "type": "string" },
+        {
+          "path": "indexName",
+          "type": "string"
+        },
         {
           "path": "indexArn",
           "field": "indexArn",
@@ -841,7 +806,10 @@
           "text": "Maximum results across all pages. Minimum 1.",
           "required": true
         },
-        { "path": "queryVector", "type": "object" },
+        {
+          "path": "queryVector",
+          "type": "object"
+        },
         {
           "path": "queryVector.float32",
           "type": "list<number>",
@@ -891,10 +859,16 @@
           "type": "boolean",
           "text": "Request text or hybrid relevance scores. Defaults to false."
         },
-        { "path": "nextToken", "type": "string" }
+        {
+          "path": "nextToken",
+          "type": "string"
+        }
       ],
       "returns": [
-        { "path": "vectors[].key", "type": "string" },
+        {
+          "path": "vectors[].key",
+          "type": "string"
+        },
         {
           "path": "vectors[].metadata",
           "type": "map<string, json>",
@@ -930,7 +904,10 @@
           "path": "vectors[].scores.bm25Scores[].metadataKey",
           "type": "string"
         },
-        { "path": "vectors[].scores.bm25Scores[].score", "type": "number" },
+        {
+          "path": "vectors[].scores.bm25Scores[].score",
+          "type": "number"
+        },
         {
           "path": "distanceMetric",
           "type": "enum",
@@ -948,174 +925,142 @@
         {
           "behaviour": "Vector search ranks by distance. Full-text search ranks by BM25. Hybrid search combines both rankings with reciprocal rank fusion.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/search.test.ts",
-                "name": "Vector search ranks by distance and ENHANCED filters on strings, numbers, booleans and list elements",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/s3vectors/vector/search.test.ts",
-                "name": "Text search returns BM25 by matched key and hybrid search adds a fused score and vector distance",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that vector search ranks by distance, full-text search by BM25, and hybrid search by reciprocal rank fusion.",
+              "provider": ["S8"]
+            },
+            "vector": {
+              "statement": "Vector search ranked by distance.",
+              "tests": ["T17"]
+            },
+            "text": {
+              "statement": "Text search returned BM25 by matched key, and hybrid search added a fused score and vector distance.",
+              "tests": ["T18"]
+            }
           }
         },
         {
           "behaviour": "Each text query must use a different configured key. Text and hybrid searches that target a key in BUILDING return ValidationException until it becomes ACTIVE.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-configuring-full-text-search.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/search.test.ts",
-                "name": "Queries require topK and a search input and reject invalid, repeated or unconfigured text keys",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
-                "name": "Adding a text key to an empty index blocks text search, hybrid search and removal while BUILDING",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that adding a search field starts a background backfill, during which the key is BUILDING until it is ACTIVE.",
+              "provider": ["S9"]
+            },
+            "keys": {
+              "statement": "A query that repeated a text key, or used an unconfigured one, was refused.",
+              "tests": ["T19"]
+            },
+            "building": {
+              "statement": "Text and hybrid searches on a key that was BUILDING were refused.",
+              "tests": ["T22"]
+            }
           }
         },
         {
           "behaviour": "The text analyzer searches strings and lists of strings, including non-filterable fields configured for text search. Numeric metadata remains available to reads and, on filterable keys, to filters.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-configuring-full-text-search.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/search.test.ts",
-                "name": "Text search returns BM25 by matched key and hybrid search adds a fused score and vector distance",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/s3vectors/vector/search.test.ts",
-                "name": "Full-text search skips numeric metadata and removing a search key leaves the stored values intact",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that a built-in text analyzer splits the text of a search field into the terms that BM25 matches.",
+              "provider": ["S10"]
+            },
+            "lists": {
+              "statement": "Text search matched the configured keys.",
+              "tests": ["T18"]
+            },
+            "numbers": {
+              "statement": "Text search skipped numeric metadata, and removing a search key left the stored values.",
+              "tests": ["T23"]
+            }
           }
         },
         {
           "behaviour": "A later page kept the original ranking and included a key deleted after the first page. A new GetVectors request already omitted the key.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-                "name": "QueryVectors returns 100 results per page and keeps the original ranking across an intervening delete",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A later page kept the original ranking and had a key deleted after the first page. A new GetVectors already omitted it.",
+              "tests": ["T20"]
+            }
           }
         },
         {
           "behaviour": "With returnScores enabled, a hybrid result can have a fused score and a vector distance even when it has no matching text. A hybrid result found only by its text has a fused score and BM25 scores but no distance. A text-only result has BM25 scores for the matched keys.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/search.test.ts",
-                "name": "Text search returns BM25 by matched key and hybrid search adds a fused score and vector distance",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/s3vectors/vector/search.test.ts",
-                "name": "A hybrid result found only by its text has a fused score and a BM25 score but no distance",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that full-text-only results can include BM25 scores, and hybrid results also an RRF score and vector distance.",
+              "provider": ["S11"]
+            },
+            "hybrid": {
+              "statement": "With returnScores, a hybrid result had a fused score and a vector distance, with BM25 scores for matched keys.",
+              "tests": ["T18"]
+            },
+            "textOnly": {
+              "statement": "A hybrid result found only by its text had a fused score and BM25 scores, and no distance.",
+              "tests": ["T21"]
+            }
           }
         },
         {
           "behaviour": "Keep queryVector, topK, filter and queryMode unchanged when using nextToken. The same token worked with a different choice of returnDistance and returnMetadata. A token expires several minutes after the query.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-query.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-                "name": "QueryVectors returns 100 results per page and keeps the original ranking across an intervening delete",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says to keep queryVector, topK, filter and queryMode unchanged with nextToken, and that a token stays valid for several minutes.",
+              "provider": ["S12"]
+            },
+            "observed": {
+              "statement": "A QueryVectors nextToken still worked with other values of returnDistance and returnMetadata.",
+              "tests": ["T20"]
+            }
           }
         },
         {
           "behaviour": "Distances can be approximate. With the euclidean metric and a query at the origin, points 50 and 100 units away had distances near 2,500 and 10,000 respectively.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-                "name": "QueryVectors returns 100 results per page and keeps the original ranking across an intervening delete",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "With the euclidean metric, points 50 and 100 units from the query had distances near 2,500 and 10,000.",
+              "tests": ["T20"]
+            }
           }
         }
       ],
       "permission": "s3vectors:QueryVectors. A text query, a metadata filter or returning metadata also requires s3vectors:GetVectors. For an index encrypted with a customer managed KMS key, the caller also needs kms:Decrypt.",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/search.test.ts",
-            "name": "Vector search ranks by distance and ENHANCED filters on strings, numbers, booleans and list elements",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/search.test.ts",
-            "name": "Text search returns BM25 by matched key and hybrid search adds a fused score and vector distance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/search.test.ts",
-            "name": "Queries require topK and a search input and reject invalid, repeated or unconfigured text keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-            "name": "QueryVectors returns 100 results per page and keeps the original ranking across an intervening delete",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/permissions.test.ts",
-            "name": "Denying GetVectors still allows key listings and distances but blocks data, metadata, filters and text queries",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "All vector calls reject incomplete or combined selectors and report a deleted index",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "Cosine rejects zero vectors and invalid dimensions while Euclidean stores the zero vector",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/search.test.ts",
-            "name": "A hybrid result found only by its text has a fused score and a BM25 score but no distance",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The user guide says that QueryVectors on an index with a customer managed key needs kms:Decrypt.",
+          "provider": ["S4"]
+        },
+        "search": {
+          "statement": "QueryVectors ran vector, text and hybrid searches, required topK and a search input, and paged its results.",
+          "tests": ["T17", "T18", "T19", "T20", "T21"]
+        },
+        "permission": {
+          "statement": "Without s3vectors:GetVectors, distances were returned, and metadata, filters and text queries were refused.",
+          "tests": ["T15"]
+        },
+        "selector": {
+          "statement": "QueryVectors refused incomplete or combined index selectors.",
+          "tests": ["T1"]
+        },
+        "kms": {
+          "statement": "With a customer managed key, the caller needed the KMS permission on the key.",
+          "tests": ["T12"]
+        },
+        "metric": {
+          "statement": "Cosine rejected a zero vector and Euclidean accepted it.",
+          "tests": ["T8"]
+        }
       },
       "requiresAtLeastOneOf": ["queryVector", "queryTexts"],
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        }
       ]
     },
     {
@@ -1126,152 +1071,162 @@
           "type": "string",
           "text": "When addressing the index by name, specify its bucket and index names together."
         },
-        { "path": "indexName", "type": "string" },
+        {
+          "path": "indexName",
+          "type": "string"
+        },
         {
           "path": "indexArn",
           "field": "indexArn",
           "text": "Use the index ARN instead of the bucket and index names."
         },
-        { "path": "keys", "type": "list<string>", "required": true },
-        { "path": "keys[]", "field": "key" }
+        {
+          "path": "keys",
+          "type": "list<string>",
+          "required": true
+        },
+        {
+          "path": "keys[]",
+          "field": "key"
+        }
       ],
       "returns": [],
       "permission": "s3vectors:DeleteVectors. For an index encrypted with a customer managed KMS key, the caller also needs kms:Decrypt.",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "Reads skip missing keys and collapse duplicates while repeated deletes of absent keys succeed",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "Vector writes need a key and float32 data and reads and deletes need keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "All vector calls reject incomplete or combined selectors and report a deleted index",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The user guide says that DeleteVectors on an index with a customer managed key needs kms:Decrypt.",
+          "provider": ["S4"]
+        },
+        "delete": {
+          "statement": "Repeated deletes of absent keys succeeded.",
+          "tests": ["T13"]
+        },
+        "keys": {
+          "statement": "DeleteVectors without keys was refused.",
+          "tests": ["T5"]
+        },
+        "selector": {
+          "statement": "DeleteVectors refused incomplete or combined index selectors.",
+          "tests": ["T1"]
+        },
+        "kms": {
+          "statement": "With a customer managed key, the caller needed the KMS permission on the key.",
+          "tests": ["T12"]
+        }
       },
       "notFound": {
         "succeeds": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "Reads skip missing keys and collapse duplicates while repeated deletes of absent keys succeed",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "DeleteVectors of a key that doesn't exist succeeded.",
+            "tests": ["T13"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A repeated key rejects the batch with ValidationException. A missing key does not prevent deletion of other keys.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector/validation.test.ts",
-                "name": "Duplicate keys and a wrong dimension reject a batch without applying the valid entries",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-                "name": "Reads skip missing keys and collapse duplicates while repeated deletes of absent keys succeed",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "duplicate": {
+              "statement": "A batch with a repeated key was refused with ValidationException.",
+              "tests": ["T7"]
+            },
+            "missing": {
+              "statement": "A missing key did not stop the deletion of other keys.",
+              "tests": ["T13"]
+            }
           }
         }
       ],
       "inputChoices": [
-        { "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]] }
+        {
+          "oneOf": [["indexArn"], ["vectorBucketName", "indexName"]]
+        }
       ]
     }
   ],
   "operations": [
     {
       "name": "create",
-      "steps": [{ "oneOfCalls": ["PutVectors"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["PutVectors"]
+        }
+      ],
       "notes": [],
       "onCreateIfExists": {
         "sameInput": "kept",
         "differentInput": "changed",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "PutVectors with an existing key kept the vector when the input was the same, and replaced it when it differed.",
+            "tests": ["T6"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A read right after PutVectors returned the written vector.",
+            "tests": ["T6"]
+          }
         }
       }
     },
     {
       "name": "read",
-      "steps": [{ "oneOfCalls": ["GetVectors"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["GetVectors"]
+        }
+      ],
       "notes": []
     },
     {
       "name": "update",
-      "steps": [{ "oneOfCalls": ["PutVectors"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["PutVectors"]
+        }
+      ],
       "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A read right after PutVectors returned the written vector.",
+            "tests": ["T6"]
+          }
         }
       }
     },
     {
       "name": "delete",
-      "steps": [{ "oneOfCalls": ["DeleteVectors"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["DeleteVectors"]
+        }
+      ],
       "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-              "name": "Reads skip missing keys and collapse duplicates while repeated deletes of absent keys succeed",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A read right after DeleteVectors didn't return the vector.",
+            "tests": ["T13"]
+          }
         }
       }
     },
     {
       "name": "list",
-      "steps": [{ "oneOfCalls": ["ListVectors"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["ListVectors"]
+        }
+      ],
       "notes": []
     }
   ],
@@ -1287,19 +1242,22 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists AccessDeniedException as an error of the whole service.",
+            "provider": ["S14"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/permissions.test.ts",
-            "name": "Denying GetVectors still allows key listings and distances but blocks data, metadata, filters and text queries",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API model defines AccessDeniedException with HTTP 403.",
+          "provider": ["S13"]
+        },
+        "observed": {
+          "statement": "Calls without the needed permission got AccessDeniedException.",
+          "tests": ["T15"]
+        }
       }
     },
     {
@@ -1307,8 +1265,11 @@
       "kind": "retry",
       "status": 500,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists InternalServerException as an error of the whole service.",
+            "provider": ["S15"]
+          }
         }
       }
     },
@@ -1317,8 +1278,11 @@
       "kind": "retry",
       "status": 408,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists RequestTimeoutException as an error of the whole service.",
+            "provider": ["S16"]
+          }
         }
       }
     },
@@ -1327,8 +1291,11 @@
       "kind": "retry",
       "status": 429,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists TooManyRequestsException as an error of the whole service.",
+            "provider": ["S17"]
+          }
         }
       }
     },
@@ -1337,8 +1304,11 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists ValidationException as an error of the whole service.",
+            "provider": ["S18"]
+          }
         }
       }
     },
@@ -1347,8 +1317,11 @@
       "kind": "refused",
       "status": 400,
       "calls": ["PutVectors", "GetVectors", "QueryVectors", "DeleteVectors"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+      "claims": {
+        "documented": {
+          "statement": "The API model lists this error on the vector data calls.",
+          "provider": ["S19"]
+        }
       }
     },
     {
@@ -1356,8 +1329,11 @@
       "kind": "invalid input",
       "status": 400,
       "calls": ["PutVectors", "GetVectors", "QueryVectors", "DeleteVectors"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+      "claims": {
+        "documented": {
+          "statement": "The API model lists this error on the vector data calls.",
+          "provider": ["S19"]
+        }
       }
     },
     {
@@ -1365,8 +1341,11 @@
       "kind": "refused",
       "status": 400,
       "calls": ["PutVectors", "GetVectors", "QueryVectors", "DeleteVectors"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+      "claims": {
+        "documented": {
+          "statement": "The API model lists this error on the vector data calls.",
+          "provider": ["S19"]
+        }
       }
     },
     {
@@ -1374,8 +1353,11 @@
       "kind": "not found",
       "status": 400,
       "calls": ["PutVectors", "GetVectors", "QueryVectors", "DeleteVectors"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+      "claims": {
+        "documented": {
+          "statement": "The API model lists this error on the vector data calls.",
+          "provider": ["S19"]
+        }
       }
     },
     {
@@ -1383,19 +1365,22 @@
       "kind": "not found",
       "status": 404,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists NotFoundException on the vector calls.",
+            "provider": ["S21"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
-            "name": "All vector calls reject incomplete or combined selectors and report a deleted index",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API model defines NotFoundException with HTTP 404.",
+          "provider": ["S20"]
+        },
+        "observed": {
+          "statement": "Vector calls on a deleted index reported NotFoundException.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1403,8 +1388,11 @@
       "kind": "quota",
       "status": 402,
       "calls": ["PutVectors"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+      "claims": {
+        "documented": {
+          "statement": "The API model lists ServiceQuotaExceededException, HTTP 402, on PutVectors.",
+          "provider": ["S22"]
+        }
       }
     },
     {
@@ -1412,8 +1400,11 @@
       "kind": "retry",
       "status": 503,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists ServiceUnavailableException on the vector calls.",
+            "provider": ["S23"]
+          }
         }
       }
     }
@@ -1423,285 +1414,570 @@
       "scope": "resource",
       "measure": "Vectors per index",
       "max": "2 billion",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 2 billion vectors per index.",
+          "provider": ["S24"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Metadata keys per vector",
       "max": "50",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "Metadata limits count keys and bytes and a long non-filterable string survives the filterable value limit",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 50 metadata keys per vector.",
+          "provider": ["S25"]
+        },
+        "observed": {
+          "statement": "A vector with more keys was refused.",
+          "tests": ["T11"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "resource",
       "measure": "Total metadata per vector on ENHANCED",
       "max": "102,400 bytes",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "ENHANCED enforces separate byte limits on filterable metadata and the whole metadata object",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 100 KB of metadata on ENHANCED indexes.",
+          "provider": ["S26"]
+        },
+        "observed": {
+          "statement": "ENHANCED enforced a byte limit on the whole metadata object.",
+          "tests": ["T9"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "resource",
       "measure": "Total metadata per vector on CLASSIC",
       "max": "40 KB",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 40 KB of metadata on CLASSIC indexes.",
+          "provider": ["S26"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Filterable metadata per vector on ENHANCED",
       "max": "40,960 bytes",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "ENHANCED enforces separate byte limits on filterable metadata and the whole metadata object",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 40 KB of filterable metadata on ENHANCED indexes.",
+          "provider": ["S27"]
+        },
+        "observed": {
+          "statement": "ENHANCED enforced a separate byte limit on filterable metadata.",
+          "tests": ["T9"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "resource",
       "measure": "Filterable metadata per vector on CLASSIC",
       "max": "2 KB",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 2 KB of filterable metadata on CLASSIC indexes.",
+          "provider": ["S27"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Filterable strings including each string list element",
       "max": "2 KB each",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/validation.test.ts",
-            "name": "Metadata limits count keys and bytes and a long non-filterable string survives the filterable value limit",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 2 KB per filterable string, list elements included.",
+          "provider": ["S28"]
+        },
+        "observed": {
+          "statement": "A longer filterable string was refused.",
+          "tests": ["T11"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "resource",
       "measure": "Size of a non-filterable field",
       "max": "100 KB on ENHANCED, 40 KB on CLASSIC",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 100 KB per non-filterable field on ENHANCED indexes and 40 KB on CLASSIC.",
+          "provider": ["S29"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Size of a full-text search field",
       "max": "100 KB",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 100 KB per full-text search field.",
+          "provider": ["S30"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "Request payload",
       "max": "20 MiB",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 20 MiB per request.",
+          "provider": ["S31"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "PutVectors and DeleteVectors requests combined per index",
       "max": "1,000 per second",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 1,000 PutVectors and DeleteVectors requests per second per index.",
+          "provider": ["S32"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "Vectors written and deleted combined per index",
       "max": "2,500 per second",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 2,500 vectors written and deleted per second per index.",
+          "provider": ["S33"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "PutVectors and DeleteVectors throughput",
       "max": "140 MB per second",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 140 MB per second.",
+          "provider": ["S34"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "Vectors per PutVectors or DeleteVectors request",
       "max": "500",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-            "name": "Put and delete accept 500 keys and get accepts 100, with validation errors for empty or overlong batches",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 500 vectors per PutVectors or DeleteVectors call.",
+          "provider": ["S35"]
+        },
+        "observed": {
+          "statement": "Put and delete accepted 500 keys, and a longer batch was refused.",
+          "tests": ["T24"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "Keys per GetVectors request",
       "max": "100",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-            "name": "Put and delete accept 500 keys and get accepts 100, with validation errors for empty or overlong batches",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 100 vectors per GetVectors call.",
+          "provider": ["S36"]
+        },
+        "observed": {
+          "statement": "GetVectors accepted 100 keys, and more were refused.",
+          "tests": ["T24"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "Vectors per ListVectors page",
       "max": "1,000",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-            "name": "ListVectors partitions the index into disjoint segments and resumes each segment with its own token",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-            "name": "Put and delete accept 500 keys and get accepts 100, with validation errors for empty or overlong batches",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 1,000 vectors per ListVectors page.",
+          "provider": ["S37"]
+        },
+        "observed": {
+          "statement": "A page size over the limit was refused.",
+          "tests": ["T14", "T24"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "Parallel ListVectors segments",
       "max": "16",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-            "name": "ListVectors partitions the index into disjoint segments and resumes each segment with its own token",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 16 segments.",
+          "provider": ["S38"]
+        },
+        "observed": {
+          "statement": "ListVectors accepted segments within the limit and refused one over it.",
+          "tests": ["T14"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "QueryVectors topK",
       "max": "10,000",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/search.test.ts",
-            "name": "Queries require topK and a search input and reject invalid, repeated or unconfigured text keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives a topK of up to 10,000.",
+          "provider": ["S39"]
+        },
+        "observed": {
+          "statement": "An invalid topK was refused.",
+          "tests": ["T19"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "Results per QueryVectors page",
       "max": "100",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/pagination.test.ts",
-            "name": "QueryVectors returns 100 results per page and keeps the original ranking across an intervening delete",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 100 results per QueryVectors page.",
+          "provider": ["S40"]
+        },
+        "observed": {
+          "statement": "QueryVectors returned 100 results per page.",
+          "tests": ["T20"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "Filter constraints per ENHANCED query",
       "max": "100",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/search.test.ts",
-            "name": "Vector search ranks by distance and ENHANCED filters on strings, numbers, booleans and list elements",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 100 filter constraints on ENHANCED indexes.",
+          "provider": ["S41"]
+        },
+        "observed": {
+          "statement": "ENHANCED filtered on strings, numbers, booleans and list elements, and refused too many constraints.",
+          "tests": ["T17"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "Full-text keys per QueryVectors request",
       "max": "10",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/search.test.ts",
-            "name": "Queries require topK and a search input and reject invalid, repeated or unconfigured text keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 10 full-text keys per query.",
+          "provider": ["S42"]
+        },
+        "observed": {
+          "statement": "An invalid set of text keys was refused.",
+          "tests": ["T19"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "Query characters per queryTexts entry",
       "max": "1,024",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector/search.test.ts",
-            "name": "Queries require topK and a search input and reject invalid, repeated or unconfigured text keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 1,024 characters per queryTexts entry.",
+          "provider": ["S43"]
+        },
+        "observed": {
+          "statement": "An invalid text query was refused.",
+          "tests": ["T19"]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-delete.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Deleting a vector index"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectors.html",
+      "basis": "specification",
+      "locations": {
+        "S2": "PutVectors"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-create.html",
+      "basis": "specification",
+      "locations": {
+        "S3": "Vector data, float32"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
+      "basis": "specification",
+      "locations": {
+        "S4": "Using SSE-KMS encryption, IAM principal permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListVectors.html",
+      "basis": "specification",
+      "locations": {
+        "S5": "segmentCount and segmentIndex",
+        "S7": "maxResults"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
+      "basis": "specification",
+      "locations": {
+        "S6": "ListVectorsInput.maxResults",
+        "S13": "AccessDeniedException, httpError",
+        "S14": "AccessDeniedException on the service",
+        "S15": "InternalServerException on the service",
+        "S16": "RequestTimeoutException on the service",
+        "S17": "TooManyRequestsException on the service",
+        "S18": "ValidationException on the service",
+        "S19": "KMS exceptions on the vector operations",
+        "S20": "NotFoundException, httpError",
+        "S21": "NotFoundException on the vector operations",
+        "S22": "ServiceQuotaExceededException on PutVectors",
+        "S23": "ServiceUnavailableException on the vector operations"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html",
+      "basis": "specification",
+      "locations": {
+        "S8": "QueryVectors, ranking",
+        "S11": "returnScores"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-configuring-full-text-search.html",
+      "basis": "specification",
+      "locations": {
+        "S9": "Enable full-text search on an existing index",
+        "S10": "Text analyzers"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-query.html",
+      "basis": "specification",
+      "locations": {
+        "S12": "Paginating query results"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
+      "basis": "specification",
+      "locations": {
+        "S24": "Vectors per vector index",
+        "S25": "Total metadata keys per vector",
+        "S26": "Total metadata per vector",
+        "S27": "Filterable metadata per vector",
+        "S28": "Filterable metadata string value",
+        "S29": "Maximum size of a single non-filterable metadata field",
+        "S30": "Maximum size of a single full-text searchable metadata field",
+        "S31": "Request payload size",
+        "S32": "Combined PutVectors and DeleteVectors requests per second",
+        "S33": "Combined vectors inserted and deleted per second",
+        "S34": "Maximum throughput for PutVectors and DeleteVectors",
+        "S35": "Vectors per PutVectors API call",
+        "S36": "Vectors per GetVectors API call",
+        "S37": "Vectors listed per page",
+        "S38": "Segment count for parallel listing",
+        "S39": "Top-K results per QueryVectors request",
+        "S40": "Results per page",
+        "S41": "Filter constraints per QueryVectors request",
+        "S42": "Full-text metadata fields searched",
+        "S43": "Query text length"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
+      "name": "All vector calls reject incomplete or combined selectors and report a deleted index",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/aws/s3vectors/vector-index/lifecycle.test.ts",
+      "name": "Deleting a populated index allows immediate reuse of its ARN without the deleted vectors or tags",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
+      "name": "The same key identifies independent vectors in different indexes",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
+      "name": "GetVectors and ListVectors default to keys and project data and metadata independently",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/aws/s3vectors/vector/validation.test.ts",
+      "name": "Vector writes need a key and float32 data and reads and deletes need keys",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
+      "name": "PutVectors rounds to float32, replaces data and metadata and clears omitted metadata without touching other keys",
+      "verifiedAt": "2026-12-17"
+    },
+    "T7": {
+      "path": "tests/aws/s3vectors/vector/validation.test.ts",
+      "name": "Duplicate keys and a wrong dimension reject a batch without applying the valid entries",
+      "verifiedAt": "2026-12-17"
+    },
+    "T8": {
+      "path": "tests/aws/s3vectors/vector/validation.test.ts",
+      "name": "Cosine rejects zero vectors and invalid dimensions while Euclidean stores the zero vector",
+      "verifiedAt": "2026-12-17"
+    },
+    "T9": {
+      "path": "tests/aws/s3vectors/vector/validation.test.ts",
+      "name": "ENHANCED enforces separate byte limits on filterable metadata and the whole metadata object",
+      "verifiedAt": "2026-12-17"
+    },
+    "T10": {
+      "path": "tests/aws/s3vectors/vector/validation.test.ts",
+      "name": "Metadata accepts scalar values and homogeneous number and string lists but refuses nested objects, null and invalid arrays",
+      "verifiedAt": "2026-12-17"
+    },
+    "T11": {
+      "path": "tests/aws/s3vectors/vector/validation.test.ts",
+      "name": "Metadata limits count keys and bytes and a long non-filterable string survives the filterable value limit",
+      "verifiedAt": "2026-12-17"
+    },
+    "T12": {
+      "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
+      "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
+      "verifiedAt": "2026-12-17"
+    },
+    "T13": {
+      "path": "tests/aws/s3vectors/vector/lifecycle.test.ts",
+      "name": "Reads skip missing keys and collapse duplicates while repeated deletes of absent keys succeed",
+      "verifiedAt": "2026-12-17"
+    },
+    "T14": {
+      "path": "tests/aws/s3vectors/vector/pagination.test.ts",
+      "name": "ListVectors partitions the index into disjoint segments and resumes each segment with its own token",
+      "verifiedAt": "2026-12-17"
+    },
+    "T15": {
+      "path": "tests/aws/s3vectors/vector/permissions.test.ts",
+      "name": "Denying GetVectors still allows key listings and distances but blocks data, metadata, filters and text queries",
+      "verifiedAt": "2026-12-17"
+    },
+    "T16": {
+      "path": "tests/aws/s3vectors/vector/pagination.test.ts",
+      "name": "ListVectors returns more than a megabyte of metadata on a single page",
+      "verifiedAt": "2026-12-17"
+    },
+    "T17": {
+      "path": "tests/aws/s3vectors/vector/search.test.ts",
+      "name": "Vector search ranks by distance and ENHANCED filters on strings, numbers, booleans and list elements",
+      "verifiedAt": "2026-12-17"
+    },
+    "T18": {
+      "path": "tests/aws/s3vectors/vector/search.test.ts",
+      "name": "Text search returns BM25 by matched key and hybrid search adds a fused score and vector distance",
+      "verifiedAt": "2026-12-17"
+    },
+    "T19": {
+      "path": "tests/aws/s3vectors/vector/search.test.ts",
+      "name": "Queries require topK and a search input and reject invalid, repeated or unconfigured text keys",
+      "verifiedAt": "2026-12-17"
+    },
+    "T20": {
+      "path": "tests/aws/s3vectors/vector/pagination.test.ts",
+      "name": "QueryVectors returns 100 results per page and keeps the original ranking across an intervening delete",
+      "verifiedAt": "2026-12-17"
+    },
+    "T21": {
+      "path": "tests/aws/s3vectors/vector/search.test.ts",
+      "name": "A hybrid result found only by its text has a fused score and a BM25 score but no distance",
+      "verifiedAt": "2026-12-17"
+    },
+    "T22": {
+      "path": "tests/aws/s3vectors/vector-index/backfill.slow.test.ts",
+      "name": "Adding a text key to an empty index blocks text search, hybrid search and removal while BUILDING",
+      "verifiedAt": "2026-12-17"
+    },
+    "T23": {
+      "path": "tests/aws/s3vectors/vector/search.test.ts",
+      "name": "Full-text search skips numeric metadata and removing a search key leaves the stored values intact",
+      "verifiedAt": "2026-12-17"
+    },
+    "T24": {
+      "path": "tests/aws/s3vectors/vector/pagination.test.ts",
+      "name": "Put and delete accept 500 keys and get accepts 100, with validation errors for empty or overlong batches",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }

@@ -6,6 +6,7 @@ import { readJson } from "../../cli/utils/json.ts";
 import { today } from "../../cli/utils/date.ts";
 import {
   BLUEPRINT,
+  citeTest,
   CASE,
   EARLIER,
   HELPERS,
@@ -21,17 +22,7 @@ const replay = ["--replay", "timeout"];
 
 test("--replay judges corrected assertions with the date of the observation", async () => {
   const { at, edit, pok, record, age } = project();
-  const blueprint = readJson(at(BLUEPRINT));
-  const citation = JSON.stringify(blueprint).match(
-    /\{"path":"[^"]+","name":"[^"]+","verifiedAt":"[^"]+"\}/,
-  )![0];
-  fs.writeFileSync(
-    at(BLUEPRINT),
-    JSON.stringify(blueprint).replace(
-      citation,
-      JSON.stringify({ path: CASE, name: TITLE, verifiedAt: "2026-01-01" }),
-    ),
-  );
+  const cited = citeTest(at(BLUEPRINT), CASE, TITLE);
   edit(CASE, 'toBe("terminated")', 'toBe("fail")');
   expect(await pok(["timeout"])).toMatchObject({ passes: false, events: live });
   age();
@@ -46,9 +37,7 @@ test("--replay judges corrected assertions with the date of the observation", as
     passed: [{ path: CASE, name: TITLE, verifiedAt: EARLIER }],
     observations: { [CASE]: [{ module: MODULE, reused: true }] },
   });
-  expect(fs.readFileSync(at(BLUEPRINT), "utf8")).toMatch(
-    new RegExp(`"name": "${TITLE}",\\s+"verifiedAt": "${EARLIER}"`),
-  );
+  expect(cited()).toBe(EARLIER);
 }, 120_000);
 
 test("a miss makes no live call under --replay and keeps the run's evidence", async () => {

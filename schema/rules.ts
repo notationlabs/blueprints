@@ -12,6 +12,7 @@ export type Rule = {
   dependentRequired?: Record<string, string[]>;
   minProperties?: number;
   properties?: Record<string, Rule>;
+  additionalProperties?: Rule;
   const?: unknown;
   pattern?: string;
   uniqueItems?: true;
@@ -44,6 +45,13 @@ export function holds(rule: Rule, value: unknown): boolean {
     Object.entries(rule.properties ?? {}).every(
       ([key, child]) => !has(key) || holds(child, (value as any)[key]),
     ),
+    !rule.additionalProperties ||
+      !isObject(value) ||
+      Object.entries(value).every(
+        ([key, child]) =>
+          Object.hasOwn(rule.properties ?? {}, key) ||
+          holds(rule.additionalProperties!, child),
+      ),
     !("const" in rule) || JSON.stringify(value) === JSON.stringify(rule.const),
     rule.pattern === undefined ||
       typeof value !== "string" ||

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/cache-policy",
-  "version": "1.2.2",
+  "version": "1.2.5",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "CachePolicy",
@@ -15,24 +15,19 @@
         "via": "list",
         "unique": true,
         "mutable": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-              "name": "CreateCachePolicy with the name of an existing policy is refused with CachePolicyAlreadyExists 409, with the same config or another one",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
-              "name": "ListCachePolicies with Type custom lists the account's policy with Type custom and its config, without an ETag, also after an update, and with Type managed lists only managed policies",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-              "name": "UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "unique": {
+            "statement": "CreateCachePolicy with the name of an existing policy was refused, with the same config or another one.",
+            "tests": ["T1"]
+          },
+          "listed": {
+            "statement": "ListCachePolicies listed a custom policy with its config, also after an update.",
+            "tests": ["T2"]
+          },
+          "mutable": {
+            "statement": "UpdateCachePolicy changed the name, and GetCachePolicy by the same Id returned it.",
+            "tests": ["T3"]
+          }
         }
       }
     ],
@@ -48,26 +43,38 @@
       "requiredBy": [
         {
           "call": "GetCachePolicy",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in GetCachePolicy.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GetCachePolicyConfig",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in GetCachePolicyConfig.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "UpdateCachePolicy",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in UpdateCachePolicy.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "DeleteCachePolicy",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in DeleteCachePolicy.",
+              "provider": ["S4"]
+            }
           }
         }
       ],
@@ -79,14 +86,11 @@
       ],
       "immutable": {
         "note": "The test updates the policy with UpdateCachePolicy, and reads it with GetCachePolicy by the same Id.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-              "name": "UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "After UpdateCachePolicy, GetCachePolicy by the same Id returned the new policy.",
+            "tests": ["T3"]
+          }
         }
       },
       "notes": []
@@ -111,14 +115,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-                "name": "UpdateCachePolicy and DeleteCachePolicy without If-Match, or with one that is no version of the policy, are refused with InvalidIfMatchVersion 400 and change nothing",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateCachePolicy without If-Match was refused with InvalidIfMatchVersion and changed nothing.",
+              "tests": ["T4"]
+            }
           }
         },
         {
@@ -128,14 +129,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-                "name": "UpdateCachePolicy and DeleteCachePolicy without If-Match, or with one that is no version of the policy, are refused with InvalidIfMatchVersion 400 and change nothing",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "DeleteCachePolicy without If-Match was refused with InvalidIfMatchVersion and changed nothing.",
+              "tests": ["T4"]
+            }
           }
         }
       ],
@@ -146,46 +144,40 @@
           "kind": "refused",
           "message": "The request failed because it didn't meet the preconditions for this operation."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-              "name": "UpdateCachePolicy and DeleteCachePolicy with the ETag of an earlier version are refused with PreconditionFailed 412 and change nothing",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "stale": {
+            "statement": "UpdateCachePolicy and DeleteCachePolicy with the ETag of an earlier version were refused with PreconditionFailed and changed nothing.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "New policies shared the initial ETag `E23ZP02F085DFQ` in the tests. UpdateCachePolicy returns a new ETag even when the request repeats the current config.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-                "name": "every new policy gets the same ETag, and UpdateCachePolicy with the current config gives a new ETag and LastModifiedTime",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "shared": {
+              "statement": "Every new policy got the same ETag.",
+              "tests": ["T6"]
+            },
+            "renewed": {
+              "statement": "UpdateCachePolicy with the current config gave a new ETag.",
+              "tests": ["T6"]
+            }
           }
         },
         {
           "behaviour": "CloudFront returns InvalidIfMatchVersion for an unrecognised ETag and PreconditionFailed for an earlier version of the same policy.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-                "name": "UpdateCachePolicy and DeleteCachePolicy without If-Match, or with one that is no version of the policy, are refused with InvalidIfMatchVersion 400 and change nothing",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-                "name": "UpdateCachePolicy and DeleteCachePolicy with the ETag of an earlier version are refused with PreconditionFailed 412 and change nothing",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "unknown": {
+              "statement": "An If-Match that is no version of the policy was refused with InvalidIfMatchVersion.",
+              "tests": ["T4"]
+            },
+            "earlier": {
+              "statement": "The ETag of an earlier version was refused with PreconditionFailed.",
+              "tests": ["T5"]
+            }
           }
         }
       ]
@@ -206,27 +198,21 @@
         {
           "behaviour": "GetCachePolicy returned the Unix epoch for `Managed-CachingOptimized`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/managed.test.ts",
-                "name": "a managed policy, which GetCachePolicy returns like a custom one, is refused UpdateCachePolicy with IllegalUpdate and DeleteCachePolicy with IllegalDelete",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "epoch": {
+              "statement": "GetCachePolicy of Managed-CachingOptimized returned a LastModifiedTime at the Unix epoch.",
+              "tests": ["T7"]
+            }
           }
         },
         {
           "behaviour": "Each UpdateCachePolicy sets a new LastModifiedTime, even when it sends the policy's current config.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-                "name": "every new policy gets the same ETag, and UpdateCachePolicy with the current config gives a new ETag and LastModifiedTime",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "advances": {
+              "statement": "UpdateCachePolicy with the current config gave a new LastModifiedTime.",
+              "tests": ["T6"]
+            }
           }
         }
       ]
@@ -240,41 +226,32 @@
       "returnedBy": ["ListCachePolicies"],
       "immutable": {
         "note": "Only CloudFront creates managed policies, and the test lists a custom policy as `custom` after an UpdateCachePolicy.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
-              "name": "ListCachePolicies with Type custom lists the account's policy with Type custom and its config, without an ETag, also after an update, and with Type managed lists only managed policies",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "ListCachePolicies listed a custom policy as custom after an UpdateCachePolicy.",
+            "tests": ["T2"]
+          }
         }
       },
       "blocksCalls": {
         "values": ["managed"],
         "calls": ["UpdateCachePolicy", "DeleteCachePolicy"],
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/managed.test.ts",
-              "name": "a managed policy, which GetCachePolicy returns like a custom one, is refused UpdateCachePolicy with IllegalUpdate and DeleteCachePolicy with IllegalDelete",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "A managed policy was refused UpdateCachePolicy with IllegalUpdate and DeleteCachePolicy with IllegalDelete.",
+            "tests": ["T7"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The managed cache policy `UseOriginCacheControlHeaders` has no `Managed-` prefix.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
-                "name": "ListCachePolicies with Type custom lists the account's policy with Type custom and its config, without an ETag, also after an update, and with Type managed lists only managed policies",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "listed": {
+              "statement": "ListCachePolicies with Type managed, which lists only managed policies, listed one named UseOriginCacheControlHeaders.",
+              "tests": ["T2"]
+            }
           }
         }
       ]
@@ -301,14 +278,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'cachePolicyConfig.name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy without Name or MinTTL are sent by the SDK and refused with MalformedXML",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateCachePolicy without Name was sent by the SDK and refused with this MalformedXML error.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -318,14 +292,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'cachePolicyConfig.name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy without Name or MinTTL are sent by the SDK and refused with MalformedXML",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateCachePolicy without Name was sent by the SDK and refused with this MalformedXML error.",
+              "tests": ["T8"]
+            }
           }
         }
       ],
@@ -339,24 +310,18 @@
             "message": "The parameter Name contains characters other than alphanumericals, dashes, and underscores."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy with a name that has a space or a dot are refused with InvalidArgument, and A-Z, a-z, 0-9, - and _ are accepted",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused a name with a space or a dot.",
+                "tests": ["T9"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy with a name that has a space or a dot are refused with InvalidArgument, and A-Z, a-z, 0-9, - and _ are accepted",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "characters": {
+              "statement": "A name with a space or a dot was refused with InvalidArgument, and A-Z, a-z, 0-9, - and _ were accepted.",
+              "tests": ["T9"]
+            }
           }
         },
         {
@@ -367,24 +332,18 @@
             "message": "The parameter Name is too big."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy accept a name of 128 characters and refuse 129 with InvalidArgument 'The parameter Name is too big.', and an empty name with 'The parameter Name is too small or empty.'",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused a name of 129 characters.",
+                "tests": ["T10"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy accept a name of 128 characters and refuse 129 with InvalidArgument 'The parameter Name is too big.', and an empty name with 'The parameter Name is too small or empty.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "long": {
+              "statement": "A name of 128 characters was accepted and one of 129 refused with 'The parameter Name is too big.'",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -395,24 +354,18 @@
             "message": "The parameter Name is too small or empty."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy accept a name of 128 characters and refuse 129 with InvalidArgument 'The parameter Name is too big.', and an empty name with 'The parameter Name is too small or empty.'",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused an empty name.",
+                "tests": ["T10"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy accept a name of 128 characters and refuse 129 with InvalidArgument 'The parameter Name is too big.', and an empty name with 'The parameter Name is too small or empty.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "An empty name was refused with 'The parameter Name is too small or empty.'",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -423,24 +376,18 @@
             "message": "The parameter Name starts with prefix reserved for managed policies."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy with a name that starts with managed, in any letter case, are refused with InvalidArgument",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused such a name.",
+                "tests": ["T11"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy with a name that starts with managed, in any letter case, are refused with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "prefix": {
+              "statement": "A name that started with managed, in any letter case, was refused with InvalidArgument.",
+              "tests": ["T11"]
+            }
           }
         },
         {
@@ -451,34 +398,26 @@
             "message": "Another cache policy with the same name already exists within the aws account."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                  "name": "CreateCachePolicy with the name of an existing policy is refused with CachePolicyAlreadyExists 409, with the same config or another one",
-                  "verifiedAt": "2026-12-14"
-                },
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                  "name": "UpdateCachePolicy that renames a policy to the name of another is refused with CachePolicyAlreadyExists 409 and changes nothing",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateCachePolicy refused a name in use.",
+                "tests": ["T1"]
+              },
+              "rename": {
+                "statement": "UpdateCachePolicy refused a name in use.",
+                "tests": ["T12"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                "name": "CreateCachePolicy with the name of an existing policy is refused with CachePolicyAlreadyExists 409, with the same config or another one",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                "name": "UpdateCachePolicy that renames a policy to the name of another is refused with CachePolicyAlreadyExists 409 and changes nothing",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "create": {
+              "statement": "CreateCachePolicy with the name of another policy was refused with CachePolicyAlreadyExists.",
+              "tests": ["T1"]
+            },
+            "rename": {
+              "statement": "UpdateCachePolicy that renamed a policy to another's name was refused with CachePolicyAlreadyExists and changed nothing.",
+              "tests": ["T12"]
+            }
           }
         }
       ],
@@ -486,14 +425,11 @@
         {
           "behaviour": "Policy names are case-sensitive.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                "name": "names are compared with their letter case: a policy can take the name of another in upper case",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "caseSensitive": {
+              "statement": "A policy could take the name of another in upper case.",
+              "tests": ["T13"]
+            }
           }
         }
       ]
@@ -522,64 +458,49 @@
             "message": "The parameter Comment is too big."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy accept a comment of 128 characters and refuse 129 with InvalidArgument 'The parameter Comment is too big.'",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused a comment of 129 characters.",
+                "tests": ["T14"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy accept a comment of 128 characters and refuse 129 with InvalidArgument 'The parameter Comment is too big.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "long": {
+              "statement": "A comment of 128 characters was accepted and one of 129 refused with InvalidArgument.",
+              "tests": ["T14"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-              "name": "a policy created with only Name and MinTTL gets DefaultTTL 86400, MaxTTL 31536000, every behaviour none and both Accept-Encoding flags false, and the reads leave out Comment and the lists of names",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "For a policy created with only Name and MinTTL, the reads left Comment out.",
+            "tests": ["T15"]
+          }
         }
       },
       "clearedBy": ["UpdateCachePolicy"],
       "clearRequest": {
         "value": "\"\"",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-              "name": "UpdateCachePolicy with Comment \"\" clears the comment, and the reads then return Comment \"\"",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "emptyString": {
+            "statement": "UpdateCachePolicy with Comment \"\" cleared the comment.",
+            "tests": ["T16"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "After a caller clears the comment, CloudFront returns `Comment` as an empty string.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-                "name": "UpdateCachePolicy with Comment \"\" clears the comment, and the reads then return Comment \"\"",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "readEmpty": {
+              "statement": "After the comment was cleared, the reads returned Comment \"\".",
+              "tests": ["T16"]
+            }
           }
         }
       ]
@@ -607,14 +528,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'cachePolicyConfig.minTTL' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy without Name or MinTTL are sent by the SDK and refused with MalformedXML",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateCachePolicy without MinTTL was sent by the SDK and refused with this MalformedXML error.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -624,14 +542,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'cachePolicyConfig.minTTL' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy without Name or MinTTL are sent by the SDK and refused with MalformedXML",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateCachePolicy without MinTTL was sent by the SDK and refused with this MalformedXML error.",
+              "tests": ["T8"]
+            }
           }
         }
       ],
@@ -644,24 +559,18 @@
             "message": "MinTTL, MaxTTL and DefaultTTL should follow order MinTTL less than or equal to DefaultTTL less than or equal to MaxTTL"
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy refuse TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused them.",
+                "tests": ["T17"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy refuse TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "order": {
+              "statement": "CreateCachePolicy and UpdateCachePolicy refused TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument.",
+              "tests": ["T17"]
+            }
           }
         },
         {
@@ -672,24 +581,18 @@
             "message": "The parameter MinTTL is not within allowed range."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above 3153600000 with InvalidArgument 'The parameter {name} is not within allowed range.', and accept 3153600000",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                "tests": ["T18"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above 3153600000 with InvalidArgument 'The parameter {name} is not within allowed range.', and accept 3153600000",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "range": {
+              "statement": "A negative TTL or one above 3153600000 was refused with InvalidArgument, and 3153600000 was accepted.",
+              "tests": ["T18"]
+            }
           }
         }
       ],
@@ -718,28 +621,22 @@
             "kind": "invalid input",
             "message": "The parameter DefaultTTL is required."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "UpdateCachePolicy without DefaultTTL, MaxTTL or ParametersInCacheKeyAndForwardedToOrigin is refused with InvalidArgument 'The parameter {name} is required.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateCachePolicy without DefaultTTL was refused with 'The parameter DefaultTTL is required.'",
+              "tests": ["T19"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "assigned": true,
         "note": "86400, or `MaxTTL` when that is less. CloudFront doesn't then check it against `MinTTL`: a policy created with `MinTTL` 100000 and no `DefaultTTL` gets `DefaultTTL` 86400.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-              "name": "DefaultTTL defaults to MaxTTL when that is less than 86400, MaxTTL defaults to DefaultTTL when that is more than 31536000, and a MinTTL above the default DefaultTTL is accepted",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "lesser": {
+            "statement": "DefaultTTL defaulted to MaxTTL when that was less than 86400, and a MinTTL above the default DefaultTTL was accepted.",
+            "tests": ["T20"]
+          }
         }
       },
       "rejectedInputs": [
@@ -751,24 +648,18 @@
             "message": "MinTTL, MaxTTL and DefaultTTL should follow order MinTTL less than or equal to DefaultTTL less than or equal to MaxTTL"
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy refuse TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused them.",
+                "tests": ["T17"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy refuse TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "order": {
+              "statement": "CreateCachePolicy and UpdateCachePolicy refused TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL.",
+              "tests": ["T17"]
+            }
           }
         },
         {
@@ -779,24 +670,18 @@
             "message": "The parameter DefaultTTL is not within allowed range."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above 3153600000 with InvalidArgument 'The parameter {name} is not within allowed range.', and accept 3153600000",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                "tests": ["T18"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above 3153600000 with InvalidArgument 'The parameter {name} is not within allowed range.', and accept 3153600000",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "range": {
+              "statement": "A negative DefaultTTL or one above 3153600000 was refused, and 3153600000 was accepted.",
+              "tests": ["T18"]
+            }
           }
         }
       ],
@@ -825,28 +710,22 @@
             "kind": "invalid input",
             "message": "The parameter MaxTTL is required."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "UpdateCachePolicy without DefaultTTL, MaxTTL or ParametersInCacheKeyAndForwardedToOrigin is refused with InvalidArgument 'The parameter {name} is required.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateCachePolicy without MaxTTL was refused with 'The parameter MaxTTL is required.'",
+              "tests": ["T19"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "assigned": true,
         "note": "31536000, or `DefaultTTL` when that is more.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-              "name": "DefaultTTL defaults to MaxTTL when that is less than 86400, MaxTTL defaults to DefaultTTL when that is more than 31536000, and a MinTTL above the default DefaultTTL is accepted",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "greater": {
+            "statement": "MaxTTL defaulted to DefaultTTL when that was more than 31536000.",
+            "tests": ["T20"]
+          }
         }
       },
       "rejectedInputs": [
@@ -858,24 +737,18 @@
             "message": "MinTTL, MaxTTL and DefaultTTL should follow order MinTTL less than or equal to DefaultTTL less than or equal to MaxTTL"
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy refuse TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused them.",
+                "tests": ["T17"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy refuse TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "order": {
+              "statement": "CreateCachePolicy and UpdateCachePolicy refused TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL.",
+              "tests": ["T17"]
+            }
           }
         },
         {
@@ -886,24 +759,18 @@
             "message": "The parameter MaxTTL is not within allowed range."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                  "name": "CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above 3153600000 with InvalidArgument 'The parameter {name} is not within allowed range.', and accept 3153600000",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                "tests": ["T18"]
+              }
             }
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above 3153600000 with InvalidArgument 'The parameter {name} is not within allowed range.', and accept 3153600000",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "range": {
+              "statement": "A negative MaxTTL or one above 3153600000 was refused, and 3153600000 was accepted.",
+              "tests": ["T18"]
+            }
           }
         }
       ],
@@ -945,14 +812,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                    "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateCachePolicy without EnableAcceptEncodingGzip was refused with MalformedXML.",
+                  "tests": ["T21"]
+                }
               }
             },
             {
@@ -961,14 +825,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                    "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateCachePolicy without EnableAcceptEncodingGzip was refused with MalformedXML.",
+                  "tests": ["T21"]
+                }
               }
             }
           ],
@@ -985,24 +846,18 @@
                 "message": "The parameter EnableAcceptEncodingGzip is invalid for policy with caching disabled."
               },
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                      "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse EnableAcceptEncodingGzip or EnableAcceptEncodingBrotli true with InvalidArgument, and accept them with MaxTTL 1",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "bothRefused": {
+                    "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                    "tests": ["T22"]
+                  }
                 }
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                    "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse EnableAcceptEncodingGzip or EnableAcceptEncodingBrotli true with InvalidArgument, and accept them with MaxTTL 1",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "disabled": {
+                  "statement": "With every TTL 0, EnableAcceptEncodingGzip true was refused with InvalidArgument, and it was accepted with MaxTTL 1.",
+                  "tests": ["T22"]
+                }
               }
             }
           ],
@@ -1024,14 +879,11 @@
           ],
           "readWhenNeverSet": {
             "value": "false",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-                  "name": "a policy created with only Name and MinTTL gets DefaultTTL 86400, MaxTTL 31536000, every behaviour none and both Accept-Encoding flags false, and the reads leave out Comment and the lists of names",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "false": {
+                "statement": "A policy created with only Name and MinTTL was read with EnableAcceptEncodingBrotli false.",
+                "tests": ["T15"]
+              }
             }
           },
           "rejectedInputs": [
@@ -1047,24 +899,18 @@
                 "message": "The parameter EnableAcceptEncodingBrotli is invalid for policy with caching disabled."
               },
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                      "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse EnableAcceptEncodingGzip or EnableAcceptEncodingBrotli true with InvalidArgument, and accept them with MaxTTL 1",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "bothRefused": {
+                    "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                    "tests": ["T22"]
+                  }
                 }
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                    "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse EnableAcceptEncodingGzip or EnableAcceptEncodingBrotli true with InvalidArgument, and accept them with MaxTTL 1",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "disabled": {
+                  "statement": "With every TTL 0, EnableAcceptEncodingBrotli true was refused with InvalidArgument, and it was accepted with MaxTTL 1.",
+                  "tests": ["T22"]
+                }
               }
             }
           ],
@@ -1107,14 +953,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "CreateCachePolicy without HeaderBehavior was refused with MalformedXML.",
+                      "tests": ["T21"]
+                    }
                   }
                 },
                 {
@@ -1123,14 +966,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "UpdateCachePolicy without HeaderBehavior was refused with MalformedXML.",
+                      "tests": ["T21"]
+                    }
                   }
                 }
               ],
@@ -1143,24 +983,18 @@
                     "message": "1 validation error detected: Value '{value}' at '{path}' failed to satisfy constraint: Member must satisfy enum value set: [{values}]"
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                          "name": "CreateCachePolicy and UpdateCachePolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                        "tests": ["T23"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "enum": {
+                      "statement": "A HeaderBehavior outside the enum was refused with MalformedXML that named the allowed values.",
+                      "tests": ["T23"]
+                    }
                   }
                 },
                 {
@@ -1174,38 +1008,29 @@
                     "kind": "invalid input",
                     "message": "The parameter HeaderBehavior is invalid for policy with caching disabled."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                        "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse a header, cookie or query string behaviour other than none with InvalidArgument",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                          "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse a header, cookie or query string behaviour other than none with InvalidArgument",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                        "tests": ["T24"]
+                      }
+                    }
+                  },
+                  "claims": {
+                    "disabled": {
+                      "statement": "With every TTL 0, a HeaderBehavior other than none was refused with InvalidArgument.",
+                      "tests": ["T24"]
                     }
                   }
                 }
               ],
               "notes": [],
               "preservesVariantsOnRead": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/variants.test.ts",
-                      "name": "GetCachePolicy, GetCachePolicyConfig and ListCachePolicies preserve each behaviour and its list of names",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "preserved": {
+                    "statement": "GetCachePolicy, GetCachePolicyConfig and ListCachePolicies preserved each HeaderBehavior and its list of names.",
+                    "tests": ["T25"]
+                  }
                 }
               }
             },
@@ -1247,24 +1072,18 @@
                         "message": "The specified quantity of Headers ({Quantity}) does not match the actual quantity supplied ({count})."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a Quantity of Headers, Cookies or QueryStrings that isn't the number of Items with InconsistentQuantities",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T26"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a Quantity of Headers, Cookies or QueryStrings that isn't the number of Items with InconsistentQuantities",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "mismatch": {
+                          "statement": "A Headers Quantity that isn't the number of Items was refused with InconsistentQuantities.",
+                          "tests": ["T26"]
+                        }
                       }
                     }
                   ],
@@ -1276,14 +1095,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy require Quantity in each list of names",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "required": {
+                          "statement": "CreateCachePolicy without Quantity in Headers was refused with MalformedXML.",
+                          "tests": ["T27"]
+                        }
                       }
                     },
                     {
@@ -1292,14 +1108,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy require Quantity in each list of names",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "required": {
+                          "statement": "UpdateCachePolicy without Quantity in Headers was refused with MalformedXML.",
+                          "tests": ["T27"]
+                        }
                       }
                     }
                   ]
@@ -1328,24 +1141,18 @@
                         "message": "The parameter Headers contains {name} that has illegal characters."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "illegal": {
+                          "statement": "A name with a space in Headers was refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -1356,24 +1163,18 @@
                         "message": "The parameter Headers contains {name} that is too small or empty."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "empty": {
+                          "statement": "An empty name in Headers was refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -1384,24 +1185,18 @@
                         "message": "The parameter Headers contains {name} that is too big."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "long": {
+                          "statement": "A name of 128 characters was accepted in Headers, and a longer one refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -1412,27 +1207,39 @@
                         "message": "The parameter Headers contains items which are too long or too many."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy allow 1024 characters per list including one extra per name, even when the lists together exceed 1024",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ],
-                          "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
+                        "claims": {
+                          "documented": {
+                            "statement": "The developer guide gives a total combined length of 1024 for all query string, header and cookie names in a cache policy.",
+                            "provider": ["S5"]
+                          },
+                          "perList": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy refused a list of 1025 characters, counting an extra character per name, and accepted 4 names of 128 characters in each of the three lists together.",
+                            "tests": ["T29"]
+                          }
+                        },
+                        "conflicts": [
+                          {
+                            "between": ["documented", "perList"],
+                            "reason": "The guide gives one total for the three lists, but each list was allowed 1024 on its own."
+                          }
+                        ]
+                      },
+                      "claims": {
+                        "documented": {
+                          "statement": "The developer guide gives a total combined length of 1024 for all query string, header and cookie names in a cache policy.",
+                          "provider": ["S5"]
+                        },
+                        "perList": {
+                          "statement": "CreateCachePolicy and UpdateCachePolicy refused a list of 1025 characters, counting an extra character per name, and accepted 4 names of 128 characters in each of the three lists together.",
+                          "tests": ["T29"]
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy allow 1024 characters per list including one extra per name, even when the lists together exceed 1024",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ],
-                        "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
-                      }
+                      "conflicts": [
+                        {
+                          "between": ["documented", "perList"],
+                          "reason": "The guide gives one total for the three lists, but each list was allowed 1024 on its own."
+                        }
+                      ]
                     },
                     {
                       "valueOrPattern": "an empty list",
@@ -1445,24 +1252,18 @@
                         "kind": "invalid input",
                         "message": "The parameter Headers needs to have at least one item when HeaderBehavior is {value}."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
-                      },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T30"]
+                          }
+                        }
+                      },
+                      "claims": {
+                        "emptyList": {
+                          "statement": "whitelist or allExcept with an empty list of headers was refused with InvalidArgument.",
+                          "tests": ["T30"]
                         }
                       }
                     }
@@ -1471,14 +1272,15 @@
                     {
                       "behaviour": "The reads don't keep the order of the names in the request: they can return them in another order, which isn't sorted either. A caller compares the lists as sets. Names that differ only in letter case are separate entries, and both are kept.",
                       "status": "verified",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "the reads may return the names of headers, cookies and query strings in another order than the request's, and keep names that differ only in letter case",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "order": {
+                          "statement": "The reads could return the names of headers in another order than the request's.",
+                          "tests": ["T31"]
+                        },
+                        "case": {
+                          "statement": "Names that differed only in letter case were both kept.",
+                          "tests": ["T31"]
+                        }
                       }
                     }
                   ]
@@ -1492,14 +1294,11 @@
                   "kind": "invalid input",
                   "message": "The parameter Headers needs to be provided when HeaderBehavior is {value}."
                 },
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                      "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "required": {
+                    "statement": "whitelist or allExcept without the list of headers was refused with InvalidArgument.",
+                    "tests": ["T30"]
+                  }
                 }
               },
               "rejectedInputs": [
@@ -1515,65 +1314,50 @@
                     "message": "The parameter Headers must be empty for provided HeaderBehavior value."
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                          "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused them.",
+                        "tests": ["T32"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "notAllowed": {
+                      "statement": "Names with HeaderBehavior none or all were refused with InvalidArgument.",
+                      "tests": ["T32"]
+                    }
                   }
                 }
               ],
               "readWhenNeverSet": {
                 "omitted": true,
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-                      "name": "a policy created with only Name and MinTTL gets DefaultTTL 86400, MaxTTL 31536000, every behaviour none and both Accept-Encoding flags false, and the reads leave out Comment and the lists of names",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "omitted": {
+                    "statement": "A policy created with only Name and MinTTL was read without the list of headers.",
+                    "tests": ["T15"]
+                  }
                 }
               },
               "notes": [],
               "clearedBy": ["UpdateCachePolicy"],
               "clearRequest": {
                 "omit": true,
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-                      "name": "UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "omit": {
+                    "statement": "After an update sent HeaderBehavior none without Headers, the config read back had no list of headers.",
+                    "tests": ["T3"]
+                  }
                 }
               },
               "acceptedWhen": {
                 "field": "ParametersInCacheKeyAndForwardedToOrigin.HeadersConfig.HeaderBehavior",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                      "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
-                },
-                "is": ["whitelist"]
+                "is": ["whitelist"],
+                "claims": {
+                  "onlyWhen": {
+                    "statement": "CreateCachePolicy and UpdateCachePolicy refused names with HeaderBehavior none or all.",
+                    "tests": ["T32"]
+                  }
+                }
               }
             }
           ],
@@ -1584,14 +1368,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                    "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateCachePolicy without HeadersConfig was refused with MalformedXML.",
+                  "tests": ["T21"]
+                }
               }
             },
             {
@@ -1600,14 +1381,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                    "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateCachePolicy without HeadersConfig was refused with MalformedXML.",
+                  "tests": ["T21"]
+                }
               }
             }
           ],
@@ -1650,14 +1428,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "CreateCachePolicy without CookieBehavior was refused with MalformedXML.",
+                      "tests": ["T21"]
+                    }
                   }
                 },
                 {
@@ -1666,14 +1441,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "UpdateCachePolicy without CookieBehavior was refused with MalformedXML.",
+                      "tests": ["T21"]
+                    }
                   }
                 }
               ],
@@ -1686,24 +1458,18 @@
                     "message": "1 validation error detected: Value '{value}' at '{path}' failed to satisfy constraint: Member must satisfy enum value set: [{values}]"
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                          "name": "CreateCachePolicy and UpdateCachePolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                        "tests": ["T23"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "enum": {
+                      "statement": "A CookieBehavior outside the enum was refused with MalformedXML that named the allowed values.",
+                      "tests": ["T23"]
+                    }
                   }
                 },
                 {
@@ -1717,38 +1483,29 @@
                     "kind": "invalid input",
                     "message": "The parameter CookieBehavior is invalid for policy with caching disabled."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                        "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse a header, cookie or query string behaviour other than none with InvalidArgument",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                          "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse a header, cookie or query string behaviour other than none with InvalidArgument",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                        "tests": ["T24"]
+                      }
+                    }
+                  },
+                  "claims": {
+                    "disabled": {
+                      "statement": "With every TTL 0, a CookieBehavior other than none was refused with InvalidArgument.",
+                      "tests": ["T24"]
                     }
                   }
                 }
               ],
               "notes": [],
               "preservesVariantsOnRead": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/variants.test.ts",
-                      "name": "GetCachePolicy, GetCachePolicyConfig and ListCachePolicies preserve each behaviour and its list of names",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "preserved": {
+                    "statement": "GetCachePolicy, GetCachePolicyConfig and ListCachePolicies preserved each CookieBehavior and its list of names.",
+                    "tests": ["T25"]
+                  }
                 }
               }
             },
@@ -1790,24 +1547,18 @@
                         "message": "The specified quantity of Cookies ({Quantity}) does not match the actual quantity supplied ({count})."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a Quantity of Headers, Cookies or QueryStrings that isn't the number of Items with InconsistentQuantities",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T26"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a Quantity of Headers, Cookies or QueryStrings that isn't the number of Items with InconsistentQuantities",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "mismatch": {
+                          "statement": "A Cookies Quantity that isn't the number of Items was refused with InconsistentQuantities.",
+                          "tests": ["T26"]
+                        }
                       }
                     }
                   ],
@@ -1819,14 +1570,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy require Quantity in each list of names",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "required": {
+                          "statement": "CreateCachePolicy without Quantity in Cookies was refused with MalformedXML.",
+                          "tests": ["T27"]
+                        }
                       }
                     },
                     {
@@ -1835,14 +1583,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy require Quantity in each list of names",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "required": {
+                          "statement": "UpdateCachePolicy without Quantity in Cookies was refused with MalformedXML.",
+                          "tests": ["T27"]
+                        }
                       }
                     }
                   ]
@@ -1871,24 +1616,18 @@
                         "message": "The parameter Cookies is invalid. {name} contains illegal characters."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "illegal": {
+                          "statement": "A name with a space in Cookies was refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -1899,24 +1638,18 @@
                         "message": "The parameter cookie name is too small or empty."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "empty": {
+                          "statement": "An empty name in Cookies was refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -1927,24 +1660,18 @@
                         "message": "The parameter cookie name is too big."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "long": {
+                          "statement": "A name of 128 characters was accepted in Cookies, and a longer one refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -1955,27 +1682,39 @@
                         "message": "The parameter Cookies contains items which are too long or too many."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy allow 1024 characters per list including one extra per name, even when the lists together exceed 1024",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ],
-                          "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
+                        "claims": {
+                          "documented": {
+                            "statement": "The developer guide gives a total combined length of 1024 for all query string, header and cookie names in a cache policy.",
+                            "provider": ["S5"]
+                          },
+                          "perList": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy refused a list of 1025 characters, counting an extra character per name, and accepted 4 names of 128 characters in each of the three lists together.",
+                            "tests": ["T29"]
+                          }
+                        },
+                        "conflicts": [
+                          {
+                            "between": ["documented", "perList"],
+                            "reason": "The guide gives one total for the three lists, but each list was allowed 1024 on its own."
+                          }
+                        ]
+                      },
+                      "claims": {
+                        "documented": {
+                          "statement": "The developer guide gives a total combined length of 1024 for all query string, header and cookie names in a cache policy.",
+                          "provider": ["S5"]
+                        },
+                        "perList": {
+                          "statement": "CreateCachePolicy and UpdateCachePolicy refused a list of 1025 characters, counting an extra character per name, and accepted 4 names of 128 characters in each of the three lists together.",
+                          "tests": ["T29"]
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy allow 1024 characters per list including one extra per name, even when the lists together exceed 1024",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ],
-                        "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
-                      }
+                      "conflicts": [
+                        {
+                          "between": ["documented", "perList"],
+                          "reason": "The guide gives one total for the three lists, but each list was allowed 1024 on its own."
+                        }
+                      ]
                     },
                     {
                       "valueOrPattern": "an empty list",
@@ -1988,24 +1727,18 @@
                         "kind": "invalid input",
                         "message": "The parameter Cookies needs to have at least one item when CookieBehavior is {value}."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
-                      },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T30"]
+                          }
+                        }
+                      },
+                      "claims": {
+                        "emptyList": {
+                          "statement": "whitelist or allExcept with an empty list of cookies was refused with InvalidArgument.",
+                          "tests": ["T30"]
                         }
                       }
                     }
@@ -2014,14 +1747,15 @@
                     {
                       "behaviour": "The reads don't keep the order of the names in the request: they can return them in another order, which isn't sorted either. A caller compares the lists as sets. Names that differ only in letter case are separate entries, and both are kept.",
                       "status": "verified",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "the reads may return the names of headers, cookies and query strings in another order than the request's, and keep names that differ only in letter case",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "order": {
+                          "statement": "The reads could return the names of cookies in another order than the request's.",
+                          "tests": ["T31"]
+                        },
+                        "case": {
+                          "statement": "Names that differed only in letter case were both kept.",
+                          "tests": ["T31"]
+                        }
                       }
                     }
                   ]
@@ -2035,14 +1769,11 @@
                   "kind": "invalid input",
                   "message": "The parameter Cookies needs to be provided when CookieBehavior is {value}."
                 },
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                      "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "required": {
+                    "statement": "whitelist or allExcept without the list of cookies was refused with InvalidArgument.",
+                    "tests": ["T30"]
+                  }
                 }
               },
               "rejectedInputs": [
@@ -2058,65 +1789,50 @@
                     "message": "The parameter Cookies must be empty for provided CookieBehavior value."
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                          "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused them.",
+                        "tests": ["T32"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "notAllowed": {
+                      "statement": "Names with CookieBehavior none or all were refused with InvalidArgument.",
+                      "tests": ["T32"]
+                    }
                   }
                 }
               ],
               "readWhenNeverSet": {
                 "omitted": true,
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-                      "name": "a policy created with only Name and MinTTL gets DefaultTTL 86400, MaxTTL 31536000, every behaviour none and both Accept-Encoding flags false, and the reads leave out Comment and the lists of names",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "omitted": {
+                    "statement": "A policy created with only Name and MinTTL was read without the list of cookies.",
+                    "tests": ["T15"]
+                  }
                 }
               },
               "notes": [],
               "clearedBy": ["UpdateCachePolicy"],
               "clearRequest": {
                 "omit": true,
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-                      "name": "UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "omit": {
+                    "statement": "After an update sent CookieBehavior none without Cookies, the config read back had no list of cookies.",
+                    "tests": ["T3"]
+                  }
                 }
               },
               "acceptedWhen": {
                 "field": "ParametersInCacheKeyAndForwardedToOrigin.CookiesConfig.CookieBehavior",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                      "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
-                },
-                "is": ["whitelist", "allExcept"]
+                "is": ["whitelist", "allExcept"],
+                "claims": {
+                  "onlyWhen": {
+                    "statement": "CreateCachePolicy and UpdateCachePolicy refused names with CookieBehavior none or all.",
+                    "tests": ["T32"]
+                  }
+                }
               }
             }
           ],
@@ -2127,14 +1843,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                    "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateCachePolicy without CookiesConfig was refused with MalformedXML.",
+                  "tests": ["T21"]
+                }
               }
             },
             {
@@ -2143,14 +1856,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                    "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateCachePolicy without CookiesConfig was refused with MalformedXML.",
+                  "tests": ["T21"]
+                }
               }
             }
           ],
@@ -2193,14 +1903,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "CreateCachePolicy without QueryStringBehavior was refused with MalformedXML.",
+                      "tests": ["T21"]
+                    }
                   }
                 },
                 {
@@ -2209,14 +1916,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "UpdateCachePolicy without QueryStringBehavior was refused with MalformedXML.",
+                      "tests": ["T21"]
+                    }
                   }
                 }
               ],
@@ -2229,24 +1933,18 @@
                     "message": "1 validation error detected: Value '{value}' at '{path}' failed to satisfy constraint: Member must satisfy enum value set: [{values}]"
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                          "name": "CreateCachePolicy and UpdateCachePolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                        "tests": ["T23"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "enum": {
+                      "statement": "A QueryStringBehavior outside the enum was refused with MalformedXML that named the allowed values.",
+                      "tests": ["T23"]
+                    }
                   }
                 },
                 {
@@ -2260,38 +1958,29 @@
                     "kind": "invalid input",
                     "message": "The parameter QueryStringBehavior is invalid for policy with caching disabled."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                        "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse a header, cookie or query string behaviour other than none with InvalidArgument",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-                          "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse a header, cookie or query string behaviour other than none with InvalidArgument",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                        "tests": ["T24"]
+                      }
+                    }
+                  },
+                  "claims": {
+                    "disabled": {
+                      "statement": "With every TTL 0, a QueryStringBehavior other than none was refused with InvalidArgument.",
+                      "tests": ["T24"]
                     }
                   }
                 }
               ],
               "notes": [],
               "preservesVariantsOnRead": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/variants.test.ts",
-                      "name": "GetCachePolicy, GetCachePolicyConfig and ListCachePolicies preserve each behaviour and its list of names",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "preserved": {
+                    "statement": "GetCachePolicy, GetCachePolicyConfig and ListCachePolicies preserved each QueryStringBehavior and its list of names.",
+                    "tests": ["T25"]
+                  }
                 }
               }
             },
@@ -2333,24 +2022,18 @@
                         "message": "The specified quantity of QueryStrings ({Quantity}) does not match the actual quantity supplied ({count})."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a Quantity of Headers, Cookies or QueryStrings that isn't the number of Items with InconsistentQuantities",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T26"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a Quantity of Headers, Cookies or QueryStrings that isn't the number of Items with InconsistentQuantities",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "mismatch": {
+                          "statement": "A QueryStrings Quantity that isn't the number of Items was refused with InconsistentQuantities.",
+                          "tests": ["T26"]
+                        }
                       }
                     }
                   ],
@@ -2362,14 +2045,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy require Quantity in each list of names",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "required": {
+                          "statement": "CreateCachePolicy without Quantity in QueryStrings was refused with MalformedXML.",
+                          "tests": ["T27"]
+                        }
                       }
                     },
                     {
@@ -2378,14 +2058,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy require Quantity in each list of names",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "required": {
+                          "statement": "UpdateCachePolicy without Quantity in QueryStrings was refused with MalformedXML.",
+                          "tests": ["T27"]
+                        }
                       }
                     }
                   ]
@@ -2414,24 +2091,18 @@
                         "message": "The parameter QueryStrings contains illegal characters."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "illegal": {
+                          "statement": "A name with a space in QueryStrings was refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -2442,24 +2113,18 @@
                         "message": "The parameter QueryStrings is too small or empty."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "empty": {
+                          "statement": "An empty name in QueryStrings was refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -2470,24 +2135,18 @@
                         "message": "The parameter QueryStrings is too big."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T28"]
+                          }
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "long": {
+                          "statement": "A name of 128 characters was accepted in QueryStrings, and a longer one refused with InvalidArgument.",
+                          "tests": ["T28"]
+                        }
                       }
                     },
                     {
@@ -2498,27 +2157,39 @@
                         "message": "The parameter QueryStrings contains items which are too long or too many."
                       },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy allow 1024 characters per list including one extra per name, even when the lists together exceed 1024",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ],
-                          "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
+                        "claims": {
+                          "documented": {
+                            "statement": "The developer guide gives a total combined length of 1024 for all query string, header and cookie names in a cache policy.",
+                            "provider": ["S5"]
+                          },
+                          "perList": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy refused a list of 1025 characters, counting an extra character per name, and accepted 4 names of 128 characters in each of the three lists together.",
+                            "tests": ["T29"]
+                          }
+                        },
+                        "conflicts": [
+                          {
+                            "between": ["documented", "perList"],
+                            "reason": "The guide gives one total for the three lists, but each list was allowed 1024 on its own."
+                          }
+                        ]
+                      },
+                      "claims": {
+                        "documented": {
+                          "statement": "The developer guide gives a total combined length of 1024 for all query string, header and cookie names in a cache policy.",
+                          "provider": ["S5"]
+                        },
+                        "perList": {
+                          "statement": "CreateCachePolicy and UpdateCachePolicy refused a list of 1025 characters, counting an extra character per name, and accepted 4 names of 128 characters in each of the three lists together.",
+                          "tests": ["T29"]
                         }
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy allow 1024 characters per list including one extra per name, even when the lists together exceed 1024",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ],
-                        "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
-                      }
+                      "conflicts": [
+                        {
+                          "between": ["documented", "perList"],
+                          "reason": "The guide gives one total for the three lists, but each list was allowed 1024 on its own."
+                        }
+                      ]
                     },
                     {
                       "valueOrPattern": "an empty list",
@@ -2531,24 +2202,18 @@
                         "kind": "invalid input",
                         "message": "The parameter QueryStrings needs to have at least one item when QueryStringBehavior is {value}."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
-                      },
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                              "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateCachePolicy and UpdateCachePolicy each refused it.",
+                            "tests": ["T30"]
+                          }
+                        }
+                      },
+                      "claims": {
+                        "emptyList": {
+                          "statement": "whitelist or allExcept with an empty list of query strings was refused with InvalidArgument.",
+                          "tests": ["T30"]
                         }
                       }
                     }
@@ -2557,14 +2222,15 @@
                     {
                       "behaviour": "The reads don't keep the order of the names in the request: they can return them in another order, which isn't sorted either. A caller compares the lists as sets. Names that differ only in letter case are separate entries, and both are kept.",
                       "status": "verified",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                            "name": "the reads may return the names of headers, cookies and query strings in another order than the request's, and keep names that differ only in letter case",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "order": {
+                          "statement": "The reads could return the names of query strings in another order than the request's.",
+                          "tests": ["T31"]
+                        },
+                        "case": {
+                          "statement": "Names that differed only in letter case were both kept.",
+                          "tests": ["T31"]
+                        }
                       }
                     }
                   ]
@@ -2578,14 +2244,11 @@
                   "kind": "invalid input",
                   "message": "The parameter QueryStrings needs to be provided when QueryStringBehavior is {value}."
                 },
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                      "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "required": {
+                    "statement": "whitelist or allExcept without the list of query strings was refused with InvalidArgument.",
+                    "tests": ["T30"]
+                  }
                 }
               },
               "rejectedInputs": [
@@ -2601,65 +2264,50 @@
                     "message": "The parameter QueryStrings must be empty for provided QueryStringBehavior value."
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                          "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateCachePolicy and UpdateCachePolicy each refused them.",
+                        "tests": ["T32"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                        "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "notAllowed": {
+                      "statement": "Names with QueryStringBehavior none or all were refused with InvalidArgument.",
+                      "tests": ["T32"]
+                    }
                   }
                 }
               ],
               "readWhenNeverSet": {
                 "omitted": true,
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-                      "name": "a policy created with only Name and MinTTL gets DefaultTTL 86400, MaxTTL 31536000, every behaviour none and both Accept-Encoding flags false, and the reads leave out Comment and the lists of names",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "omitted": {
+                    "statement": "A policy created with only Name and MinTTL was read without the list of query strings.",
+                    "tests": ["T15"]
+                  }
                 }
               },
               "notes": [],
               "clearedBy": ["UpdateCachePolicy"],
               "clearRequest": {
                 "omit": true,
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-                      "name": "UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "omit": {
+                    "statement": "After an update sent QueryStringBehavior none without QueryStrings, the config read back had no list of query strings.",
+                    "tests": ["T3"]
+                  }
                 }
               },
               "acceptedWhen": {
                 "field": "ParametersInCacheKeyAndForwardedToOrigin.QueryStringsConfig.QueryStringBehavior",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-                      "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
-                },
-                "is": ["whitelist", "allExcept"]
+                "is": ["whitelist", "allExcept"],
+                "claims": {
+                  "onlyWhen": {
+                    "statement": "CreateCachePolicy and UpdateCachePolicy refused names with QueryStringBehavior none or all.",
+                    "tests": ["T32"]
+                  }
+                }
               }
             }
           ],
@@ -2670,14 +2318,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                    "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateCachePolicy without QueryStringsConfig was refused with MalformedXML.",
+                  "tests": ["T21"]
+                }
               }
             },
             {
@@ -2686,14 +2331,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                    "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateCachePolicy without QueryStringsConfig was refused with MalformedXML.",
+                  "tests": ["T21"]
+                }
               }
             }
           ],
@@ -2708,27 +2350,21 @@
             "kind": "invalid input",
             "message": "The parameter ParametersInCacheKeyAndForwardedToOrigin is required."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "UpdateCachePolicy without DefaultTTL, MaxTTL or ParametersInCacheKeyAndForwardedToOrigin is refused with InvalidArgument 'The parameter {name} is required.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateCachePolicy without ParametersInCacheKeyAndForwardedToOrigin was refused with 'The parameter ParametersInCacheKeyAndForwardedToOrigin is required.'",
+              "tests": ["T19"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "value": "{\"EnableAcceptEncodingGzip\": false, \"HeadersConfig\": {\"HeaderBehavior\": \"none\"}, \"CookiesConfig\": {\"CookieBehavior\": \"none\"}, \"QueryStringsConfig\": {\"QueryStringBehavior\": \"none\"}, \"EnableAcceptEncodingBrotli\": false}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-              "name": "a policy created with only Name and MinTTL gets DefaultTTL 86400, MaxTTL 31536000, every behaviour none and both Accept-Encoding flags false, and the reads leave out Comment and the lists of names",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "defaults": {
+            "statement": "A policy created with only Name and MinTTL got every behaviour none and both Accept-Encoding flags false.",
+            "tests": ["T15"]
+          }
         }
       },
       "notes": []
@@ -2807,36 +2443,32 @@
         }
       ],
       "permission": "cloudfront:CreateCachePolicy",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CreateCachePolicy.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-            "name": "CreateCachePolicy returns the new policy with its Id, LastModifiedTime, config, ETag and Location, and GetCachePolicy and GetCachePolicyConfig return the same config and ETag at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "The JS SDK doesn't check the request against the API model. CloudFront checks it and refuses a request without a member that the model requires with MalformedXML.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy without Name or MinTTL are sent by the SDK and refused with MalformedXML",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-                "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "members": {
+              "statement": "CloudFront refused a request without Name or MinTTL, which the SDK sent, with MalformedXML.",
+              "tests": ["T8"]
+            },
+            "nested": {
+              "statement": "CreateCachePolicy refused a ParametersInCacheKeyAndForwardedToOrigin without EnableAcceptEncodingGzip, a *Config or its behaviour with MalformedXML.",
+              "tests": ["T21"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "documented": {
+          "statement": "The API reference documents CreateCachePolicy.",
+          "provider": ["S6"]
+        },
+        "observed": {
+          "statement": "CreateCachePolicy returned the new policy with its Id, LastModifiedTime, config, ETag and Location.",
+          "tests": ["T33"]
+        }
+      }
     },
     {
       "name": "GetCachePolicy",
@@ -2891,25 +2523,22 @@
           "kind": "not found",
           "message": "The specified cache policy does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
-              "name": "GetCachePolicy, GetCachePolicyConfig, UpdateCachePolicy and DeleteCachePolicy of an Id that doesn't exist give NoSuchCachePolicy 404",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetCachePolicy of an Id that doesn't exist gave NoSuchCachePolicy 404.",
+            "tests": ["T34"]
+          }
         }
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_GetCachePolicy.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-            "name": "CreateCachePolicy returns the new policy with its Id, LastModifiedTime, config, ETag and Location, and GetCachePolicy and GetCachePolicyConfig return the same config and ETag at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference documents GetCachePolicy.",
+          "provider": ["S7"]
+        },
+        "observed": {
+          "statement": "GetCachePolicy returned the config and ETag of a new policy at once.",
+          "tests": ["T33"]
+        }
       }
     },
     {
@@ -2957,25 +2586,22 @@
           "kind": "not found",
           "message": "The specified cache policy does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
-              "name": "GetCachePolicy, GetCachePolicyConfig, UpdateCachePolicy and DeleteCachePolicy of an Id that doesn't exist give NoSuchCachePolicy 404",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetCachePolicyConfig of an Id that doesn't exist gave NoSuchCachePolicy 404.",
+            "tests": ["T34"]
+          }
         }
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_GetCachePolicyConfig.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-            "name": "CreateCachePolicy returns the new policy with its Id, LastModifiedTime, config, ETag and Location, and GetCachePolicy and GetCachePolicyConfig return the same config and ETag at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference documents GetCachePolicyConfig.",
+          "provider": ["S8"]
+        },
+        "observed": {
+          "statement": "GetCachePolicyConfig returned the config and ETag of a new policy at once.",
+          "tests": ["T33"]
+        }
       }
     },
     {
@@ -3059,33 +2685,29 @@
           "kind": "not found",
           "message": "The specified cache policy does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
-              "name": "GetCachePolicy, GetCachePolicyConfig, UpdateCachePolicy and DeleteCachePolicy of an Id that doesn't exist give NoSuchCachePolicy 404",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "UpdateCachePolicy of an Id that doesn't exist gave NoSuchCachePolicy 404.",
+            "tests": ["T34"]
+          }
         }
       },
       "onOmittedFields": "kept",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateCachePolicy.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-            "name": "UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-            "name": "UpdateCachePolicy without Comment or EnableAcceptEncodingBrotli keeps their values",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "notes": []
+      "notes": [],
+      "claims": {
+        "documented": {
+          "statement": "The API reference documents UpdateCachePolicy.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "UpdateCachePolicy replaced the name, TTLs and parameters and returned the new policy.",
+          "tests": ["T3"]
+        },
+        "kept": {
+          "statement": "UpdateCachePolicy without Comment or EnableAcceptEncodingBrotli kept their values.",
+          "tests": ["T35"]
+        }
+      }
     },
     {
       "name": "DeleteCachePolicy",
@@ -3107,30 +2729,26 @@
           "kind": "not found",
           "message": "The specified cache policy does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
-              "name": "GetCachePolicy, GetCachePolicyConfig, UpdateCachePolicy and DeleteCachePolicy of an Id that doesn't exist give NoSuchCachePolicy 404",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
-              "name": "DeleteCachePolicy deletes the policy at once: GetCachePolicy then gives NoSuchCachePolicy, ListCachePolicies leaves it out, and a second DeleteCachePolicy gives NoSuchCachePolicy",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "DeleteCachePolicy of an Id that doesn't exist gave NoSuchCachePolicy 404.",
+            "tests": ["T34"]
+          },
+          "again": {
+            "statement": "A second DeleteCachePolicy of a deleted policy gave NoSuchCachePolicy.",
+            "tests": ["T36"]
+          }
         }
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_DeleteCachePolicy.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
-            "name": "DeleteCachePolicy deletes the policy at once: GetCachePolicy then gives NoSuchCachePolicy, ListCachePolicies leaves it out, and a second DeleteCachePolicy gives NoSuchCachePolicy",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference documents DeleteCachePolicy.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "DeleteCachePolicy deleted the policy at once.",
+          "tests": ["T36"]
+        }
       }
     },
     {
@@ -3215,20 +2833,19 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListCachePolicies",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_ListCachePolicies.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
-            "name": "ListCachePolicies with Type custom lists the account's policy with Type custom and its config, without an ETag, also after an update, and with Type managed lists only managed policies",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
-            "name": "ListCachePolicies pages with MaxItems and Marker, gives NextMarker only when there are more, and answers a MaxItems above 100 with MaxItems 100",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference documents ListCachePolicies.",
+          "provider": ["S11"]
+        },
+        "observed": {
+          "statement": "ListCachePolicies listed the account's custom policy with Type custom and its config, without an ETag.",
+          "tests": ["T2"]
+        },
+        "pages": {
+          "statement": "ListCachePolicies paged with MaxItems and Marker, gave NextMarker only when there were more, and answered a MaxItems above 100 with 100.",
+          "tests": ["T37"]
+        }
       }
     }
   ],
@@ -3248,26 +2865,20 @@
           "kind": "already exists",
           "message": "Another cache policy with the same name already exists within the aws account."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-              "name": "CreateCachePolicy with the name of an existing policy is refused with CachePolicyAlreadyExists 409, with the same config or another one",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "CreateCachePolicy with an existing policy's name was refused with CachePolicyAlreadyExists, with the same config or another one.",
+            "tests": ["T1"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
-              "name": "CreateCachePolicy returns the new policy with its Id, LastModifiedTime, config, ETag and Location, and GetCachePolicy and GetCachePolicyConfig return the same config and ETag at once",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetCachePolicy and GetCachePolicyConfig returned a new policy at once.",
+            "tests": ["T33"]
+          }
         }
       },
       "notes": []
@@ -3290,14 +2901,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
-              "name": "UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetCachePolicy returned the updated policy at once.",
+            "tests": ["T3"]
+          }
         }
       },
       "notes": []
@@ -3311,28 +2919,22 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
-              "name": "DeleteCachePolicy deletes the policy at once: GetCachePolicy then gives NoSuchCachePolicy, ListCachePolicies leaves it out, and a second DeleteCachePolicy gives NoSuchCachePolicy",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "Right after DeleteCachePolicy, GetCachePolicy gave NoSuchCachePolicy and ListCachePolicies left the policy out.",
+            "tests": ["T36"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "DeleteCachePolicy refuses a policy that a distribution's cache behavior uses with CachePolicyInUse, even when the distribution is disabled. UpdateCachePolicy still changes a policy in use. Once the distribution is deleted, DeleteCachePolicy succeeds.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/cache-policy/in-use.slow.test.ts",
-                "name": "DeleteCachePolicy of a policy that a distribution uses is refused with CachePolicyInUse 409, and succeeds once the distribution is deleted",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "inUse": {
+              "statement": "DeleteCachePolicy of a policy that a distribution used was refused with CachePolicyInUse, and succeeded once the distribution was deleted.",
+              "tests": ["T38"]
+            }
           }
         }
       ]
@@ -3353,27 +2955,24 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/permission.test.ts",
-              "name": "a user without CloudFront permissions is refused each call with AccessDenied 403",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "listed": {
+            "statement": "The API model lists AccessDenied for the six cache policy calls.",
+            "provider": ["S12"]
+          },
+          "observed": {
+            "statement": "A user without CloudFront permissions was refused each call with AccessDenied.",
+            "tests": ["T39"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/permission.test.ts",
-            "name": "a user without CloudFront permissions is refused each call with AccessDenied 403",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "message": "User: {arn} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action"
+      "message": "User: {arn} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
+      "claims": {
+        "observed": {
+          "statement": "A user without CloudFront permissions was refused each call with AccessDenied 403.",
+          "tests": ["T39"]
+        }
+      }
     },
     {
       "code": "CachePolicyAlreadyExists",
@@ -3381,35 +2980,27 @@
       "status": 409,
       "calls": ["CreateCachePolicy", "UpdateCachePolicy"],
       "message": "Another cache policy with the same name already exists within the aws account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-            "name": "CreateCachePolicy with the name of an existing policy is refused with CachePolicyAlreadyExists 409, with the same config or another one",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-            "name": "UpdateCachePolicy that renames a policy to the name of another is refused with CachePolicyAlreadyExists 409 and changes nothing",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-              "name": "CreateCachePolicy with the name of an existing policy is refused with CachePolicyAlreadyExists 409, with the same config or another one",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-              "name": "UpdateCachePolicy that renames a policy to the name of another is refused with CachePolicyAlreadyExists 409 and changes nothing",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "create": {
+            "statement": "Creates refused with CachePolicyAlreadyExists used a name already in use.",
+            "tests": ["T1"]
+          },
+          "rename": {
+            "statement": "A rename refused with CachePolicyAlreadyExists changed nothing.",
+            "tests": ["T12"]
+          }
+        }
+      },
+      "claims": {
+        "create": {
+          "statement": "CreateCachePolicy with a name in use was refused with CachePolicyAlreadyExists, status 409.",
+          "tests": ["T1"]
+        },
+        "rename": {
+          "statement": "UpdateCachePolicy that renamed a policy to another's name was refused with CachePolicyAlreadyExists.",
+          "tests": ["T12"]
         }
       }
     },
@@ -3419,14 +3010,11 @@
       "status": 400,
       "calls": ["CreateCachePolicy", "UpdateCachePolicy"],
       "message": "The specified quantity of {list} ({quantity}) does not match the actual quantity supplied ({count}).",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy refuse a Quantity of Headers, Cookies or QueryStrings that isn't the number of Items with InconsistentQuantities",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateCachePolicy and UpdateCachePolicy refused a mismatched Quantity with InconsistentQuantities.",
+          "tests": ["T26"]
+        }
       }
     },
     {
@@ -3434,29 +3022,23 @@
       "kind": "invalid input",
       "status": 400,
       "calls": ["CreateCachePolicy", "UpdateCachePolicy", "ListCachePolicies"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy with a name that has a space or a dot are refused with InvalidArgument, and A-Z, a-z, 0-9, - and _ are accepted",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy refuse TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
-            "name": "ListCachePolicies refuses a negative MaxItems with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "name": {
+          "statement": "A name with a space or a dot was refused with InvalidArgument.",
+          "tests": ["T9"]
+        },
+        "ttl": {
+          "statement": "TTLs out of order were refused with InvalidArgument.",
+          "tests": ["T17"]
+        },
+        "lists": {
+          "statement": "whitelist or allExcept without names was refused with InvalidArgument.",
+          "tests": ["T30"]
+        },
+        "maxItems": {
+          "statement": "ListCachePolicies refused a negative MaxItems with InvalidArgument.",
+          "tests": ["T40"]
+        }
       }
     },
     {
@@ -3465,29 +3047,23 @@
       "status": 400,
       "calls": ["CreateCachePolicy", "UpdateCachePolicy", "ListCachePolicies"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy without Name or MinTTL are sent by the SDK and refused with MalformedXML",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
-            "name": "ListCachePolicies refuses an unknown Type with MalformedXML",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy require Quantity in each list of names",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "members": {
+          "statement": "A request without Name or MinTTL was refused with MalformedXML.",
+          "tests": ["T8"]
+        },
+        "enum": {
+          "statement": "A behaviour outside the enum was refused with MalformedXML.",
+          "tests": ["T23"]
+        },
+        "type": {
+          "statement": "ListCachePolicies refused an unknown Type with MalformedXML.",
+          "tests": ["T41"]
+        },
+        "quantity": {
+          "statement": "A list of names without Quantity was refused with MalformedXML.",
+          "tests": ["T27"]
+        }
       }
     },
     {
@@ -3495,8 +3071,11 @@
       "kind": "quota",
       "status": 400,
       "calls": ["CreateCachePolicy"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "listed": {
+          "statement": "The API model lists TooManyCachePolicies for CreateCachePolicy.",
+          "provider": ["S13"]
+        }
       }
     },
     {
@@ -3505,14 +3084,11 @@
       "status": 400,
       "calls": ["CreateCachePolicy", "UpdateCachePolicy"],
       "message": "Your request contains more headers in the Cache Policy than are allowed.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy accept 10 headers, cookies or query strings and refuse 11 with TooMany*InCachePolicy",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateCachePolicy and UpdateCachePolicy accepted 10 headers and refused 11 with TooManyHeadersInCachePolicy.",
+          "tests": ["T42"]
+        }
       }
     },
     {
@@ -3521,14 +3097,11 @@
       "status": 400,
       "calls": ["CreateCachePolicy", "UpdateCachePolicy"],
       "message": "Your request contains more cookies in the Cache Policy than are allowed.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy accept 10 headers, cookies or query strings and refuse 11 with TooMany*InCachePolicy",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateCachePolicy and UpdateCachePolicy accepted 10 cookies and refused 11 with TooManyCookiesInCachePolicy.",
+          "tests": ["T42"]
+        }
       }
     },
     {
@@ -3537,14 +3110,11 @@
       "status": 400,
       "calls": ["CreateCachePolicy", "UpdateCachePolicy"],
       "message": "Your request contains more query strings in the Cache Policy than are allowed.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy accept 10 headers, cookies or query strings and refuse 11 with TooMany*InCachePolicy",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateCachePolicy and UpdateCachePolicy accepted 10 query strings and refused 11 with TooManyQueryStringsInCachePolicy.",
+          "tests": ["T42"]
+        }
       }
     },
     {
@@ -3554,14 +3124,11 @@
       "calls": ["DeleteCachePolicy"],
       "reason": "A cache behavior of a distribution uses the policy.",
       "message": "The specified cache policy is currently associated with a cache behavior. Please disassociate the policy before deleting.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/in-use.slow.test.ts",
-            "name": "DeleteCachePolicy of a policy that a distribution uses is refused with CachePolicyInUse 409, and succeeds once the distribution is deleted",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "DeleteCachePolicy of a policy that a distribution used was refused with CachePolicyInUse 409.",
+          "tests": ["T38"]
+        }
       }
     },
     {
@@ -3571,14 +3138,11 @@
       "calls": ["DeleteCachePolicy"],
       "reason": "The policy is a managed policy.",
       "message": "The request failed because delete is not allowed for this policy.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/managed.test.ts",
-            "name": "a managed policy, which GetCachePolicy returns like a custom one, is refused UpdateCachePolicy with IllegalUpdate and DeleteCachePolicy with IllegalDelete",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "DeleteCachePolicy of a managed policy was refused with IllegalDelete.",
+          "tests": ["T7"]
+        }
       }
     },
     {
@@ -3588,14 +3152,11 @@
       "calls": ["UpdateCachePolicy"],
       "reason": "The policy is a managed policy.",
       "message": "The request failed because update is not allowed for this policy.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/managed.test.ts",
-            "name": "a managed policy, which GetCachePolicy returns like a custom one, is refused UpdateCachePolicy with IllegalUpdate and DeleteCachePolicy with IllegalDelete",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdateCachePolicy of a managed policy was refused with IllegalUpdate.",
+          "tests": ["T7"]
+        }
       }
     },
     {
@@ -3604,25 +3165,19 @@
       "status": 400,
       "calls": ["UpdateCachePolicy", "DeleteCachePolicy"],
       "message": "The If-Match version is missing or not valid for the resource.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-            "name": "UpdateCachePolicy and DeleteCachePolicy without If-Match, or with one that is no version of the policy, are refused with InvalidIfMatchVersion 400 and change nothing",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-              "name": "UpdateCachePolicy and DeleteCachePolicy without If-Match, or with one that is no version of the policy, are refused with InvalidIfMatchVersion 400 and change nothing",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "Calls refused with InvalidIfMatchVersion changed nothing.",
+            "tests": ["T4"]
+          }
+        }
+      },
+      "claims": {
+        "observed": {
+          "statement": "UpdateCachePolicy and DeleteCachePolicy without a valid If-Match were refused with InvalidIfMatchVersion 400.",
+          "tests": ["T4"]
         }
       }
     },
@@ -3633,25 +3188,19 @@
       "calls": ["UpdateCachePolicy", "DeleteCachePolicy"],
       "reason": "The `If-Match` is the ETag of an earlier version of the policy.",
       "message": "The request failed because it didn't meet the preconditions for this operation.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-            "name": "UpdateCachePolicy and DeleteCachePolicy with the ETag of an earlier version are refused with PreconditionFailed 412 and change nothing",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
-              "name": "UpdateCachePolicy and DeleteCachePolicy with the ETag of an earlier version are refused with PreconditionFailed 412 and change nothing",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "Calls refused with PreconditionFailed changed nothing.",
+            "tests": ["T5"]
+          }
+        }
+      },
+      "claims": {
+        "observed": {
+          "statement": "UpdateCachePolicy and DeleteCachePolicy with an earlier ETag were refused with PreconditionFailed 412.",
+          "tests": ["T5"]
         }
       }
     },
@@ -3666,14 +3215,11 @@
         "DeleteCachePolicy"
       ],
       "message": "The specified cache policy does not exist.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
-            "name": "GetCachePolicy, GetCachePolicyConfig, UpdateCachePolicy and DeleteCachePolicy of an Id that doesn't exist give NoSuchCachePolicy 404",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "GetCachePolicy, GetCachePolicyConfig, UpdateCachePolicy and DeleteCachePolicy of an unknown Id gave NoSuchCachePolicy 404.",
+          "tests": ["T34"]
+        }
       }
     },
     {
@@ -3682,14 +3228,11 @@
       "status": 404,
       "calls": ["ListCachePolicies"],
       "message": "The request contains an invalid cache policy marker.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
-            "name": "ListCachePolicies with a Marker that isn't a policy's Id gives NoSuchCachePolicy 404 'The request contains an invalid cache policy marker.'",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "ListCachePolicies with a Marker that isn't a policy's Id gave NoSuchCachePolicy 404 'The request contains an invalid cache policy marker.'",
+          "tests": ["T43"]
+        }
       }
     },
     {
@@ -3718,15 +3261,15 @@
         "kind": "quota"
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies",
-        "tests": [
-          {
-            "name": "AWS Service Quotas gives the default limits for cache policies and allows increases",
-            "path": "tests/aws/cloudfront/cache-policy/quotas.test.ts",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a default quota of 20 custom cache policies per account, not counting managed ones, with increases on request.",
+          "provider": ["S14"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas gave the default limits for cache policies and allowed increases.",
+          "tests": ["T44"]
+        }
       }
     },
     {
@@ -3739,20 +3282,19 @@
         "message": "Your request contains more headers in the Cache Policy than are allowed."
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy accept 10 headers, cookies or query strings and refuse 11 with TooMany*InCachePolicy",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "name": "AWS Service Quotas gives the default limits for cache policies and allows increases",
-            "path": "tests/aws/cloudfront/cache-policy/quotas.test.ts",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a default quota of 10 headers per cache policy, with increases on request.",
+          "provider": ["S15"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas gave the default limits for cache policies and allowed increases.",
+          "tests": ["T44"]
+        },
+        "enforced": {
+          "statement": "11 headers were refused with TooManyHeadersInCachePolicy, and 10 were accepted.",
+          "tests": ["T42"]
+        }
       }
     },
     {
@@ -3765,20 +3307,19 @@
         "message": "Your request contains more cookies in the Cache Policy than are allowed."
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy accept 10 headers, cookies or query strings and refuse 11 with TooMany*InCachePolicy",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "name": "AWS Service Quotas gives the default limits for cache policies and allows increases",
-            "path": "tests/aws/cloudfront/cache-policy/quotas.test.ts",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a default quota of 10 cookies per cache policy, with increases on request.",
+          "provider": ["S16"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas gave the default limits for cache policies and allowed increases.",
+          "tests": ["T44"]
+        },
+        "enforced": {
+          "statement": "11 cookies were refused with TooManyCookiesInCachePolicy, and 10 were accepted.",
+          "tests": ["T42"]
+        }
       }
     },
     {
@@ -3791,57 +3332,352 @@
         "message": "Your request contains more query strings in the Cache Policy than are allowed."
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy accept 10 headers, cookies or query strings and refuse 11 with TooMany*InCachePolicy",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "name": "AWS Service Quotas gives the default limits for cache policies and allows increases",
-            "path": "tests/aws/cloudfront/cache-policy/quotas.test.ts",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a default quota of 10 query strings per cache policy, with increases on request.",
+          "provider": ["S17"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas gave the default limits for cache policies and allowed increases.",
+          "tests": ["T44"]
+        },
+        "enforced": {
+          "statement": "11 query strings were refused with TooManyQueryStringsInCachePolicy, and 10 were accepted.",
+          "tests": ["T42"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "characters per list of header, cookie or query string names, counting an extra character per name",
       "max": "1024",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
-            "name": "CreateCachePolicy and UpdateCachePolicy allow 1024 characters per list including one extra per name, even when the lists together exceed 1024",
-            "verifiedAt": "2026-12-14"
-          }
-        ],
-        "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
-      },
       "error": {
         "code": "InvalidArgument",
         "kind": "invalid input",
         "message": "The parameter {list} contains items which are too long or too many."
-      }
+      },
+      "claims": {
+        "documented": {
+          "statement": "The developer guide gives a total combined length of 1024 for all query string, header and cookie names in a cache policy.",
+          "provider": ["S5"]
+        },
+        "perList": {
+          "statement": "CreateCachePolicy and UpdateCachePolicy allowed 1024 characters per list, even when the lists together exceeded 1024.",
+          "tests": ["T29"]
+        }
+      },
+      "conflicts": [
+        {
+          "between": ["documented", "perList"],
+          "reason": "The guide gives one total for the three lists, but each list was allowed 1024 on its own."
+        }
+      ]
     },
     {
       "scope": "resource",
       "measure": "distributions that use the same cache policy",
       "max": "100",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies",
-        "tests": [
-          {
-            "name": "AWS Service Quotas gives the default limits for cache policies and allows increases",
-            "path": "tests/aws/cloudfront/cache-policy/quotas.test.ts",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a quota of 100 distributions per cache policy.",
+          "provider": ["S18"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas gave the default limits for cache policies and allowed increases.",
+          "tests": ["T44"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "GetCachePolicyRequest, Id, required",
+        "S2": "GetCachePolicyConfigRequest, Id, required",
+        "S3": "UpdateCachePolicyRequest, Id, required",
+        "S4": "DeleteCachePolicyRequest, Id, required",
+        "S12": "Cache policy operations, errors, AccessDenied",
+        "S13": "CreateCachePolicy, errors, TooManyCachePolicies"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies",
+      "basis": "specification",
+      "locations": {
+        "S5": "General quotas on policies, total combined length of all query string, header, and cookie names in a cache policy",
+        "S14": "General quotas on policies, custom cache policies per AWS account",
+        "S15": "General quotas on policies, headers per cache policy",
+        "S16": "General quotas on policies, cookies per cache policy",
+        "S17": "General quotas on policies, query strings per cache policy",
+        "S18": "General quotas on policies, distributions associated with the same cache policy"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CreateCachePolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S6": "CreateCachePolicy"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_GetCachePolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S7": "GetCachePolicy"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_GetCachePolicyConfig.html",
+      "basis": "specification",
+      "locations": {
+        "S8": "GetCachePolicyConfig"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateCachePolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S9": "UpdateCachePolicy"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_DeleteCachePolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S10": "DeleteCachePolicy"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_ListCachePolicies.html",
+      "basis": "specification",
+      "locations": {
+        "S11": "ListCachePolicies"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
+      "name": "CreateCachePolicy with the name of an existing policy is refused with CachePolicyAlreadyExists 409, with the same config or another one",
+      "verifiedAt": "2026-12-14"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
+      "name": "ListCachePolicies with Type custom lists the account's policy with Type custom and its config, without an ETag, also after an update, and with Type managed lists only managed policies",
+      "verifiedAt": "2026-12-14"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
+      "name": "UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once",
+      "verifiedAt": "2026-12-14"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
+      "name": "UpdateCachePolicy and DeleteCachePolicy without If-Match, or with one that is no version of the policy, are refused with InvalidIfMatchVersion 400 and change nothing",
+      "verifiedAt": "2026-12-14"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/cache-policy/if-match.test.ts",
+      "name": "UpdateCachePolicy and DeleteCachePolicy with the ETag of an earlier version are refused with PreconditionFailed 412 and change nothing",
+      "verifiedAt": "2026-12-14"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
+      "name": "every new policy gets the same ETag, and UpdateCachePolicy with the current config gives a new ETag and LastModifiedTime",
+      "verifiedAt": "2026-12-14"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/cache-policy/managed.test.ts",
+      "name": "a managed policy, which GetCachePolicy returns like a custom one, is refused UpdateCachePolicy with IllegalUpdate and DeleteCachePolicy with IllegalDelete",
+      "verifiedAt": "2026-12-14"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy without Name or MinTTL are sent by the SDK and refused with MalformedXML",
+      "verifiedAt": "2026-12-14"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy with a name that has a space or a dot are refused with InvalidArgument, and A-Z, a-z, 0-9, - and _ are accepted",
+      "verifiedAt": "2026-12-14"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy accept a name of 128 characters and refuse 129 with InvalidArgument 'The parameter Name is too big.', and an empty name with 'The parameter Name is too small or empty.'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy with a name that starts with managed, in any letter case, are refused with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
+      "name": "UpdateCachePolicy that renames a policy to the name of another is refused with CachePolicyAlreadyExists 409 and changes nothing",
+      "verifiedAt": "2026-12-14"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
+      "name": "names are compared with their letter case: a policy can take the name of another in upper case",
+      "verifiedAt": "2026-12-14"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/cache-policy/name.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy accept a comment of 128 characters and refuse 129 with InvalidArgument 'The parameter Comment is too big.'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
+      "name": "a policy created with only Name and MinTTL gets DefaultTTL 86400, MaxTTL 31536000, every behaviour none and both Accept-Encoding flags false, and the reads leave out Comment and the lists of names",
+      "verifiedAt": "2026-12-14"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
+      "name": "UpdateCachePolicy with Comment \"\" clears the comment, and the reads then return Comment \"\"",
+      "verifiedAt": "2026-12-14"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy refuse TTLs out of the order MinTTL <= DefaultTTL <= MaxTTL with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above 3153600000 with InvalidArgument 'The parameter {name} is not within allowed range.', and accept 3153600000",
+      "verifiedAt": "2026-12-14"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
+      "name": "UpdateCachePolicy without DefaultTTL, MaxTTL or ParametersInCacheKeyAndForwardedToOrigin is refused with InvalidArgument 'The parameter {name} is required.'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
+      "name": "DefaultTTL defaults to MaxTTL when that is less than 86400, MaxTTL defaults to DefaultTTL when that is more than 31536000, and a MinTTL above the default DefaultTTL is accepted",
+      "verifiedAt": "2026-12-14"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy without EnableAcceptEncodingGzip, a *Config or its behaviour are refused with MalformedXML",
+      "verifiedAt": "2026-12-14"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
+      "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse EnableAcceptEncodingGzip or EnableAcceptEncodingBrotli true with InvalidArgument, and accept them with MaxTTL 1",
+      "verifiedAt": "2026-12-14"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
+      "verifiedAt": "2026-12-14"
+    },
+    "T24": {
+      "path": "tests/aws/cloudfront/cache-policy/ttl.test.ts",
+      "name": "with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse a header, cookie or query string behaviour other than none with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T25": {
+      "path": "tests/aws/cloudfront/cache-policy/variants.test.ts",
+      "name": "GetCachePolicy, GetCachePolicyConfig and ListCachePolicies preserve each behaviour and its list of names",
+      "verifiedAt": "2026-12-14"
+    },
+    "T26": {
+      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy refuse a Quantity of Headers, Cookies or QueryStrings that isn't the number of Items with InconsistentQuantities",
+      "verifiedAt": "2026-12-14"
+    },
+    "T27": {
+      "path": "tests/aws/cloudfront/cache-policy/required.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy require Quantity in each list of names",
+      "verifiedAt": "2026-12-14"
+    },
+    "T28": {
+      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy refuse a name with a space, an empty name or a name of more than 128 characters with InvalidArgument, and accept a name of 128",
+      "verifiedAt": "2026-12-14"
+    },
+    "T29": {
+      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy allow 1024 characters per list including one extra per name, even when the lists together exceed 1024",
+      "verifiedAt": "2026-12-14"
+    },
+    "T30": {
+      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy refuse whitelist or allExcept without the list of names, or with an empty one, with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T31": {
+      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
+      "name": "the reads may return the names of headers, cookies and query strings in another order than the request's, and keep names that differ only in letter case",
+      "verifiedAt": "2026-12-14"
+    },
+    "T32": {
+      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy refuse names with none or all with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T33": {
+      "path": "tests/aws/cloudfront/cache-policy/create-read.test.ts",
+      "name": "CreateCachePolicy returns the new policy with its Id, LastModifiedTime, config, ETag and Location, and GetCachePolicy and GetCachePolicyConfig return the same config and ETag at once",
+      "verifiedAt": "2026-12-14"
+    },
+    "T34": {
+      "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
+      "name": "GetCachePolicy, GetCachePolicyConfig, UpdateCachePolicy and DeleteCachePolicy of an Id that doesn't exist give NoSuchCachePolicy 404",
+      "verifiedAt": "2026-12-14"
+    },
+    "T35": {
+      "path": "tests/aws/cloudfront/cache-policy/update.test.ts",
+      "name": "UpdateCachePolicy without Comment or EnableAcceptEncodingBrotli keeps their values",
+      "verifiedAt": "2026-12-14"
+    },
+    "T36": {
+      "path": "tests/aws/cloudfront/cache-policy/delete.test.ts",
+      "name": "DeleteCachePolicy deletes the policy at once: GetCachePolicy then gives NoSuchCachePolicy, ListCachePolicies leaves it out, and a second DeleteCachePolicy gives NoSuchCachePolicy",
+      "verifiedAt": "2026-12-14"
+    },
+    "T37": {
+      "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
+      "name": "ListCachePolicies pages with MaxItems and Marker, gives NextMarker only when there are more, and answers a MaxItems above 100 with MaxItems 100",
+      "verifiedAt": "2026-12-14"
+    },
+    "T38": {
+      "path": "tests/aws/cloudfront/cache-policy/in-use.slow.test.ts",
+      "name": "DeleteCachePolicy of a policy that a distribution uses is refused with CachePolicyInUse 409, and succeeds once the distribution is deleted",
+      "verifiedAt": "2026-12-14"
+    },
+    "T39": {
+      "path": "tests/aws/cloudfront/cache-policy/permission.test.ts",
+      "name": "a user without CloudFront permissions is refused each call with AccessDenied 403",
+      "verifiedAt": "2026-12-14"
+    },
+    "T40": {
+      "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
+      "name": "ListCachePolicies refuses a negative MaxItems with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T41": {
+      "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
+      "name": "ListCachePolicies refuses an unknown Type with MalformedXML",
+      "verifiedAt": "2026-12-14"
+    },
+    "T42": {
+      "path": "tests/aws/cloudfront/cache-policy/names.test.ts",
+      "name": "CreateCachePolicy and UpdateCachePolicy accept 10 headers, cookies or query strings and refuse 11 with TooMany*InCachePolicy",
+      "verifiedAt": "2026-12-14"
+    },
+    "T43": {
+      "path": "tests/aws/cloudfront/cache-policy/list.test.ts",
+      "name": "ListCachePolicies with a Marker that isn't a policy's Id gives NoSuchCachePolicy 404 'The request contains an invalid cache policy marker.'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T44": {
+      "path": "tests/aws/cloudfront/cache-policy/quotas.test.ts",
+      "name": "AWS Service Quotas gives the default limits for cache policies and allows increases",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }

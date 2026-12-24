@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/zones/hold",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "Cloudflare",
   "service": "Zones",
   "name": "Hold",
@@ -47,14 +47,11 @@
       ],
       "readWhenNeverSet": {
         "value": "false",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/zones/hold/read.test.ts",
-              "name": "the GET of a zone that has no hold returns hold false",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `false` for `hold` when unset.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": []
@@ -76,22 +73,22 @@
       ],
       "readWhenNeverSet": {
         "value": "null",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/zones/hold/read.test.ts",
-              "name": "the GET of a zone that has no hold returns hold false",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `null` for `hold_after` when unset.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A PATCH with a time in the past turns the hold on, and one with a time in the future turns it off until then.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/edit/"
+          "claims": {
+            "schedule": {
+              "statement": "A PATCH with a time in the past turns the hold on, and one with a time in the future turns it off until then.",
+              "provider": ["S1"]
+            }
           }
         }
       ]
@@ -111,14 +108,11 @@
       ],
       "readWhenNeverSet": {
         "value": "false",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/zones/hold/read.test.ts",
-              "name": "the GET of a zone that has no hold returns hold false",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `false` for `include_subdomains` when unset.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": []
@@ -179,15 +173,15 @@
         }
       ],
       "permission": "Hostname Bindings Write or Hostname Bindings Read or Observability Write or Observability Read or Zone Security Insights Partner Assets Read or Workers Metadata Read-Only or Workers Editor or Workers Content Read-Only or Workers Admin or Registrar Sandbox Domains Read or Registrar Sandbox Domains Admin or Precursor Write or Precursor Read or Account Abuse Protection PII Read or Registrar Domains Admin or Zone Security Center Insights Write or Zone Security Center Insights Read or Access: Policies Write or Access: Policies Read or Access: Apps Write or Access: Apps Revoke or Access: Apps Read or Registrar Domains Read or Trust and Safety Write or Trust and Safety Read or Zero Trust: PII Read or Zaraz Edit or Zaraz Read or Zaraz Admin or Access: Apps and Policies Revoke or Access: Apps and Policies Write or Access: Apps and Policies Read or Access: Mutual TLS Certificates Write or Access: Organizations, Identity Providers, and Groups Write or Zone Settings Write or Zone Settings Read or Zone Read or DNS Read or Workers Scripts Write or Workers Scripts Read or Zone Write or Workers Routes Write or Workers Routes Read or Stream Write or Stream Read or SSL and Certificates Write or SSL and Certificates Read or Logs Write or Logs Read or Cache Purge or Page Rules Write or Page Rules Read or Load Balancers Write or Load Balancers Read or Firewall Services Write or Firewall Services Read or DNS Write or Apps Write or Analytics Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/zones/hold/read.test.ts",
-            "name": "the GET of a zone that has no hold returns hold false",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read the zone hold with `GET /zones/{zone_id}/hold`.",
+          "provider": ["S2"]
+        },
+        "observed": {
+          "statement": "GET returned hold false for a zone without a hold.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -249,8 +243,11 @@
         }
       ],
       "permission": "Zone Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/create/"
+      "claims": {
+        "endpoint": {
+          "statement": "Enable a zone hold with `POST /zones/{zone_id}/hold`.",
+          "provider": ["S3"]
+        }
       }
     },
     {
@@ -315,9 +312,6 @@
         }
       ],
       "permission": "Zone Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/edit/"
-      },
       "notes": [
         {
           "behaviour": "Whether a PATCH keeps the member that it omits isn't known.",
@@ -325,7 +319,13 @@
           "testBlockedBy": "account-lacks-feature",
           "testBlockReason": "Holds need an Enterprise zone and a token with Zone Write. The test account has neither."
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Change the zone hold with `PATCH /zones/{zone_id}/hold`.",
+          "provider": ["S4"]
+        }
+      }
     },
     {
       "name": "DELETE /zones/{zone_id}/hold",
@@ -386,8 +386,11 @@
         }
       ],
       "permission": "Zone Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/delete/"
+      "claims": {
+        "endpoint": {
+          "statement": "Release a zone hold with `DELETE /zones/{zone_id}/hold`.",
+          "provider": ["S5"]
+        }
       }
     }
   ],
@@ -401,17 +404,17 @@
       ],
       "notes": [
         {
-          "behaviour": "Only an Enterprise zone can have a hold, and it has one from the start.",
+          "behaviour": "Only an Enterprise zone can have a hold, and it has one from the start. While the hold is on, the zone's own account can't add a Workers custom domain, a Pages custom domain or a custom host name under it either.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/fundamentals/account/account-security/zone-holds/"
-          }
-        },
-        {
-          "behaviour": "While the hold is on, the zone's own account can't add a Workers custom domain, a Pages custom domain or a custom host name under it either.",
-          "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/fundamentals/account/account-security/zone-holds/"
+          "claims": {
+            "enterprise": {
+              "statement": "Only an Enterprise zone can have a hold, and it has one from the start.",
+              "provider": ["S6"]
+            },
+            "blocked": {
+              "statement": "While the hold is on, the zone's own account can't add a Workers custom domain, a Pages custom domain or a custom host name under it either.",
+              "provider": ["S7"]
+            }
           }
         },
         {
@@ -431,16 +434,13 @@
       ],
       "notes": [
         {
-          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "behaviour": "An unknown zone can look like a permission failure. Check the zone ID as well as the token if you get HTTP 403 with code 10000.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/zones/hold/read.test.ts",
-                "name": "a GET of an unknown zone is refused as a missing permission",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "unknownZone": {
+              "statement": "The request for an unknown zone returned HTTP 403 with authentication error 10000.",
+              "tests": ["T2"]
+            }
           }
         }
       ]
@@ -456,8 +456,11 @@
         {
           "behaviour": "A zone that has only the proxy can't turn a hold on. A PATCH with `hold_after` null removes one that it still has. A change of a zone to that mode turns its hold off.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/edit/"
+          "claims": {
+            "proxyOnly": {
+              "statement": "A zone that has only the proxy can't turn a hold on. A PATCH with `hold_after` null removes one that it still has. A change of a zone to that mode turns its hold off.",
+              "provider": ["S8"]
+            }
           }
         }
       ]
@@ -473,8 +476,11 @@
         {
           "behaviour": "With `hold_after`, the DELETE releases the hold until that time. Without it, the hold stays off.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/delete/"
+          "claims": {
+            "release": {
+              "statement": "With `hold_after`, the DELETE releases the hold until that time. Without it, the hold stays off.",
+              "provider": ["S9"]
+            }
           }
         }
       ]
@@ -487,16 +493,66 @@
       "message": "Authentication error",
       "status": 403,
       "calls": ["GET /zones/{zone_id}/hold"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/zones/hold/read.test.ts",
-            "name": "a GET of an unknown zone is refused as a missing permission",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 10000 for an unknown or inaccessible zone.",
+          "tests": ["T2"]
+        }
       }
     }
   ],
-  "limits": []
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/edit/",
+      "basis": "specification",
+      "locations": {
+        "S1": "PATCH hold_after timestamp",
+        "S4": "PATCH /zones/{zone_id}/hold",
+        "S8": "Proxy-only zones and null hold_after"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/",
+      "basis": "specification",
+      "locations": {
+        "S2": "GET /zones/{zone_id}/hold"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/create/",
+      "basis": "specification",
+      "locations": {
+        "S3": "POST /zones/{zone_id}/hold"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/delete/",
+      "basis": "specification",
+      "locations": {
+        "S5": "DELETE /zones/{zone_id}/hold",
+        "S9": "DELETE hold_after query parameter"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/fundamentals/account/account-security/zone-holds/",
+      "basis": "specification",
+      "locations": {
+        "S6": "Enterprise availability and default holds",
+        "S7": "Restrictions on hostnames under a held zone"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/zones/hold/read.test.ts",
+      "name": "the GET of a zone that has no hold returns hold false",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/zones/hold/read.test.ts",
+      "name": "a GET of an unknown zone is refused as a missing permission",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/artifacts/namespace",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "provider": "Cloudflare",
   "service": "Artifacts",
   "name": "Namespace",
@@ -11,63 +11,24 @@
     "fields": ["account_id", "namespace"],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a deleted namespace is not found and its name can be created again at once",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "immediate": {
+          "statement": "A deleted namespace name was available immediately, even while repository cleanup could still be running.",
+          "tests": ["T1", "T2"]
+        }
       }
     },
-    "notes": [
-      {
-        "behaviour": "Names are unique in the account ignoring case. A create of `team` is refused when `Team` exists, but reading `team` then answers not found, because reads need the stored case.",
-        "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "names are unique ignoring case, and reads need the stored case",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
-        }
+    "claims": {
+      "unique": {
+        "statement": "Namespace names must be unique within the account ignoring case.",
+        "tests": ["T3"]
       },
-      {
-        "behaviour": "A create or delete can answer 409 while another create or delete of the same name is in progress. Repeat it.",
-        "status": "verified",
-        "proof": {
-          "source": "https://developers.cloudflare.com/artifacts/api/errors/",
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/overlap.test.ts",
-              "name": "overlapping creates and deletes of a namespace can answer 409 until the earlier one ends",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
-        }
-      },
-      {
-        "behaviour": "Do not use a name with `..`. Cloudflare refuses every REST call that has such a name in its path, with status 403 and an HTML page. The namespace could not be read or deleted through REST.",
-        "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/blocked-name.test.ts",
-              "name": "Cloudflare refuses calls with two dots in a row in the namespace name",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
-        }
+      "lookup": {
+        "statement": "A read using different capitalization returned 404.",
+        "tests": ["T3"]
       }
-    ]
+    },
+    "notes": []
   },
   "referencedResources": [],
   "fields": [
@@ -79,39 +40,48 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/artifacts/namespaces",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/artifacts/namespaces",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S10"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/artifacts/namespaces/{namespace}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S13"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/artifacts/namespaces/{namespace}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S18"]
+            }
           }
         }
       ],
       "setOnCreateBy": ["POST /accounts/{account_id}/artifacts/namespaces"],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "a created namespace reads back as unrestricted, and the create, read and list return the same fields",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "Cloudflare omits `account_id` as a separate response field.",
+            "tests": ["T6"]
+          }
         }
       },
       "notes": []
@@ -125,28 +95,40 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/artifacts/namespaces",
-          "error": { "code": "10100", "kind": "invalid input" },
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post",
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-                "name": "a create refuses a missing name, an unknown property and an unknown jurisdiction",
-                "verifiedAt": "2026-12-18"
+          "error": {
+            "code": "10100",
+            "kind": "invalid input",
+            "claims": {
+              "omitted": {
+                "statement": "Omitting `namespace` returned HTTP 400 with code 10100.",
+                "tests": ["T7"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "The call requires `namespace` in the request body.",
+              "provider": ["S2"],
+              "tests": ["T7"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/artifacts/namespaces/{namespace}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `namespace` in the path.",
+              "provider": ["S14"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/artifacts/namespaces/{namespace}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `namespace` in the path.",
+              "provider": ["S19"]
+            }
           }
         }
       ],
@@ -157,22 +139,20 @@
           "error": {
             "code": "10100",
             "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post",
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-                "name": "a create refuses the name %j",
-                "verifiedAt": "2026-12-18"
-              },
-              {
-                "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-                "name": "a create accepts names of 2 and 63 characters, and a trailing dot or underscore",
-                "verifiedAt": "2026-12-18"
+            "message": "{reason}",
+            "claims": {
+              "rejected": {
+                "statement": "The call returned HTTP 400 and code 10100.",
+                "tests": ["T8"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Creation rejects names outside the 2–63 character range, invalid characters, an initial non-alphanumeric character or a trailing hyphen.",
+              "provider": ["S3"],
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -184,16 +164,19 @@
           "error": {
             "code": "10100",
             "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-                "name": "a read and a delete refuse an invalid name in the path",
-                "verifiedAt": "2026-12-18"
+            "message": "{reason}",
+            "claims": {
+              "rejected": {
+                "statement": "The call returned HTTP 400 and code 10100.",
+                "tests": ["T10"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Reads and deletes reject invalid namespace paths.",
+              "tests": ["T10"]
+            }
           }
         }
       ],
@@ -203,7 +186,24 @@
         "GET /accounts/{account_id}/artifacts/namespaces",
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}"
       ],
-      "notes": []
+      "claims": {
+        "boundary": {
+          "statement": "Creation accepted names of 2 and 63 characters and names ending with a dot or underscore.",
+          "tests": ["T9"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "Avoid consecutive dots in namespace names. REST reads and deletes returned HTTP 403 for a name containing `..` even though the namespace had never been created.",
+          "status": "verified",
+          "claims": {
+            "blockedPath": {
+              "statement": "GET and DELETE returned HTML with status 403 for an unused namespace name containing `..`. The test did not attempt creation.",
+              "tests": ["T5"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "jurisdiction",
@@ -218,17 +218,20 @@
           "error": {
             "code": "10100",
             "kind": "invalid input",
-            "message": "{reason}"
-          },
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post",
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-                "name": "a create refuses a missing name, an unknown property and an unknown jurisdiction",
-                "verifiedAt": "2026-12-18"
+            "message": "{reason}",
+            "claims": {
+              "rejected": {
+                "statement": "The call returned HTTP 400 and code 10100.",
+                "tests": ["T7"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Creation rejects null and values outside the jurisdiction enum.",
+              "provider": ["S5"],
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -241,47 +244,22 @@
       ],
       "readWhenNeverSet": {
         "value": "\"unrestricted\"",
-        "proof": {
-          "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post",
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "a created namespace reads back as unrestricted, and the create, read and list return the same fields",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "default": {
+            "statement": "Without `jurisdiction`, the namespace reads back with `jurisdiction` set to `\"unrestricted\"`.",
+            "provider": ["S4"],
+            "tests": ["T6"]
+          }
         }
       },
-      "notes": [
-        {
-          "behaviour": "The jurisdiction cannot be changed after the namespace is created. The documentation says so, and another create with a different jurisdiction is refused.",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/artifacts/guides/data-localization/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "a namespace in jurisdiction %s keeps it and refuses another create with any jurisdiction",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "The first repository created or imported in a missing namespace creates that namespace as `unrestricted`. Create the namespace first to use another jurisdiction.",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/artifacts/concepts/namespaces/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "creating or importing a repository in a missing namespace creates an unrestricted namespace",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
+      "claims": {
+        "fixed": {
+          "statement": "Jurisdiction cannot change after creation.",
+          "provider": ["S33"],
+          "tests": ["T11"]
         }
-      ]
+      },
+      "notes": []
     },
     {
       "name": "repo_count",
@@ -293,21 +271,13 @@
         "GET /accounts/{account_id}/artifacts/namespaces",
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}"
       ],
-      "notes": [
-        {
-          "behaviour": "The count can be out of date for several seconds after a repository is created. Do not use it to check that a namespace is empty.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "repo_count reaches the number of repositories after a delay and the create time stays the same",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
+      "claims": {
+        "lag": {
+          "statement": "The count can lag repository creation by several seconds. Do not use it to decide whether the namespace is empty.",
+          "tests": ["T13"]
         }
-      ]
+      },
+      "notes": []
     },
     {
       "name": "created_at",
@@ -331,21 +301,13 @@
         "GET /accounts/{account_id}/artifacts/namespaces",
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}"
       ],
-      "notes": [
-        {
-          "behaviour": "It can change without a change to the namespace itself. It was later after repositories were created.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "repo_count reaches the number of repositories after a delay and the create time stays the same",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
+      "claims": {
+        "repositoryActivity": {
+          "statement": "Creating repositories advanced `updated_at` without an explicit namespace change.",
+          "tests": ["T13"]
         }
-      ]
+      },
+      "notes": []
     }
   ],
   "calls": [
@@ -372,46 +334,24 @@
         { "path": "result.updated_at", "field": "updated_at" }
       ],
       "permission": "Artifacts Edit on the account. The API token settings call this permission group Artifacts Write.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a created namespace reads back as unrestricted, and the create, read and list return the same fields",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token with Artifacts Read can read and is refused every write, also for missing resources",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token with Artifacts Write can read and write",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token without an Artifacts permission is refused every call",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
-      },
-      "notes": [
-        {
-          "behaviour": "The call refuses a body property that it does not know.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-                "name": "a create refuses a missing name, an unknown property and an unknown jurisdiction",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
+      "claims": {
+        "permission": {
+          "statement": "The API specifies Artifacts Edit for this call.",
+          "provider": ["S6"]
+        },
+        "accountAccess": {
+          "statement": "Artifacts Write allowed this call. Artifacts Read alone did not.",
+          "tests": ["T14", "T15"]
+        },
+        "strict": {
+          "statement": "Creation rejects unknown body properties.",
+          "tests": ["T7"]
+        },
+        "created": {
+          "statement": "The response matched the subsequent read and list entry.",
+          "tests": ["T6"]
         }
-      ]
+      }
     },
     {
       "name": "GET /accounts/{account_id}/artifacts/namespaces",
@@ -422,13 +362,25 @@
           "path": "limit",
           "in": "query",
           "type": "integer",
-          "text": "The page size, from 1 to 200. 100 by default."
+          "text": "The page size, from 1 to 200. 100 by default.",
+          "claims": {
+            "range": {
+              "statement": "Limits outside 1 to 200 failed.",
+              "tests": ["T18"]
+            }
+          }
         },
         {
           "path": "cursor",
           "in": "query",
           "type": "string",
-          "text": "The `result_info.cursor` of the previous page. An invalid cursor is ignored, and the call answers the first page."
+          "text": "The `result_info.cursor` of the previous page. An invalid cursor is ignored, and the call answers the first page.",
+          "claims": {
+            "invalid": {
+              "statement": "An invalid cursor returned the first page.",
+              "tests": ["T18"]
+            }
+          }
         }
       ],
       "returns": [
@@ -470,48 +422,33 @@
       ],
       "pageParameter": "cursor",
       "permission": "Artifacts Read on the account. Artifacts Write, which the API model calls Artifacts Edit, also allows it.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/list.test.ts",
-            "name": "list pages follow the cursor without repeating a namespace, and the last page has totals instead of a cursor",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/list.test.ts",
-            "name": "a list ignores an invalid cursor and refuses a limit outside 1 to 200",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token with Artifacts Read can read and is refused every write, also for missing resources",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token with Artifacts Write can read and write",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token without an Artifacts permission is refused every call",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "The API specifies Artifacts Read for this call.",
+          "provider": ["S11"]
+        },
+        "accountAccess": {
+          "statement": "Tokens with either Artifacts Read or Artifacts Write could make this call.",
+          "tests": ["T14", "T15"]
+        },
+        "listed": {
+          "statement": "The list includes the same namespace fields as the create and read responses.",
+          "tests": ["T6"]
+        }
       },
       "notes": [
         {
-          "behaviour": "The form of `result_info` depends on the page. A full page has `cursor`, even when no more results follow, so the last page can be empty. A page that is not full has `page`, `total_pages` and `total_count` instead, and its `page` is 1 even after other pages.",
+          "behaviour": "Follow `result_info.cursor` until it disappears. The last page can be empty.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/list.test.ts",
-                "name": "list pages follow the cursor without repeating a namespace, and the last page has totals instead of a cursor",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "fullPage": {
+              "statement": "A full page includes a cursor even when there are no more results.",
+              "tests": ["T17"]
+            },
+            "partialPage": {
+              "statement": "A shorter page replaces the cursor with `page`, `total_pages` and `total_count`. Even after earlier pages, `page` is 1.",
+              "tests": ["T17"]
+            }
           }
         }
       ]
@@ -538,42 +475,31 @@
         { "path": "result.updated_at", "field": "updated_at" }
       ],
       "notFound": {
-        "error": { "code": "10200", "kind": "not found" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "a deleted namespace is not found and its name can be created again at once",
-              "verifiedAt": "2026-12-18"
+        "error": {
+          "code": "10200",
+          "kind": "not found",
+          "claims": {
+            "missing": {
+              "statement": "A missing namespace returned HTTP 404 with code 10200.",
+              "tests": ["T1"]
             }
-          ]
+          }
         }
       },
       "permission": "Artifacts Read on the account. Artifacts Write, which the API model calls Artifacts Edit, also allows it.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a created namespace reads back as unrestricted, and the create, read and list return the same fields",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token with Artifacts Read can read and is refused every write, also for missing resources",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token with Artifacts Write can read and write",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token without an Artifacts permission is refused every call",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "The API specifies Artifacts Read for this call.",
+          "provider": ["S15"]
+        },
+        "accountAccess": {
+          "statement": "Tokens with either Artifacts Read or Artifacts Write could make this call.",
+          "tests": ["T14", "T15"]
+        },
+        "read": {
+          "statement": "Reading a created namespace returned the stored fields.",
+          "tests": ["T6"]
+        }
       }
     },
     {
@@ -585,42 +511,39 @@
       ],
       "returns": [],
       "notFound": {
-        "error": { "code": "10200", "kind": "not found" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "a deleted namespace is not found and its name can be created again at once",
-              "verifiedAt": "2026-12-18"
+        "error": {
+          "code": "10200",
+          "kind": "not found",
+          "claims": {
+            "missing": {
+              "statement": "A missing namespace returned HTTP 404 with code 10200.",
+              "tests": ["T1"]
             }
-          ]
+          }
         }
       },
       "permission": "Artifacts Edit on the account. The API token settings call this permission group Artifacts Write.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/delete",
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a deleted namespace is not found and its name can be created again at once",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token with Artifacts Read can read and is refused every write, also for missing resources",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token with Artifacts Write can read and write",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-            "name": "a token without an Artifacts permission is refused every call",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "The API specifies Artifacts Edit for this call.",
+          "provider": ["S20"]
+        },
+        "accountAccess": {
+          "statement": "Artifacts Write allowed this call. Artifacts Read alone did not.",
+          "tests": ["T14", "T15"]
+        },
+        "empty": {
+          "statement": "Only empty namespaces can be deleted.",
+          "provider": ["S35"]
+        },
+        "accepted": {
+          "statement": "Deletion succeeded as soon as deletion of the last repository was accepted.",
+          "tests": ["T2"]
+        },
+        "removed": {
+          "statement": "The namespace was unreadable immediately after deletion.",
+          "tests": ["T1"]
+        }
       }
     }
   ],
@@ -633,34 +556,37 @@
       "onCreateIfExists": {
         "sameInput": "refused",
         "differentInput": "refused",
-        "error": { "code": "10201", "kind": "already exists" },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "a namespace in jurisdiction %s keeps it and refuses another create with any jurisdiction",
-              "verifiedAt": "2026-12-18"
+        "error": {
+          "code": "10201",
+          "kind": "already exists",
+          "claims": {
+            "exists": {
+              "statement": "The duplicate returned HTTP 409 with code 10201.",
+              "tests": ["T11"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "duplicate": {
+            "statement": "Cloudflare refuses an existing name even when the settings match.",
+            "tests": ["T11"]
+          }
         }
       },
       "notes": [
         {
-          "behaviour": "A create or import of a repository also creates its namespace if it is missing. Reads and token creation do not.",
+          "behaviour": "Create the namespace before its repositories to choose a restricted jurisdiction.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "creating or importing a repository in a missing namespace creates an unrestricted namespace",
-                "verifiedAt": "2026-12-18"
-              },
-              {
-                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "reads and token creation in a missing namespace do not create it",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "implicit": {
+              "statement": "Creating or importing a repository in a missing namespace creates that namespace as `unrestricted`.",
+              "provider": ["S34"],
+              "tests": ["T12"]
+            },
+            "noCreation": {
+              "statement": "Reads and token creation leave a missing namespace absent.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -692,22 +618,7 @@
           ]
         }
       ],
-      "notes": [
-        {
-          "behaviour": "Delete the repositories first. The namespace can be deleted as soon as the deletion of its last repository is accepted.",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/artifacts/api/rest-api/#delete-a-namespace",
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
-        }
-      ]
+      "notes": []
     }
   ],
   "errors": [
@@ -722,40 +633,19 @@
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}",
         "DELETE /accounts/{account_id}/artifacts/namespaces/{namespace}"
       ],
-      "notes": [
-        {
-          "behaviour": "The entry in `errors` usually names the property in `source.pointer`, such as `/namespace`.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-                "name": "a create refuses a missing name, an unknown property and an unknown jurisdiction",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10100 as an input error.",
+          "provider": ["S24"]
+        },
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10100 and a message describing the invalid input.",
+          "tests": ["T7", "T10", "T18"]
+        },
+        "pointer": {
+          "statement": "When creation failed for the one-character name `a`, the error included `source.pointer` set to `/namespace`.",
+          "tests": ["T7"]
         }
-      ],
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-            "name": "a create refuses a missing name, an unknown property and an unknown jurisdiction",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
-            "name": "a read and a delete refuse an invalid name in the path",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/artifacts/namespace/list.test.ts",
-            "name": "a list ignores an invalid cursor and refuses a limit outside 1 to 200",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
       }
     },
     {
@@ -767,14 +657,11 @@
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}",
         "DELETE /accounts/{account_id}/artifacts/namespaces/{namespace}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a deleted namespace is not found and its name can be created again at once",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 10200 and message `Namespace not found`.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -783,25 +670,19 @@
       "message": "Namespace already exists",
       "status": 409,
       "calls": ["POST /accounts/{account_id}/artifacts/namespaces"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a namespace in jurisdiction %s keeps it and refuses another create with any jurisdiction",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "a namespace in jurisdiction %s keeps it and refuses another create with any jurisdiction",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The existing namespace kept its jurisdiction.",
+            "tests": ["T11"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 409 with code 10201 and message `Namespace already exists`.",
+          "tests": ["T11"]
         }
       }
     },
@@ -814,58 +695,55 @@
       "calls": [
         "DELETE /accounts/{account_id}/artifacts/namespaces/{namespace}"
       ],
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The namespace and repository remained accessible.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10202 as a refusal.",
+          "provider": ["S25"]
+        },
+        "response": {
+          "statement": "Cloudflare returned HTTP 409 with code 10202 and message `Namespace is not empty`.",
+          "tests": ["T2"]
         }
       }
     },
     {
       "kind": "retry",
       "code": "10305",
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/overlap.test.ts",
-            "name": "overlapping creates and deletes of a namespace can answer 409 until the earlier one ends",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
-      },
-      "status": 409
+      "status": 409,
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10305 as a retryable error.",
+          "provider": ["S26"]
+        },
+        "overlap": {
+          "statement": "Overlapping creates or deletes of the same name can return HTTP 409 with code 10305 during namespace deletion. Retry after it finishes.",
+          "tests": ["T4"]
+        }
+      }
     },
     {
       "kind": "retry",
       "code": "10306",
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/overlap.test.ts",
-            "name": "overlapping creates and deletes of a namespace can answer 409 until the earlier one ends",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
-      },
-      "status": 409
+      "status": 409,
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10306 as a retryable error.",
+          "provider": ["S27"]
+        },
+        "overlap": {
+          "statement": "Overlapping creates or deletes of the same name can return HTTP 409 with code 10306 during namespace activation. Retry after it finishes.",
+          "tests": ["T4"]
+        }
+      }
     },
     {
       "kind": "permission",
@@ -873,114 +751,108 @@
       "message": "Authentication error",
       "status": 401,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-              "name": "a token without an Artifacts permission is refused every call",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "denied": {
+            "statement": "Every call failed without an Artifacts permission, even for missing resources.",
+            "tests": ["T16"]
+          }
         }
       },
-      "notes": [
-        {
-          "behaviour": "The API model describes status 403 for a missing permission, but the answer was this error.",
-          "status": "verified",
-          "proof": {
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post",
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-                "name": "a token with Artifacts Read can read and is refused every write, also for missing resources",
-                "verifiedAt": "2026-12-18"
-              },
-              {
-                "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-                "name": "a token without an Artifacts permission is refused every call",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
+      "claims": {
+        "documented": {
+          "statement": "The API specifies HTTP 403 for insufficient permissions.",
+          "provider": ["S7", "S12", "S16", "S21"]
         },
+        "observed": {
+          "statement": "Missing permissions returned HTTP 401 with code 10000 and message `Authentication error`, including for missing resources.",
+          "tests": ["T14", "T16"]
+        }
+      },
+      "conflicts": [
         {
-          "behaviour": "A token without the permission gets the same answer for a resource that does not exist.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-                "name": "a token with Artifacts Read can read and is refused every write, also for missing resources",
-                "verifiedAt": "2026-12-18"
-              },
-              {
-                "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
-                "name": "a token without an Artifacts permission is refused every call",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
-          }
+          "between": ["documented", "observed"],
+          "reason": "Cloudflare returned 401 where the model specifies 403 for insufficient permissions."
         }
       ]
     },
     {
       "kind": "permission",
       "code": "10003",
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10003 as a permission error.",
+          "provider": ["S28"]
+        }
       }
     },
     {
       "kind": "permission",
       "code": "10004",
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10004 as a permission error.",
+          "provider": ["S29"]
+        }
       }
     },
     {
       "kind": "quota",
       "code": "10307",
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10307 as a quota error.",
+          "provider": ["S30"]
+        }
       }
     },
     {
       "kind": "retry",
       "code": "10401",
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10401 as a retryable error.",
+          "provider": ["S31"]
+        }
       }
     },
     {
       "kind": "retry",
       "code": "10403",
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
+      "claims": {
+        "category": {
+          "statement": "Cloudflare lists 10403 as a retryable error.",
+          "provider": ["S23"]
+        }
       }
     },
     {
       "kind": "retry",
       "status": 429,
       "calls": ["POST /accounts/{account_id}/artifacts/namespaces"],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post"
-      },
-      "notes": [
-        {
-          "behaviour": "When the daily quota of Workers Free is used up, `Retry-After` gives the seconds until the quota resets with the UTC day. The wait can be hours, so a few quick retries do not help.",
-          "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos/post"
-          }
+      "claims": {
+        "response": {
+          "statement": "The API lists HTTP 429 for excessive requests.",
+          "provider": ["S8"]
+        },
+        "dailyReset": {
+          "statement": "The `Retry-After` header gives the seconds until the daily quota resets at midnight UTC. The wait can last hours.",
+          "provider": ["S9"]
+        },
+        "freePlan": {
+          "statement": "The daily Artifacts operations quota applies to Workers Free accounts.",
+          "provider": ["S36"]
         }
-      ]
+      }
     },
     {
       "kind": "unknown",
       "code": "10400",
       "status": 500,
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/get"
+      "claims": {
+        "response": {
+          "statement": "The API lists HTTP 500 for internal errors.",
+          "provider": ["S17"]
+        }
       }
     },
     {
@@ -988,14 +860,11 @@
       "reason": "The namespace name in the path contains `..`.",
       "status": 403,
       "withoutCode": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/artifacts/namespace/blocked-name.test.ts",
-              "name": "Cloudflare refuses calls with two dots in a row in the namespace name",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "html": {
+            "statement": "Cloudflare returned an HTML page without an API error code.",
+            "tests": ["T5"]
+          }
         }
       },
       "calls": [
@@ -1003,14 +872,11 @@
         "DELETE /accounts/{account_id}/artifacts/namespaces/{namespace}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/artifacts/namespace/blocked-name.test.ts",
-            "name": "Cloudflare refuses calls with two dots in a row in the namespace name",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "blocked": {
+          "statement": "REST paths containing `..` in a namespace name returned HTTP 403.",
+          "tests": ["T5"]
+        }
       }
     }
   ],
@@ -1019,10 +885,204 @@
       "scope": "call",
       "measure": "Control-plane requests to a namespace",
       "max": "2,000 in 10 seconds",
-      "error": { "code": "10403", "kind": "retry" },
-      "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/platform/limits/"
+      "error": {
+        "code": "10403",
+        "kind": "retry",
+        "claims": {
+          "overLimit": {
+            "statement": "Cloudflare reports code 10403 when the limit is exceeded.",
+            "provider": ["S23"]
+          }
+        }
+      },
+      "claims": {
+        "maximum": {
+          "statement": "Control-plane requests to a namespace cannot exceed 2,000 in 10 seconds.",
+          "provider": ["S22"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post",
+      "basis": "specification",
+      "locations": {
+        "S1": "Parent path, parameters, account_id",
+        "S2": "requestBody, required",
+        "S3": "requestBody, namespace",
+        "S4": "requestBody, jurisdiction.default",
+        "S5": "requestBody, jurisdiction",
+        "S6": "x-api-token-group",
+        "S7": "responses, 403",
+        "S8": "responses, 429",
+        "S9": "responses, 429, headers, Retry-After"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/get",
+      "basis": "specification",
+      "locations": {
+        "S10": "Parent path, parameters, account_id",
+        "S11": "x-api-token-group",
+        "S12": "responses, 403"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/get",
+      "basis": "specification",
+      "locations": {
+        "S13": "Parent path, parameters, account_id",
+        "S14": "parameters, namespace",
+        "S15": "x-api-token-group",
+        "S16": "responses, 403",
+        "S17": "responses, 500"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/delete",
+      "basis": "specification",
+      "locations": {
+        "S18": "Parent path, parameters, account_id",
+        "S19": "parameters, namespace",
+        "S20": "x-api-token-group",
+        "S21": "responses, 403"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/artifacts/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S22": "Control-plane requests to a namespace",
+        "S36": "Artifacts operations in an account"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/artifacts/api/errors/",
+      "basis": "specification",
+      "locations": {
+        "S23": "Error code 10403",
+        "S24": "Error code 10100",
+        "S25": "Error code 10202",
+        "S26": "Error code 10305",
+        "S27": "Error code 10306",
+        "S28": "Error code 10003",
+        "S29": "Error code 10004",
+        "S30": "Error code 10307",
+        "S31": "Error code 10401"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/artifacts/guides/data-localization/",
+      "basis": "specification",
+      "locations": { "S33": "Choosing a namespace jurisdiction" }
+    },
+    {
+      "url": "https://developers.cloudflare.com/artifacts/concepts/namespaces/",
+      "basis": "specification",
+      "locations": { "S34": "Automatic namespace creation" }
+    },
+    {
+      "url": "https://developers.cloudflare.com/artifacts/api/rest-api/#delete-a-namespace",
+      "basis": "specification",
+      "locations": { "S35": "Delete a namespace" }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+      "name": "a deleted namespace is not found and its name can be created again at once",
+      "verifiedAt": "2026-12-18"
+    },
+    "T2": {
+      "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+      "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
+      "verifiedAt": "2026-12-18"
+    },
+    "T3": {
+      "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+      "name": "names are unique ignoring case, and reads need the stored case",
+      "verifiedAt": "2026-12-18"
+    },
+    "T4": {
+      "path": "tests/cloudflare/artifacts/namespace/overlap.test.ts",
+      "name": "overlapping creates and deletes of a namespace can answer 409 until the earlier one ends",
+      "verifiedAt": "2026-12-18"
+    },
+    "T5": {
+      "path": "tests/cloudflare/artifacts/namespace/blocked-name.test.ts",
+      "name": "Cloudflare refuses calls with two dots in a row in the namespace name",
+      "verifiedAt": "2026-12-18"
+    },
+    "T6": {
+      "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+      "name": "a created namespace reads back as unrestricted, and the create, read and list return the same fields",
+      "verifiedAt": "2026-12-18"
+    },
+    "T7": {
+      "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
+      "name": "a create refuses a missing name, an unknown property and an unknown jurisdiction",
+      "verifiedAt": "2026-12-18"
+    },
+    "T8": {
+      "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
+      "name": "a create refuses the name %j",
+      "verifiedAt": "2026-12-18"
+    },
+    "T9": {
+      "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
+      "name": "a create accepts names of 2 and 63 characters, and a trailing dot or underscore",
+      "verifiedAt": "2026-12-18"
+    },
+    "T10": {
+      "path": "tests/cloudflare/artifacts/namespace/validation.test.ts",
+      "name": "a read and a delete refuse an invalid name in the path",
+      "verifiedAt": "2026-12-18"
+    },
+    "T11": {
+      "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+      "name": "a namespace in jurisdiction %s keeps it and refuses another create with any jurisdiction",
+      "verifiedAt": "2026-12-18"
+    },
+    "T12": {
+      "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+      "name": "creating or importing a repository in a missing namespace creates an unrestricted namespace",
+      "verifiedAt": "2026-12-18"
+    },
+    "T13": {
+      "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+      "name": "repo_count reaches the number of repositories after a delay and the create time stays the same",
+      "verifiedAt": "2026-12-18"
+    },
+    "T14": {
+      "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
+      "name": "a token with Artifacts Read can read and is refused every write, also for missing resources",
+      "verifiedAt": "2026-12-18"
+    },
+    "T15": {
+      "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
+      "name": "a token with Artifacts Write can read and write",
+      "verifiedAt": "2026-12-18"
+    },
+    "T16": {
+      "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
+      "name": "a token without an Artifacts permission is refused every call",
+      "verifiedAt": "2026-12-18"
+    },
+    "T17": {
+      "path": "tests/cloudflare/artifacts/namespace/list.test.ts",
+      "name": "list pages follow the cursor without repeating a namespace, and the last page has totals instead of a cursor",
+      "verifiedAt": "2026-12-18"
+    },
+    "T18": {
+      "path": "tests/cloudflare/artifacts/namespace/list.test.ts",
+      "name": "a list ignores an invalid cursor and refuses a limit outside 1 to 200",
+      "verifiedAt": "2026-12-18"
+    },
+    "T19": {
+      "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+      "name": "reads and token creation in a missing namespace do not create it",
+      "verifiedAt": "2026-12-18"
+    }
+  }
 }

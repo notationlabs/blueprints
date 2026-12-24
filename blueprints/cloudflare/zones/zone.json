@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/zones/zone",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "provider": "Cloudflare",
   "service": "Zones",
   "name": "Zone",
@@ -14,14 +14,11 @@
         "fields": ["account.id", "name"],
         "via": "list",
         "unique": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/zones/zone/read.test.ts",
-              "name": "the list filters by name, account, type and status, and an unknown account is refused",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "lookup": {
+            "statement": "The list filters by account and zone name. Uniqueness was not established.",
+            "tests": ["T1"]
+          }
         }
       }
     ],
@@ -121,8 +118,11 @@
         {
           "behaviour": "The default is `full`. Cloudflare sets up a `partial` zone only on a Business or Enterprise plan.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/zones/methods/create/"
+          "claims": {
+            "plans": {
+              "statement": "The default is `full`. Cloudflare sets up a `partial` zone only on a Business or Enterprise plan.",
+              "provider": ["S1"]
+            }
           }
         }
       ]
@@ -169,24 +169,36 @@
       "values": ["initializing", "pending", "active", "moved"],
       "notes": [
         {
-          "behaviour": "A zone created with the API is `pending` until its domain has the name servers in `name_servers`.",
+          "behaviour": "API-created zones start as `pending`. For a standard `full` setup, delegate only to the assigned `name_servers`. A multi-provider or `secondary` setup can also list other providers’ nameservers. For `partial`, keep the current nameservers and publish the verification TXT record at the authoritative DNS provider. Cloudflare deletes a Free zone after 28 days pending or 7 days moved.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/dns/zone-setups/reference/domain-status/"
-          }
-        },
-        {
-          "behaviour": "A Free zone that is `pending` for 28 days, or `moved` for 7, is deleted.",
-          "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/dns/zone-setups/reference/domain-status/"
+          "claims": {
+            "pending": {
+              "statement": "Cloudflare creates zones in pending status when added through the API.",
+              "provider": ["S2"]
+            },
+            "full": {
+              "statement": "For full setup without multi-provider DNS, Cloudflare checks that the registrar or parent zone lists only the assigned Cloudflare nameservers.",
+              "provider": ["S15"]
+            },
+            "shared": {
+              "statement": "With multi-provider DNS or secondary setup, delegation must include the assigned Cloudflare nameservers and may include others.",
+              "provider": ["S15"]
+            },
+            "partial": {
+              "statement": "For partial setup, Cloudflare verifies a TXT record at the authoritative provider without a nameserver change.",
+              "provider": ["S15"]
+            },
+            "deletion": {
+              "statement": "A Free zone that is `pending` for 28 days, or `moved` for 7, is deleted.",
+              "provider": ["S3"]
+            }
           }
         }
       ]
     },
     {
       "name": "name_servers",
-      "description": "The name servers that the domain needs at its registrar.",
+      "description": "The nameservers Cloudflare assigns to the zone.",
       "type": "list<string>",
       "role": "output",
       "returnedBy": [
@@ -563,8 +575,11 @@
         {
           "behaviour": "Both the member and its change by PATCH are deprecated. Cloudflare's docs say to use `/zones/{zone_id}/subscription`, which isn't part of this blueprint.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/zones/methods/edit/"
+          "claims": {
+            "subscription": {
+              "statement": "The plan field and updates to it are deprecated in favor of the subscription endpoint.",
+              "provider": ["S4"]
+            }
           }
         }
       ]
@@ -597,7 +612,7 @@
     },
     {
       "name": "activated_on",
-      "description": "When Cloudflare last found that the domain uses the zone's name servers.",
+      "description": "When Cloudflare last verified ownership and activated the zone.",
       "type": "timestamp",
       "role": "output",
       "returnedBy": [
@@ -799,8 +814,11 @@
         }
       ],
       "permission": "Zone Zone Edit and Zone DNS Edit",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/methods/create/"
+      "claims": {
+        "endpoint": {
+          "statement": "Create a zone with `POST /zones`.",
+          "provider": ["S5"]
+        }
       }
     },
     {
@@ -988,28 +1006,25 @@
         "error": {
           "code": "9109",
           "kind": "not found",
-          "message": "Invalid zone identifier"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/zones/zone/read.test.ts",
-              "name": "a GET returns the zone, and one of an unknown zone is refused with 403",
-              "verifiedAt": "2026-12-19"
+          "message": "Invalid zone identifier",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 9109.",
+              "tests": ["T2"]
             }
-          ]
+          }
         }
       },
       "permission": "Hostname Bindings Write or Hostname Bindings Read or Observability Write or Observability Read or Zone Security Insights Partner Assets Read or Workers Metadata Read-Only or Workers Editor or Workers Content Read-Only or Workers Admin or Registrar Sandbox Domains Read or Registrar Sandbox Domains Admin or Precursor Write or Precursor Read or Account Abuse Protection PII Read or Registrar Domains Admin or Zone Security Center Insights Write or Zone Security Center Insights Read or Access: Policies Write or Access: Policies Read or Access: Apps Write or Access: Apps Revoke or Access: Apps Read or Registrar Domains Read or Trust and Safety Write or Trust and Safety Read or Zero Trust: PII Read or Zaraz Edit or Zaraz Read or Zaraz Admin or Access: Apps and Policies Revoke or Access: Apps and Policies Write or Access: Apps and Policies Read or Access: Mutual TLS Certificates Write or Access: Organizations, Identity Providers, and Groups Write or Zone Settings Write or Zone Settings Read or Zone Read or DNS Read or Workers Scripts Write or Workers Scripts Read or Zone Write or Workers Routes Write or Workers Routes Read or Stream Write or Stream Read or SSL and Certificates Write or SSL and Certificates Read or Logs Write or Logs Read or Cache Purge or Page Rules Write or Page Rules Read or Load Balancers Write or Load Balancers Read or Firewall Services Write or Firewall Services Read or DNS Write or Apps Write or Analytics Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/zones/zone/read.test.ts",
-            "name": "a GET returns the zone, and one of an unknown zone is refused with 403",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read a zone by ID with `GET /zones/{zone_id}`.",
+          "provider": ["S6"]
+        },
+        "observed": {
+          "statement": "GET returned the requested zone.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -1285,48 +1300,50 @@
       "pageParameter": "page",
       "notFound": {
         "emptyListAt": "result",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/zones/zone/read.test.ts",
-              "name": "the list filters by name, account, type and status, and an unknown account is refused",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "The list returned an empty `result` for a query with no matches.",
+            "tests": ["T1"]
+          }
         }
       },
       "permission": "Zone Zone Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/zones/zone/read.test.ts",
-            "name": "the list filters by name, account, type and status, and an unknown account is refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/zones/zone/read.test.ts",
-            "name": "the list returns pages, and a page past the end is empty",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "The API model limits `per_page` to between 5 and 50. The API accepts 1 and 100.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/zones/zone/read.test.ts",
-                "name": "the list returns pages, and a page past the end is empty",
-                "verifiedAt": "2026-12-19"
-              }
-            ],
-            "contradicts": "https://developers.cloudflare.com/api/resources/zones/methods/list/"
-          }
+          "claims": {
+            "range": {
+              "statement": "Cloudflare specifies 5 through 50 zones per page.",
+              "provider": ["S8"]
+            },
+            "pageSize": {
+              "statement": "GET accepted per_page values of 1 and 100.",
+              "tests": ["T3"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["range", "pageSize"],
+              "reason": "Both tested page sizes fall outside the documented range."
+            }
+          ]
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "List zones with `GET /zones`.",
+          "provider": ["S7"]
+        },
+        "observed": {
+          "statement": "The list filtered by name, account, type and status.",
+          "tests": ["T1"]
+        },
+        "pages": {
+          "statement": "The list returned an empty page past the end.",
+          "tests": ["T3"]
+        }
+      }
     },
     {
       "name": "PATCH /zones/{zone_id}",
@@ -1527,18 +1544,24 @@
       ],
       "onOmittedFields": "kept",
       "permission": "Zone Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/methods/edit/"
-      },
       "notes": [
         {
           "behaviour": "One request can change only one member.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/zones/methods/edit/"
+          "claims": {
+            "single": {
+              "statement": "One request can change only one member.",
+              "provider": ["S10"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Change a zone with `PATCH /zones/{zone_id}`.",
+          "provider": ["S9"]
+        }
+      }
     },
     {
       "name": "DELETE /zones/{zone_id}",
@@ -1585,8 +1608,11 @@
         }
       ],
       "permission": "Zone Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/methods/delete/"
+      "claims": {
+        "endpoint": {
+          "statement": "Delete a zone with `DELETE /zones/{zone_id}`.",
+          "provider": ["S11"]
+        }
       }
     },
     {
@@ -1635,18 +1661,24 @@
         }
       ],
       "permission": "Zone Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/zones/subresources/activation_check/methods/trigger/"
-      },
       "notes": [
         {
           "behaviour": "A Free zone can be checked once an hour, and another zone once every 5 minutes.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/zones/subresources/activation_check/methods/trigger/"
+          "claims": {
+            "frequency": {
+              "statement": "A Free zone can be checked once an hour, and another zone once every 5 minutes.",
+              "provider": ["S13"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Request an activation check with `PUT /zones/{zone_id}/activation_check`.",
+          "provider": ["S12"]
+        }
+      }
     }
   ],
   "operations": [
@@ -1723,8 +1755,11 @@
         {
           "behaviour": "A deleted zone can be added again within 7 days. It gets other name servers.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/dns/zone-setups/reference/domain-status/"
+          "claims": {
+            "restore": {
+              "statement": "A deleted zone can be added again within 7 days. It gets other name servers.",
+              "provider": ["S14"]
+            }
           }
         },
         {
@@ -1739,7 +1774,7 @@
   "nonLifecycleCalls": [
     {
       "call": "PUT /zones/{zone_id}/activation_check",
-      "description": "Makes Cloudflare look again whether the domain uses the zone's name servers."
+      "description": "Request another activation check for a pending zone."
     }
   ],
   "errors": [
@@ -1749,14 +1784,11 @@
       "message": "Invalid zone identifier",
       "status": 403,
       "calls": ["GET /zones/{zone_id}"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/zones/zone/read.test.ts",
-            "name": "a GET returns the zone, and one of an unknown zone is refused with 403",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 9109 for an unknown zone ID.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -1765,16 +1797,89 @@
       "message": "account with given Tag doesn't exist",
       "status": 400,
       "calls": ["GET /zones"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/zones/zone/read.test.ts",
-            "name": "the list filters by name, account, type and status, and an unknown account is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 70503 for an unknown account filter.",
+          "tests": ["T1"]
+        }
       }
     }
   ],
-  "limits": []
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/methods/create/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Create zone, type and plan restrictions",
+        "S5": "POST /zones"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/dns/zone-setups/reference/domain-status/",
+      "basis": "specification",
+      "locations": {
+        "S2": "Zone status, note on API creation below the status diagram",
+        "S3": "Automatic deletion of pending and moved zones",
+        "S14": "Re-adding deleted zones",
+        "S15": "Pending, Causes, activation requirements by zone setup"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/methods/edit/",
+      "basis": "specification",
+      "locations": {
+        "S4": "Deprecated plan property and subscription endpoint",
+        "S9": "PATCH /zones/{zone_id}",
+        "S10": "PATCH zone, restriction on simultaneous changes"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/",
+      "basis": "specification",
+      "locations": {
+        "S6": "GET /zones/{zone_id}",
+        "S7": "GET /zones"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/methods/list/",
+      "basis": "specification",
+      "locations": {
+        "S8": "List zones, per_page minimum and maximum"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/methods/delete/",
+      "basis": "specification",
+      "locations": {
+        "S11": "DELETE /zones/{zone_id}"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/zones/subresources/activation_check/methods/trigger/",
+      "basis": "specification",
+      "locations": {
+        "S12": "PUT /zones/{zone_id}/activation_check",
+        "S13": "Activation check rate by plan"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/zones/zone/read.test.ts",
+      "name": "the list filters by name, account, type and status, and an unknown account is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/zones/zone/read.test.ts",
+      "name": "a GET returns the zone, and one of an unknown zone is refused with 403",
+      "verifiedAt": "2026-12-19"
+    },
+    "T3": {
+      "path": "tests/cloudflare/zones/zone/read.test.ts",
+      "name": "the list returns pages, and a page past the end is empty",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }

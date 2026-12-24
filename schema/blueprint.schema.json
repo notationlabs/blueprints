@@ -5,7 +5,29 @@
   "description": "How a resource is managed through its provider's API. When a property that records a behaviour is missing, the behaviour isn't recorded. It may not have been tested. A behaviour that is known not to occur has a property that says so, such as `neverReturned`, `createOnly`, `immutable` or `cannotClear`.",
   "type": "object",
   "properties": {
+    "claims": { "$ref": "#/$defs/claims" },
+    "conflicts": {
+      "minItems": 1,
+      "type": "array",
+      "items": { "$ref": "#/$defs/conflict" },
+      "description": "List each conflicting pair once. A missing citation is not a conflict."
+    },
     "$schema": { "type": "string" },
+    "sources": {
+      "minItems": 1,
+      "type": "array",
+      "items": { "$ref": "#/$defs/source" },
+      "description": "Group source locations by URL and basis. Cite locations by ID on each claim."
+    },
+    "tests": {
+      "description": "Tests cited by ID in this blueprint. Reuse the ID wherever the same test supports another claim.",
+      "type": "object",
+      "propertyNames": { "type": "string", "pattern": "^T[1-9][0-9]*$" },
+      "additionalProperties": { "$ref": "#/$defs/test" },
+      "allOf": [
+        { "minProperties": 1, "description": "Include at least one test." }
+      ]
+    },
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
@@ -39,6 +61,13 @@
     "identity": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "fields": {
           "minItems": 1,
           "type": "array",
@@ -99,9 +128,15 @@
                 ],
                 "description": "Observed behaviour of the lookup name or title on create, not an exhaustive equivalence rule."
               },
-              "proof": { "$ref": "#/$defs/proof" }
+              "claims": { "$ref": "#/$defs/supportedClaims" },
+              "conflicts": {
+                "minItems": 1,
+                "type": "array",
+                "items": { "$ref": "#/$defs/conflict" },
+                "description": "List each conflicting pair once. A missing citation is not a conflict."
+              }
             },
-            "required": ["fields", "via", "unique", "proof"],
+            "required": ["fields", "via", "unique", "claims"],
             "additionalProperties": false
           },
           "description": "Alternative ways to locate candidates without the canonical ID."
@@ -118,7 +153,13 @@
               "description": "Error returned when creating a resource during the reuse delay.",
               "$ref": "#/$defs/errorRef"
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "required": ["seconds"],
           "additionalProperties": false,
@@ -216,42 +257,110 @@
   ],
   "additionalProperties": false,
   "$defs": {
-    "fieldPath": {
-      "type": "string",
-      "description": "Dot-separated path to a field, with `[]` for list or map entries, such as `cors.rules[].allowed.origins`."
+    "claims": {
+      "description": "Name each assertion about this object. Cite only the sources and tests supporting that assertion.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": { "$ref": "#/$defs/claim" },
+      "allOf": [
+        { "description": "Include at least one claim.", "minProperties": 1 }
+      ]
     },
-    "proof": {
+    "claim": {
       "type": "object",
       "properties": {
-        "source": { "$ref": "#/$defs/source" },
+        "statement": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "A single assertion and the conditions under which it applies."
+        },
+        "provider": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "type": "string", "pattern": "^S[1-9][0-9]*$" },
+          "description": "Location IDs for material published by the provider."
+        },
+        "thirdParty": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "type": "string", "pattern": "^S[1-9][0-9]*$" },
+          "description": "Location IDs for material published by other authors."
+        },
         "tests": {
           "minItems": 1,
           "type": "array",
-          "items": { "$ref": "#/$defs/test" },
-          "description": "Tests that prove the behaviour."
-        },
-        "contradicts": {
-          "description": "Source whose claim is disproved by a test.",
-          "$ref": "#/$defs/source"
+          "items": { "type": "string", "pattern": "^T[1-9][0-9]*$" },
+          "description": "Test IDs for observations under the tested conditions. A passing test alone cannot establish a provider guarantee."
         }
       },
-      "additionalProperties": false,
-      "description": "Sources and tests that prove a behaviour.",
-      "allOf": [
-        {
-          "description": "A proof must include `source` or `tests`.",
-          "anyOf": [{ "required": ["source"] }, { "required": ["tests"] }]
+      "required": ["statement"],
+      "additionalProperties": false
+    },
+    "conflict": {
+      "type": "object",
+      "properties": {
+        "between": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+            { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "description": "Two distinct keys in the same claims object, in either order."
         },
-        {
-          "description": "A proof with `contradicts` must include `tests`.",
-          "dependentRequired": { "contradicts": ["tests"] }
+        "reason": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Why the statements disagree under the same conditions."
         }
-      ]
+      },
+      "required": ["between", "reason"],
+      "additionalProperties": false
     },
     "source": {
-      "type": "string",
-      "pattern": "^https:\\/\\/",
-      "description": "URL of the provider's docs, API model, or source code."
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "pattern": "^https:\\/\\/" },
+        "basis": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "specification",
+              "description": "A rule stated in the documentation or API model."
+            },
+            {
+              "type": "string",
+              "const": "example",
+              "description": "A sample request, response or use of the API."
+            },
+            {
+              "type": "string",
+              "const": "implementation",
+              "description": "Behaviour inferred from source code."
+            }
+          ]
+        },
+        "locations": {
+          "description": "Map each source ID to the section, property or lines supporting the claim. Each ID must be unique across the blueprint.",
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^S[1-9][0-9]*$" },
+          "additionalProperties": { "type": "string", "pattern": "\\S" },
+          "allOf": [
+            {
+              "minProperties": 1,
+              "description": "Include at least one location."
+            }
+          ]
+        }
+      },
+      "required": ["url", "locations"],
+      "additionalProperties": false
     },
     "test": {
       "type": "object",
@@ -273,7 +382,35 @@
       },
       "required": ["path", "name", "verifiedAt"],
       "additionalProperties": false,
-      "description": "A test in this repository. Note: a test outranks a source that disagrees with it."
+      "description": "A test in this repository and the date its assertions passed."
+    },
+    "fieldPath": {
+      "type": "string",
+      "description": "Dot-separated path to a field, with `[]` for list or map entries, such as `cors.rules[].allowed.origins`."
+    },
+    "supportedClaims": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": { "$ref": "#/$defs/claim" },
+      "allOf": [
+        {
+          "not": {
+            "additionalProperties": {
+              "not": {
+                "anyOf": [
+                  { "required": ["provider"] },
+                  { "required": ["thirdParty"] },
+                  { "required": ["tests"] }
+                ]
+              }
+            }
+          },
+          "description": "At least one claim must cite a source or test."
+        }
+      ]
     },
     "errorKind": {
       "anyOf": [
@@ -323,6 +460,13 @@
     "errorRef": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "code": { "type": "string", "description": "Provider error code." },
         "kind": { "$ref": "#/$defs/errorKind" },
         "message": {
@@ -365,7 +509,13 @@
           ],
           "description": "How well the behaviour is proved. Use `verified` for direct evidence, `assumed` for partial support and `unverified` when the behaviour has no supporting evidence."
         },
-        "proof": { "$ref": "#/$defs/proof" },
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "testBlockedBy": {
           "anyOf": [
             {
@@ -426,15 +576,32 @@
       "description": "A provider behaviour that callers need to handle and that isn't captured elsewhere in the blueprint.",
       "allOf": [
         {
-          "description": "A `verified` or `assumed` note must include `proof`.",
+          "description": "A `verified` or `assumed` note must include a claim with supporting evidence.",
           "if": {
             "required": ["status"],
             "not": { "properties": { "status": { "const": "unverified" } } }
           },
-          "then": { "required": ["proof"] }
+          "then": {
+            "required": ["claims"],
+            "properties": {
+              "claims": {
+                "not": {
+                  "additionalProperties": {
+                    "not": {
+                      "anyOf": [
+                        { "required": ["provider"] },
+                        { "required": ["thirdParty"] },
+                        { "required": ["tests"] }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
         },
         {
-          "description": "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `proof`.",
+          "description": "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `claims`.",
           "if": {
             "required": ["status"],
             "properties": { "status": { "const": "unverified" } }
@@ -444,7 +611,7 @@
             "not": {
               "anyOf": [
                 { "required": ["appliesTo"] },
-                { "required": ["proof"] }
+                { "required": ["claims"] }
               ]
             }
           }
@@ -454,6 +621,13 @@
     "field": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "name": {
           "type": "string",
           "pattern": "^[^.[\\]]+$",
@@ -488,7 +662,13 @@
               "items": { "type": "string" },
               "description": "Values in the field's `values` that requests can't send."
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "required": ["values"],
           "additionalProperties": false,
@@ -496,13 +676,25 @@
         },
         "preservesVariantsOnRead": {
           "type": "object",
-          "properties": { "proof": { "$ref": "#/$defs/proof" } },
+          "properties": {
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
+          },
           "additionalProperties": false,
           "description": "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Send and read back every variant before making this claim. Note: the client's response types give the object the same union as its request types. Its resource type stays one type."
         },
         "constraints": {
           "type": "string",
           "description": "Validation rules on the value, such as length, pattern, range, or item count."
+        },
+        "subResource": {
+          "description": "Link the field that represents a sub-resource to its blueprint. For a collection, put the link on the list or map itself, such as `Tags.Items` rather than its wrapper `Tags`.",
+          "$ref": "#/$defs/subResource"
         },
         "references": {
           "type": "object",
@@ -514,6 +706,10 @@
             "field": {
               "description": "Referenced field on the target resource.",
               "$ref": "#/$defs/fieldPath"
+            },
+            "when": {
+              "description": "Apply this link only when the condition matches. Test each entry separately using the resulting resource state. Use `true` and `false` as strings for boolean fields.",
+              "$ref": "#/$defs/condition"
             },
             "whenMissing": {
               "type": "object",
@@ -540,8 +736,16 @@
                 },
                 "everySetter": {
                   "type": "object",
-                  "properties": { "proof": { "$ref": "#/$defs/proof" } },
-                  "required": ["proof"],
+                  "properties": {
+                    "claims": { "$ref": "#/$defs/supportedClaims" },
+                    "conflicts": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/conflict" },
+                      "description": "List each conflicting pair once. A missing citation is not a conflict."
+                    }
+                  },
+                  "required": ["claims"],
                   "additionalProperties": false,
                   "description": "Every call that sets the field has this behaviour. The proof shows it for each of them."
                 },
@@ -549,7 +753,13 @@
                   "description": "Error returned when the call is refused.",
                   "$ref": "#/$defs/errorRef"
                 },
-                "proof": { "$ref": "#/$defs/proof" }
+                "claims": { "$ref": "#/$defs/claims" },
+                "conflicts": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/conflict" },
+                  "description": "List each conflicting pair once. A missing citation is not a conflict."
+                }
               },
               "required": ["result"],
               "additionalProperties": false,
@@ -598,7 +808,13 @@
                 "description": "Error returned when the field is omitted.",
                 "$ref": "#/$defs/errorRef"
               },
-              "proof": { "$ref": "#/$defs/proof" }
+              "claims": { "$ref": "#/$defs/claims" },
+              "conflicts": {
+                "minItems": 1,
+                "type": "array",
+                "items": { "$ref": "#/$defs/conflict" },
+                "description": "List each conflicting pair once. A missing citation is not a conflict."
+              }
             },
             "required": ["call"],
             "additionalProperties": false
@@ -625,7 +841,13 @@
                 "description": "Error returned on duplicate entries.",
                 "$ref": "#/$defs/errorRef"
               },
-              "proof": { "$ref": "#/$defs/proof" }
+              "claims": { "$ref": "#/$defs/claims" },
+              "conflicts": {
+                "minItems": 1,
+                "type": "array",
+                "items": { "$ref": "#/$defs/conflict" },
+                "description": "List each conflicting pair once. A missing citation is not a conflict."
+              }
             },
             "required": ["fields"],
             "additionalProperties": false
@@ -661,12 +883,18 @@
               "description": "Calls in `setOnCreateBy` that ignore this field on update.",
               "$ref": "#/$defs/calls"
             },
-            "proof": {
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            },
+            "claims": {
               "description": "Sources or tests proving each call ignores this field on update. A test sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged.",
-              "$ref": "#/$defs/proof"
+              "$ref": "#/$defs/supportedClaims"
             }
           },
-          "required": ["calls", "proof"],
+          "required": ["calls", "claims"],
           "additionalProperties": false,
           "description": "Calls that set this field on create and ignore it when updating an existing resource. The field stays unchanged on update whether it is sent or omitted, regardless of `onOmittedFields`. Each call must be in `setOnCreateBy`, not `updatedBy` or `clearedBy`."
         },
@@ -695,9 +923,15 @@
               "type": "boolean",
               "description": "The recorded returnedBy calls are exhaustive for this credential."
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/supportedClaims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
-          "required": ["propagation", "onlyReturnedBy", "proof"],
+          "required": ["propagation", "onlyReturnedBy", "claims"],
           "additionalProperties": false,
           "description": "Availability of a sensitive output after create, independent of resource read lag."
         },
@@ -724,13 +958,19 @@
                 }
               ]
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/supportedClaims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "required": [
             "call",
             "preservesIdentity",
             "invalidatesPrevious",
-            "proof"
+            "claims"
           ],
           "additionalProperties": false,
           "description": "Effect of rotating this sensitive output. Omission means unknown."
@@ -742,12 +982,18 @@
               "type": "string",
               "description": "What the proof covers, such as the calls that the test makes between its reads."
             },
-            "proof": {
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            },
+            "claims": {
               "description": "Sources and tests that show that the value doesn't change. Change the resource through every update call and compare the field before and after each change. For an identity field, finding the resource by the same key also counts. Rule out changes to any underlying value elsewhere. Omit this claim for resources without updates or values assigned after creation.",
-              "$ref": "#/$defs/proof"
+              "$ref": "#/$defs/supportedClaims"
             }
           },
-          "required": ["proof"],
+          "required": ["claims"],
           "additionalProperties": false,
           "description": "The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an input field that can't be changed has `createOnly` instead."
         },
@@ -768,7 +1014,13 @@
                 }
               ]
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "required": ["entries"],
           "additionalProperties": false,
@@ -786,7 +1038,13 @@
               "description": "Error returned when the precondition fails.",
               "$ref": "#/$defs/errorRef"
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "required": ["calls"],
           "additionalProperties": false,
@@ -813,7 +1071,13 @@
               "const": true,
               "description": "The call itself deletes the value, such as deleting a policy."
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "additionalProperties": false,
           "description": "How the calls in `clearedBy` are asked to remove the field's value.",
@@ -830,7 +1094,15 @@
         },
         "cannotClear": {
           "type": "object",
-          "properties": { "proof": { "$ref": "#/$defs/proof" } },
+          "properties": {
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
+          },
           "additionalProperties": false,
           "description": "Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. Test every removal method the API suggests, including omission, null or an empty string where applicable. Record side effects in a note. A field with `clearedBy` has no `cannotClear`."
         },
@@ -845,12 +1117,18 @@
               "type": "string",
               "description": "Where an answer shows the value in another form, such as a queue's name inside its URL."
             },
-            "proof": {
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            },
+            "claims": {
               "description": "Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource. Set a distinct value and check that each response omits both the field name and its value.",
-              "$ref": "#/$defs/proof"
+              "$ref": "#/$defs/supportedClaims"
             }
           },
-          "required": ["proof"],
+          "required": ["claims"],
           "additionalProperties": false,
           "description": "No call returns this field as a value of its own, so a consumer can't read it back to compare it."
         },
@@ -872,7 +1150,13 @@
               "description": "Provider assigns a dynamic value."
             },
             "note": { "type": "string" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "additionalProperties": false,
           "description": "What reads return when the field was never set.",
@@ -909,7 +1193,13 @@
               "items": { "type": "string" },
               "description": "Calls that fail."
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "required": ["values", "calls"],
           "additionalProperties": false,
@@ -1019,54 +1309,6 @@
         }
       ]
     },
-    "requiredCondition": {
-      "type": "object",
-      "properties": {
-        "field": {
-          "description": "Field this condition tests.",
-          "$ref": "#/$defs/fieldPath"
-        },
-        "is": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Matches when the field has one of these values."
-        },
-        "not": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Matches when the field has none of these values."
-        },
-        "set": {
-          "type": "boolean",
-          "const": true,
-          "description": "Matches when the field is set."
-        },
-        "unset": {
-          "type": "boolean",
-          "const": true,
-          "description": "Matches when the field is unset."
-        },
-        "proof": { "$ref": "#/$defs/proof" },
-        "error": {
-          "description": "Error returned when the field is omitted.",
-          "$ref": "#/$defs/errorRef"
-        }
-      },
-      "required": ["field"],
-      "additionalProperties": false,
-      "description": "A condition on the value of another field under which the provider requires this field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.",
-      "allOf": [
-        {
-          "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
-          "oneOf": [
-            { "required": ["is"] },
-            { "required": ["not"] },
-            { "required": ["set"] },
-            { "required": ["unset"] }
-          ]
-        }
-      ]
-    },
     "condition": {
       "type": "object",
       "properties": {
@@ -1094,11 +1336,135 @@
           "const": true,
           "description": "Matches when the field is unset."
         },
-        "proof": { "$ref": "#/$defs/proof" }
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        }
       },
       "required": ["field"],
       "additionalProperties": false,
       "description": "A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.",
+      "allOf": [
+        {
+          "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
+          "oneOf": [
+            { "required": ["is"] },
+            { "required": ["not"] },
+            { "required": ["set"] },
+            { "required": ["unset"] }
+          ]
+        }
+      ]
+    },
+    "subResourceMapping": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "parent": {
+              "description": "Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`. A list or map entry must belong to the linked collection or an enclosing collection.",
+              "$ref": "#/$defs/fieldPath"
+            },
+            "child": {
+              "description": "Field in the sub-resource blueprint.",
+              "$ref": "#/$defs/fieldPath"
+            },
+            "mapKey": {
+              "type": "boolean",
+              "const": true,
+              "description": "Use the key of this map entry instead of its value. `parent` must name the linked map or an enclosing map."
+            }
+          },
+          "required": ["parent", "child"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "builderFunction": {
+              "type": "string",
+              "pattern": "^[a-z][A-Za-z0-9]*$",
+              "description": "Name of the request template that builds the child field from this parent's fields. Define the template on the mapped request property in the sub-resource blueprint."
+            },
+            "child": {
+              "description": "Field in the sub-resource blueprint.",
+              "$ref": "#/$defs/fieldPath"
+            }
+          },
+          "required": ["builderFunction", "child"],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Where a sub-resource field gets its value."
+    },
+    "subResource": {
+      "type": "object",
+      "properties": {
+        "blueprintId": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
+          "description": "The ID of the sub-resource blueprint."
+        },
+        "when": {
+          "description": "Apply this link only when the condition matches. Test each entry separately using the resulting resource state. Use `true` and `false` as strings for boolean fields.",
+          "$ref": "#/$defs/condition"
+        },
+        "mappings": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/subResourceMapping" },
+          "description": "Map every identity field and every other property the parent supplies. Map each child field once. For a collection, at least one identity field must come from the entry or its map key."
+        }
+      },
+      "required": ["blueprintId", "mappings"],
+      "additionalProperties": false,
+      "description": "The resource represented by this field or by each entry in a list or map. Each parent links to the same blueprint when the provider uses the same calls to manage the sub-resource."
+    },
+    "requiredCondition": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "description": "Field this condition tests.",
+          "$ref": "#/$defs/fieldPath"
+        },
+        "is": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Matches when the field has one of these values."
+        },
+        "not": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Matches when the field has none of these values."
+        },
+        "set": {
+          "type": "boolean",
+          "const": true,
+          "description": "Matches when the field is set."
+        },
+        "unset": {
+          "type": "boolean",
+          "const": true,
+          "description": "Matches when the field is unset."
+        },
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
+        "error": {
+          "description": "Error returned when the field is omitted.",
+          "$ref": "#/$defs/errorRef"
+        }
+      },
+      "required": ["field"],
+      "additionalProperties": false,
+      "description": "A condition on the value of another field under which the provider requires this field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.",
       "allOf": [
         {
           "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
@@ -1128,8 +1494,16 @@
         },
         "everySetter": {
           "type": "object",
-          "properties": { "proof": { "$ref": "#/$defs/proof" } },
-          "required": ["proof"],
+          "properties": {
+            "claims": { "$ref": "#/$defs/supportedClaims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
+          },
+          "required": ["claims"],
           "additionalProperties": false,
           "description": "Every call that sets the field rejects these values. Send the values through each call in `setOnCreateBy` and `updatedBy` to prove this."
         },
@@ -1137,7 +1511,13 @@
           "description": "Error returned by the provider.",
           "$ref": "#/$defs/errorRef"
         },
-        "proof": { "$ref": "#/$defs/proof" }
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        }
       },
       "required": ["valueOrPattern", "error"],
       "additionalProperties": false,
@@ -1150,8 +1530,14 @@
         {
           "description": "A rejected input proved by `tests` must include `error.message`.",
           "if": {
-            "required": ["proof"],
-            "properties": { "proof": { "required": ["tests"] } }
+            "required": ["claims"],
+            "properties": {
+              "claims": {
+                "not": {
+                  "additionalProperties": { "not": { "required": ["tests"] } }
+                }
+              }
+            }
           },
           "then": { "properties": { "error": { "required": ["message"] } } }
         }
@@ -1178,7 +1564,7 @@
           "description": "A call that another blueprint of the service lists, made on this resource."
         }
       ],
-      "description": "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `blueprintId` is this blueprint, such as the ARN of this resource that the service's tagging calls take."
+      "description": "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. The call must identify this resource through a request template or a field mapped by a `subResource` link."
     },
     "callRefs": {
       "minItems": 1,
@@ -1292,7 +1678,13 @@
               "const": true,
               "description": "The call succeeds."
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "additionalProperties": false,
           "description": "What the call returns when the resource doesn't exist.",
@@ -1311,9 +1703,12 @@
           "type": "string",
           "description": "Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`."
         },
-        "proof": {
-          "description": "Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `inputChoices`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.",
-          "$ref": "#/$defs/proof"
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
         },
         "notes": {
           "type": "array",
@@ -1336,6 +1731,13 @@
     "mapping": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "path": {
           "type": "string",
           "description": "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. Note: a call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`."
@@ -1343,6 +1745,12 @@
         "field": {
           "description": "The field that this path maps to.",
           "$ref": "#/$defs/fieldPath"
+        },
+        "template": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/template" },
+          "description": "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`."
         },
         "text": {
           "type": "string",
@@ -1361,6 +1769,28 @@
       "required": ["path", "field"],
       "additionalProperties": false,
       "description": "A mapping between a call's request or response and a field."
+    },
+    "template": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account."
+        },
+        "blueprintId": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
+          "description": "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call."
+        },
+        "builderFunction": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "description": "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service."
+        }
+      },
+      "required": ["value", "builderFunction"],
+      "additionalProperties": false,
+      "description": "A form of a value that a call is sent, built from fields."
     },
     "requestPart": {
       "anyOf": [
@@ -1389,6 +1819,13 @@
     "unmapped": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "path": {
           "type": "string",
           "description": "Path to the property in the request or response, using the same syntax as a mapping path. Use the API model or provider reference to identify the members. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`."
@@ -1437,31 +1874,16 @@
       "additionalProperties": false,
       "description": "A property in a call's request or response that doesn't map to a field."
     },
-    "template": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "type": "string",
-          "description": "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account."
-        },
-        "blueprintId": {
-          "type": "string",
-          "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
-          "description": "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call."
-        },
-        "builderFunction": {
-          "type": "string",
-          "pattern": "^[a-z][A-Za-z0-9]*$",
-          "description": "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service."
-        }
-      },
-      "required": ["value", "builderFunction"],
-      "additionalProperties": false,
-      "description": "A form of a value that a call is sent, built from fields."
-    },
     "answerMapping": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "path": {
           "type": "string",
           "description": "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. Note: a call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`."
@@ -1496,6 +1918,13 @@
     "answerUnmapped": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "path": {
           "type": "string",
           "description": "Path to the property in the request or response, using the same syntax as a mapping path. Use the API model or provider reference to identify the members. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`."
@@ -1557,6 +1986,13 @@
     "operation": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "name": {
           "anyOf": [
             {
@@ -1607,7 +2043,13 @@
               "description": "Error returned when the request is refused.",
               "$ref": "#/$defs/errorRef"
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "additionalProperties": false,
           "description": "Provider behaviour when a create request matches an existing identifier or lookup.",
@@ -1626,7 +2068,13 @@
               "minimum": 0,
               "description": "Reported delay in seconds. Zero can mean no lag was observed; a test is not a guaranteed upper bound."
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "required": ["seconds"],
           "additionalProperties": false,
@@ -1644,6 +2092,13 @@
     "step": {
       "type": "object",
       "properties": {
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        },
         "oneOfCalls": {
           "description": "Calls that can perform this step. The caller makes one of them.",
           "$ref": "#/$defs/calls"
@@ -1667,9 +2122,15 @@
                 }
               ]
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/supportedClaims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
-          "required": ["calls", "proof"],
+          "required": ["calls", "claims"],
           "additionalProperties": false,
           "description": "Calls in the same operation that must complete before this step. Cite a test or source showing that this step fails or behaves differently when run first. Skipped conditional steps don't block this step. Omit when no required ordering is recorded."
         },
@@ -1704,7 +2165,13 @@
               "items": { "type": "string" },
               "description": "Field values that indicate the operation failed."
             },
-            "proof": { "$ref": "#/$defs/proof" }
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            }
           },
           "required": ["call", "field", "succeedsWhen"],
           "additionalProperties": false,
@@ -1759,8 +2226,16 @@
             },
             "withoutCode": {
               "type": "object",
-              "properties": { "proof": { "$ref": "#/$defs/proof" } },
-              "required": ["proof"],
+              "properties": {
+                "claims": { "$ref": "#/$defs/supportedClaims" },
+                "conflicts": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/conflict" },
+                  "description": "List each conflicting pair once. A missing citation is not a conflict."
+                }
+              },
+              "required": ["claims"],
               "additionalProperties": false,
               "description": "The provider's answer has no error code."
             },
@@ -1782,8 +2257,16 @@
             },
             "everyCall": {
               "type": "object",
-              "properties": { "proof": { "$ref": "#/$defs/proof" } },
-              "required": ["proof"],
+              "properties": {
+                "claims": { "$ref": "#/$defs/supportedClaims" },
+                "conflicts": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/conflict" },
+                  "description": "List each conflicting pair once. A missing citation is not a conflict."
+                }
+              },
+              "required": ["claims"],
               "additionalProperties": false,
               "description": "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient."
             },
@@ -1792,7 +2275,13 @@
               "const": true,
               "description": "The error is returned by the provider but missing from its API model."
             },
-            "proof": { "$ref": "#/$defs/proof" },
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            },
             "callMayHaveApplied": {
               "type": "object",
               "properties": {
@@ -1800,7 +2289,13 @@
                   "type": "boolean",
                   "description": "`true` if the call may have modified the resource, `false` if it had no effect."
                 },
-                "proof": { "$ref": "#/$defs/proof" }
+                "claims": { "$ref": "#/$defs/claims" },
+                "conflicts": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/conflict" },
+                  "description": "List each conflicting pair once. A missing citation is not a conflict."
+                }
               },
               "required": ["value"],
               "additionalProperties": false,
@@ -1863,8 +2358,16 @@
             },
             "withoutCode": {
               "type": "object",
-              "properties": { "proof": { "$ref": "#/$defs/proof" } },
-              "required": ["proof"],
+              "properties": {
+                "claims": { "$ref": "#/$defs/supportedClaims" },
+                "conflicts": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/conflict" },
+                  "description": "List each conflicting pair once. A missing citation is not a conflict."
+                }
+              },
+              "required": ["claims"],
               "additionalProperties": false,
               "description": "The provider's answer has no error code."
             },
@@ -1886,8 +2389,16 @@
             },
             "everyCall": {
               "type": "object",
-              "properties": { "proof": { "$ref": "#/$defs/proof" } },
-              "required": ["proof"],
+              "properties": {
+                "claims": { "$ref": "#/$defs/supportedClaims" },
+                "conflicts": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/conflict" },
+                  "description": "List each conflicting pair once. A missing citation is not a conflict."
+                }
+              },
+              "required": ["claims"],
               "additionalProperties": false,
               "description": "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient."
             },
@@ -1896,7 +2407,13 @@
               "const": true,
               "description": "The error is returned by the provider but missing from its API model."
             },
-            "proof": { "$ref": "#/$defs/proof" },
+            "claims": { "$ref": "#/$defs/claims" },
+            "conflicts": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "$ref": "#/$defs/conflict" },
+              "description": "List each conflicting pair once. A missing citation is not a conflict."
+            },
             "callMayHaveApplied": {
               "type": "object",
               "properties": {
@@ -1904,7 +2421,13 @@
                   "type": "boolean",
                   "description": "`true` if the call may have modified the resource, `false` if it had no effect."
                 },
-                "proof": { "$ref": "#/$defs/proof" }
+                "claims": { "$ref": "#/$defs/claims" },
+                "conflicts": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/conflict" },
+                  "description": "List each conflicting pair once. A missing citation is not a conflict."
+                }
               },
               "required": ["value"],
               "additionalProperties": false,
@@ -1966,7 +2489,13 @@
           "type": "boolean",
           "description": "Whether the provider can raise the limit on request."
         },
-        "proof": { "$ref": "#/$defs/proof" }
+        "claims": { "$ref": "#/$defs/claims" },
+        "conflicts": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
+        }
       },
       "required": ["scope", "measure", "max"],
       "additionalProperties": false,

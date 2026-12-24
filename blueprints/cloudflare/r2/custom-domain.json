@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/r2/custom-domain",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "provider": "Cloudflare",
   "service": "R2",
   "name": "CustomDomain",
@@ -11,40 +11,39 @@
     "fields": ["account_id", "jurisdiction", "bucket_name", "domain"],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-            "name": "a deleted domain can be attached again at once, to the same bucket and to another",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
+      "claims": {
+        "reuseDelay": {
+          "statement": "The name was reusable immediately after removal.",
+          "tests": ["T1"]
+        }
       }
     },
     "notes": [
       {
         "behaviour": "Within one jurisdiction, a domain can be attached to only one bucket of the account. An attach to another bucket fails with code 10052. A bucket in another jurisdiction accepts the same domain; see `status`.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/already-exists.test.ts",
-              "name": "a POST of a domain attached to bucket A onto bucket B is refused with 409, and A keeps it",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
-              "name": "a domain attached to an eu bucket can also be attached to a default bucket, and the eu attachment's status becomes unknown",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "taken": {
+            "statement": "Within a jurisdiction the second attach failed with 10052.",
+            "tests": ["T2"]
+          },
+          "separate": {
+            "statement": "A second jurisdiction accepted the same domain.",
+            "tests": ["T3"]
+          }
         }
       }
     ]
   },
   "referencedResources": [
-    { "id": "cloudflare/r2/bucket", "name": "Bucket" },
-    { "id": "cloudflare/zones/zone", "name": "Zone" }
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    },
+    {
+      "id": "cloudflare/zones/zone",
+      "name": "Zone"
+    }
   ],
   "fields": [
     {
@@ -57,14 +56,11 @@
       ],
       "createOnly": true,
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/never-returned.test.ts",
-              "name": "the POST, the GET, the list, the PUT and the DELETE of a custom domain answer without the account_id, the bucket_name and the jurisdiction",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "The tested calls omitted `account_id` from their responses.",
+            "tests": ["T4"]
+          }
         }
       },
       "notes": []
@@ -80,46 +76,30 @@
       ],
       "createOnly": true,
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/never-returned.test.ts",
-              "name": "the POST, the GET, the list, the PUT and the DELETE of a custom domain answer without the account_id, the bucket_name and the jurisdiction",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "The tested calls omitted `jurisdiction` from their responses.",
+            "tests": ["T4"]
+          }
         }
       },
       "notes": [
         {
-          "behaviour": "A call without the `cf-r2-jurisdiction` header addresses the bucket in the default jurisdiction. For a bucket in another jurisdiction, a call without the header fails with code 10006.",
+          "behaviour": "A call without the `cf-r2-jurisdiction` header addresses the bucket in the default jurisdiction. For a bucket in another jurisdiction, a call without the header fails with code 10006. Buckets of the same name in the default and the `eu` jurisdiction have separate lists of custom domains.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
-                "name": "a default bucket and an eu bucket of the same name list only their own custom domains",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
-                "name": "the custom domains of an eu bucket are reached only with the eu header",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "Buckets of the same name in the default and the `eu` jurisdiction have separate lists of custom domains.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
-                "name": "a default bucket and an eu bucket of the same name list only their own custom domains",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "separate": {
+              "statement": "A default bucket and an eu bucket of the same name list only their own custom domains.",
+              "tests": ["T5"]
+            },
+            "header": {
+              "statement": "The custom domains of an eu bucket are reached only with the eu header.",
+              "tests": ["T6"]
+            },
+            "observed": {
+              "statement": "Buckets of the same name in the default and the `eu` jurisdiction have separate lists of custom domains.",
+              "tests": ["T5"]
+            }
           }
         }
       ]
@@ -140,30 +120,33 @@
           "error": {
             "code": "10006",
             "kind": "invalid input",
-            "message": "The specified bucket does not exist."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/missing-bucket.test.ts",
-                "name": "creating a custom domain on a bucket that doesn't exist is refused with 404 and code 10006",
-                "verifiedAt": "2026-12-09"
+            "message": "The specified bucket does not exist.",
+            "claims": {
+              "response": {
+                "statement": "The missing reference caused error 10006.",
+                "tests": ["T7"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "missing": {
+              "statement": "Cloudflare refused a reference to a missing bucket.",
+              "tests": ["T7"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "The bucket can be deleted while custom domains are attached. The delete detaches them, and the domain can be attached to another bucket at once.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/r2/buckets/public-buckets/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-                "name": "a bucket with a custom domain can be deleted and the domain can then be attached to another bucket at once",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Deleting the bucket disconnects custom domains.",
+              "provider": ["S1"]
+            },
+            "observed": {
+              "statement": "After bucket deletion the domain could immediately attach elsewhere.",
+              "tests": ["T8"]
+            }
           }
         }
       },
@@ -172,21 +155,18 @@
       ],
       "createOnly": true,
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/never-returned.test.ts",
-              "name": "the POST, the GET, the list, the PUT and the DELETE of a custom domain answer without the account_id, the bucket_name and the jurisdiction",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "The tested calls omitted `bucket_name` from their responses.",
+            "tests": ["T4"]
+          }
         }
       },
       "notes": []
     },
     {
       "name": "domain",
-      "description": "The host name at which the bucket's objects are served.",
+      "description": "The host name at which the bucket's objects are served. A name three labels below the zone, such as `a.b.c.example.com`, was accepted.",
       "type": "string",
       "role": "input",
       "constraints": "A lower-case host name below the zone given by `zoneId`.",
@@ -196,16 +176,19 @@
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-                "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Omitting `domain` caused error 10040.",
+                "tests": ["T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "`createCustomDomain` requires `domain`.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -215,26 +198,26 @@
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-                "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected a value that is not a string for `domain` with error 10040.",
+                "tests": ["T9"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-                  "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "rejected": {
+                "statement": "Every setter for `domain` rejected a value that is not a string.",
+                "tests": ["T9"]
+              }
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected a value that is not a string for `domain`.",
+              "tests": ["T9"]
             }
           }
         },
@@ -243,26 +226,26 @@
           "error": {
             "code": "10074",
             "kind": "invalid input",
-            "message": "Domain format is invalid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                "name": "an empty domain and a domain with a space are refused with 400 and code 10074",
-                "verifiedAt": "2026-12-07"
+            "message": "Domain format is invalid.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected an empty string or a string with a space for `domain` with error 10074.",
+                "tests": ["T10"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                  "name": "an empty domain and a domain with a space are refused with 400 and code 10074",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "rejected": {
+                "statement": "Every setter for `domain` rejected an empty string or a string with a space.",
+                "tests": ["T10"]
+              }
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected an empty string or a string with a space for `domain`.",
+              "tests": ["T10"]
             }
           }
         },
@@ -271,26 +254,26 @@
           "error": {
             "code": "10051",
             "kind": "invalid input",
-            "message": "The specified zone id is not valid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
-                "name": "a domain with uppercase letters is refused with a zone id error",
-                "verifiedAt": "2026-12-07"
+            "message": "The specified zone id is not valid.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected a name with upper-case letters for `domain` with error 10051.",
+                "tests": ["T11"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
-                  "name": "a domain with uppercase letters is refused with a zone id error",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "rejected": {
+                "statement": "Every setter for `domain` rejected a name with upper-case letters.",
+                "tests": ["T11"]
+              }
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected a name with upper-case letters for `domain`.",
+              "tests": ["T11"]
             }
           }
         },
@@ -299,26 +282,26 @@
           "error": {
             "code": "10051",
             "kind": "invalid input",
-            "message": "The specified zone id is not valid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                "name": "a domain with a trailing dot is refused as outside the zone",
-                "verifiedAt": "2026-12-07"
+            "message": "The specified zone id is not valid.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected a name with a trailing dot for `domain` with error 10051.",
+                "tests": ["T12"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                  "name": "a domain with a trailing dot is refused as outside the zone",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "rejected": {
+                "statement": "Every setter for `domain` rejected a name with a trailing dot.",
+                "tests": ["T12"]
+              }
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected a name with a trailing dot for `domain`.",
+              "tests": ["T12"]
             }
           }
         },
@@ -327,36 +310,26 @@
           "error": {
             "code": "10051",
             "kind": "invalid input",
-            "message": "The specified zone id is not valid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                "name": "a domain outside the zone is refused with 400 and code 10051",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                "name": "a zone id of another zone in the account is refused with 400 and code 10051",
-                "verifiedAt": "2026-12-07"
+            "message": "The specified zone id is not valid.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected a name outside the zone given by `zoneId`, including when `zoneId` is another zone of the account for `domain` with error 10051.",
+                "tests": ["T13", "T14"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                  "name": "a domain outside the zone is refused with 400 and code 10051",
-                  "verifiedAt": "2026-12-07"
-                },
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                  "name": "a zone id of another zone in the account is refused with 400 and code 10051",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "rejected": {
+                "statement": "Every setter for `domain` rejected a name outside the zone given by `zoneId`, including when `zoneId` is another zone of the account.",
+                "tests": ["T13", "T14"]
+              }
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected a name outside the zone given by `zoneId`, including when `zoneId` is another zone of the account for `domain`.",
+              "tests": ["T13", "T14"]
             }
           }
         },
@@ -365,26 +338,26 @@
           "error": {
             "code": "10001",
             "kind": "invalid input",
-            "message": "We encountered an internal error. Please try again."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                "name": "a wildcard domain fails with 500 and code 10001 on every attempt and is not attached",
-                "verifiedAt": "2026-12-07"
+            "message": "We encountered an internal error. Please try again.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected a wildcard name such as `*.example.com` for `domain` with error 10001.",
+                "tests": ["T15"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                  "name": "a wildcard domain fails with 500 and code 10001 on every attempt and is not attached",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "rejected": {
+                "statement": "Every setter for `domain` rejected a wildcard name such as `*.example.com`.",
+                "tests": ["T15"]
+              }
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected a wildcard name such as `*.example.com` for `domain`.",
+              "tests": ["T15"]
             }
           }
         }
@@ -399,51 +372,36 @@
       ],
       "notes": [
         {
-          "behaviour": "A domain three labels below the zone, such as `a.b.c.example.com`, is accepted.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                "name": "a domain three labels below the zone is accepted",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
-          }
-        },
-        {
           "behaviour": "The attach adds a DNS record for the domain to the zone. Within 30 seconds the name answers with A and AAAA records. Removing the domain removes the record within 30 seconds, and so does deleting the bucket while the domain is attached.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/r2/buckets/public-buckets/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/dns-record.test.ts",
-                "name": "within 30 s, an attach adds A and AAAA answers for the domain, and a DELETE of the domain removes them",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/dns-record.test.ts",
-                "name": "within 30 s, a delete of the bucket while the domain is attached removes the domain's A and AAAA answers",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Attaching a domain adds a DNS record.",
+              "provider": ["S2"]
+            },
+            "observed": {
+              "statement": "A and AAAA answers appeared after attachment and disappeared after domain or bucket deletion within 30 seconds.",
+              "tests": ["T17", "T18"]
+            }
           }
         },
         {
           "behaviour": "The `{domain}` path parameter is matched case-sensitively. A program should lower-case the domain before every call.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
-                "name": "an attached domain can't be read in another case, but PUT and DELETE in another case answer 200 without touching it",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The `{domain}` path parameter is matched case-sensitively. A program should lower-case the domain before every call.",
+              "tests": ["T19"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "depth": {
+          "statement": "A domain three labels below the zone, such as `a.b.c.example.com`, is accepted.",
+          "tests": ["T16"]
+        }
+      }
     },
     {
       "name": "zoneId",
@@ -459,26 +417,26 @@
           "error": {
             "code": "10057",
             "kind": "invalid input",
-            "message": "The zone for this domain was not found or has not finished being added to Cloudflare. Finish adding the zone, then try again."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                "name": "a zone id that doesn't exist is refused with 400 and code 10057",
-                "verifiedAt": "2026-12-07"
+            "message": "The zone for this domain was not found or has not finished being added to Cloudflare. Finish adding the zone, then try again.",
+            "claims": {
+              "response": {
+                "statement": "The missing reference caused error 10057.",
+                "tests": ["T20"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                  "name": "a zone id that doesn't exist is refused with 400 and code 10057",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "rejected": {
+                "statement": "Every setter for `zoneId` rejected the missing reference.",
+                "tests": ["T20"]
+              }
+            }
+          },
+          "claims": {
+            "missing": {
+              "statement": "Cloudflare refused a reference to a missing zone.",
+              "tests": ["T20"]
             }
           }
         }
@@ -489,16 +447,19 @@
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-                "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Omitting `zoneId` caused error 10040.",
+                "tests": ["T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "`createCustomDomain` requires `zoneId`.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -508,26 +469,26 @@
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-                "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected a value that is not a string for `zoneId` with error 10040.",
+                "tests": ["T9"]
               }
-            ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-                  "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "rejected": {
+                "statement": "Every setter for `zoneId` rejected a value that is not a string.",
+                "tests": ["T9"]
+              }
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected a value that is not a string for `zoneId`.",
+              "tests": ["T9"]
             }
           }
         }
@@ -564,18 +525,38 @@
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-                "name": "a POST without enabled is refused with 400 code 10040 and attaches nothing",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Omitting `enabled` caused error 10040.",
+                "tests": ["T21"]
               }
-            ],
-            "contradicts": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/"
-          }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "`createCustomDomain` requires `enabled`.",
+              "tests": ["T21"]
+            },
+            "schema": {
+              "statement": "The POST schema requires enabled.",
+              "provider": ["S25"]
+            },
+            "description": {
+              "statement": "The field description says omission enables the domain.",
+              "provider": ["S26", "S27"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["description", "required"],
+              "reason": "POST requires enabled despite the documented default."
+            },
+            {
+              "between": ["description", "schema"],
+              "reason": "POST requires enabled despite the documented default."
+            }
+          ]
         }
       ],
       "rejectedInputs": [
@@ -584,21 +565,19 @@
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-                "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-                "name": "`enabled` is set to false and back to true, and a non-boolean `enabled` is refused with 400",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected a value that is not a boolean, such as `\"true\"`, `1` or `null` for `enabled` with error 10040.",
+                "tests": ["T9", "T22"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected a value that is not a boolean, such as `\"true\"`, `1` or `null` for `enabled`.",
+              "tests": ["T9", "T22"]
+            }
           }
         }
       ],
@@ -616,41 +595,29 @@
         {
           "behaviour": "A PUT that leaves out `enabled` sets it to `true`. To keep a domain disabled, every PUT must send `enabled: false`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-                "name": "a PUT that leaves out `enabled` turns a disabled domain back on",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A PUT that leaves out `enabled` sets it to `true`. To keep a domain disabled, every PUT must send `enabled: false`.",
+              "tests": ["T23"]
+            }
           }
         },
         {
-          "behaviour": "A request for an object at a disabled domain gets status 401. The change took effect within two minutes of the PUT.",
+          "behaviour": "A request for an object at a disabled domain gets status 401. The change took effect within two minutes of the PUT. A disabled domain stays attached to the bucket until it is removed or the bucket is deleted. The domain serves the bucket's objects whether or not the bucket's r2.dev domain is enabled.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/activation.test.ts",
-                "name": "a custom domain becomes active within 8 minutes, with ownership active no later than ssl, serves the bucket, and answers 401 after a PUT of enabled false",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "A disabled domain stays attached to the bucket until it is removed or the bucket is deleted.",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/r2/buckets/public-buckets/"
-          }
-        },
-        {
-          "behaviour": "The domain serves the bucket's objects whether or not the bucket's r2.dev domain is enabled.",
-          "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/r2/buckets/public-buckets/"
+          "claims": {
+            "observed": {
+              "statement": "A request for an object at a disabled domain gets status 401. The change took effect within two minutes of the PUT.",
+              "tests": ["T24"]
+            },
+            "documented": {
+              "statement": "A disabled domain stays attached to the bucket until it is removed or the bucket is deleted.",
+              "provider": ["S3"]
+            },
+            "independent": {
+              "statement": "The domain serves the bucket's objects whether or not the bucket's r2.dev domain is enabled.",
+              "provider": ["S4"]
+            }
           }
         }
       ]
@@ -667,21 +634,19 @@
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
-                "name": "a PUT with a minTLS outside 1.0 to 1.3 is refused with 400 and changes nothing",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
-                "name": "a POST accepts and stores minTLS, and refuses a minTLS outside 1.0 to 1.3 with 400",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected any other value, such as `\"1.4\"`, `\"TLSv1.2\"`, `1.2`, `\"\"` or `null` for `minTLS` with error 10040.",
+                "tests": ["T25", "T26"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected any other value, such as `\"1.4\"`, `\"TLSv1.2\"`, `1.2`, `\"\"` or `null` for `minTLS`.",
+              "tests": ["T25", "T26"]
+            }
           }
         }
       ],
@@ -698,70 +663,63 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "The domain then accepts TLS 1.0, 1.1, 1.2 and 1.3. It does not use the zone setting `min_tls_version`. With the zone setting at 1.2, a domain without `minTLS` accepted TLS 1.0 and 1.1. This was true for a domain attached before the zone change and for a domain attached after it.",
-        "proof": {
-          "source": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/",
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
-              "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/min-tls-default.slow.test.ts",
-              "name": "an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of a PUT of minTLS the edge refuses lower versions with a protocol_version alert",
-              "verifiedAt": "2026-12-01"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/min-tls-zone.slow.test.ts",
-              "name": "with the zone's min_tls_version at 1.2, a domain without minTLS still accepts TLS 1.0 and 1.1, whether attached before or after the change, and so does a domain with minTLS 1.0",
-              "verifiedAt": "2026-12-01"
-            }
-          ]
+        "claims": {
+          "defaultVersion": {
+            "statement": "The default TLS minimum is 1.0.",
+            "provider": ["S5", "S6"],
+            "tests": ["T28"]
+          },
+          "zone": {
+            "statement": "Active domains accepted TLS 1.0 and 1.1 despite a zone minimum of 1.2.",
+            "tests": ["T29"]
+          },
+          "unset": {
+            "statement": "Reads omit `minTLS` when unset.",
+            "tests": ["T27"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Once set, the value can't be removed. A PUT that leaves it out keeps it. To go back to the default, remove the domain and attach it again.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
-                "name": "a stored minTLS can't be removed with a PUT, only by detaching and attaching the domain again",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-                "name": "a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS is also left out",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "reset": {
+              "statement": "A stored minTLS can't be removed with a PUT, only by detaching and attaching the domain again.",
+              "tests": ["T30"]
+            },
+            "omitted": {
+              "statement": "A PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS is also left out.",
+              "tests": ["T31"]
+            }
           }
         },
         {
           "behaviour": "A set value makes the domain refuse a TLS handshake with a lower version, with a protocol_version alert. A change took effect within 60 seconds of the PUT.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/min-tls-default.slow.test.ts",
-                "name": "an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of a PUT of minTLS the edge refuses lower versions with a protocol_version alert",
-                "verifiedAt": "2026-12-01"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A set value makes the domain refuse a TLS handshake with a lower version, with a protocol_version alert. A change took effect within 60 seconds of the PUT.",
+              "tests": ["T28"]
+            }
           }
         },
         {
           "behaviour": "The domain's value replaces the zone setting `min_tls_version`, also when it is lower than the zone setting. With the zone setting at 1.2, a domain with `minTLS` 1.0 accepted TLS 1.0 and 1.1. Other names in the zone refused them with a protocol_version alert within 6 seconds of the zone change. Until the edge serves the domain's own certificate, the edge answers the name with the zone's certificate and uses the zone setting. For a domain attached while the zone setting was 1.2, this lasted about 145 seconds, until the API reported the domain active.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/min-tls-zone.slow.test.ts",
-                "name": "with the zone's min_tls_version at 1.2, a domain without minTLS still accepts TLS 1.0 and 1.1, whether attached before or after the change, and so does a domain with minTLS 1.0",
-                "verifiedAt": "2026-12-01"
-              }
-            ]
+          "claims": {
+            "active": {
+              "statement": "After activation the domain accepted TLS 1.0 and 1.1 with minTLS 1.0 despite a zone minimum of 1.2.",
+              "tests": ["T29"]
+            },
+            "zone": {
+              "statement": "Other names refused the lower versions within six seconds.",
+              "tests": ["T29"]
+            },
+            "pending": {
+              "statement": "The edge used the zone certificate and minimum for about 145 seconds during activation.",
+              "tests": ["T29"]
+            }
           }
         }
       ]
@@ -778,21 +736,19 @@
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a PUT with an empty ciphers list removes the list, and a null or non-array ciphers is refused with 400",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a POST with a null or non-array ciphers is refused with 400 and attaches nothing",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected a value that is not a list of strings, including `null` for `ciphers` with error 10040.",
+                "tests": ["T32", "T33"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected a value that is not a list of strings, including `null` for `ciphers`.",
+              "tests": ["T32", "T33"]
+            }
           }
         },
         {
@@ -800,73 +756,73 @@
           "error": {
             "code": "10001",
             "kind": "invalid input",
-            "message": "We encountered an internal error. Please try again."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and changes nothing",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing",
-                "verifiedAt": "2026-12-07"
+            "message": "We encountered an internal error. Please try again.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected an unknown name, or a TLS 1.3 name such as `TLS_AES_128_GCM_SHA256` for `ciphers` with error 10001.",
+                "tests": ["T34", "T35"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected an unknown name, or a TLS 1.3 name such as `TLS_AES_128_GCM_SHA256` for `ciphers`.",
+              "tests": ["T34", "T35"]
+            }
           }
         },
         {
           "valueOrPattern": "any list that isn't empty",
-          "when": { "field": "minTLS", "is": ["1.3"] },
+          "when": {
+            "field": "minTLS",
+            "is": ["1.3"]
+          },
           "calls": [
             "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
           ],
           "error": {
             "code": "10001",
             "kind": "invalid input",
-            "message": "We encountered an internal error. Please try again."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every attempt and changes nothing",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "an empty ciphers list is accepted with minTLS 1.3 by POST and PUT",
-                "verifiedAt": "2026-12-07"
+            "message": "We encountered an internal error. Please try again.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected any list that isn't empty for `ciphers` when `minTLS` is 1.3 with error 10001.",
+                "tests": ["T36", "T37"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected any list that isn't empty for `ciphers` when `minTLS` is 1.3.",
+              "tests": ["T36", "T37"]
+            }
           }
         },
         {
           "valueOrPattern": "any list that isn't empty",
-          "when": { "field": "minTLS", "is": ["1.3"] },
+          "when": {
+            "field": "minTLS",
+            "is": ["1.3"]
+          },
           "calls": [
             "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
           ],
           "error": {
             "code": "10040",
             "kind": "invalid input",
-            "message": "The JSON you provided was not well formed."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "an empty ciphers list is accepted with minTLS 1.3 by POST and PUT",
-                "verifiedAt": "2026-12-07"
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "response": {
+                "statement": "Cloudflare rejected any list that isn't empty for `ciphers` when `minTLS` is 1.3 with error 10040.",
+                "tests": ["T38", "T37"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "rejected": {
+              "statement": "Cloudflare rejected any list that isn't empty for `ciphers` when `minTLS` is 1.3.",
+              "tests": ["T38", "T37"]
+            }
           }
         }
       ],
@@ -881,14 +837,11 @@
       ],
       "clearRequest": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-              "name": "a PUT with an empty ciphers list removes the list, and a null or non-array ciphers is refused with 400",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "clear": {
+            "statement": "Sending [] cleared `ciphers`.",
+            "tests": ["T32"]
+          }
         }
       },
       "returnedBy": [
@@ -897,47 +850,41 @@
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
-              "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/ciphers-read.test.ts",
-              "name": "GET leaves out the ciphers member when no ciphers are set, after a PUT of an empty list, and after a PUT of minTLS 1.3 with an empty list",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
-        },
-        "note": "The read also leaves out the member after a PUT of an empty list."
+        "note": "The read also leaves out the member after a PUT of an empty list.",
+        "claims": {
+          "unset": {
+            "statement": "Reads omit `ciphers` when unset.",
+            "tests": ["T27", "T39"]
+          }
+        }
       },
       "notes": [
         {
           "behaviour": "A PUT that sends `minTLS` without `ciphers` removes the stored ciphers, even when `minTLS` is unchanged. A PUT that leaves out both keeps them. To keep the ciphers, every PUT that sends `minTLS` must also send `ciphers`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-                "name": "a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS is also left out",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "reset": {
+              "statement": "Sending minTLS without ciphers removed the cipher list even when minTLS did not change.",
+              "tests": ["T31"]
+            },
+            "preserve": {
+              "statement": "Omitting both fields preserved the list.",
+              "tests": ["T31"]
+            }
           }
         },
         {
           "behaviour": "The list is stored in the order sent. The read drops duplicate names and returns names in upper case. The PUT response shows the list as sent.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a PUT stores ciphers in the order given, and the GET drops duplicates and upper-cases names that the PUT result shows as sent",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "put": {
+              "statement": "PUT echoed the supplied cipher list.",
+              "tests": ["T40"]
+            },
+            "read": {
+              "statement": "GET preserved order, uppercased names and removed duplicates.",
+              "tests": ["T40"]
+            }
           }
         }
       ]
@@ -955,14 +902,11 @@
         {
           "behaviour": "When the same domain is attached to a bucket in another jurisdiction, `ssl` and `ownership` of this attachment become `unknown`. It stays listed until it is removed.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
-                "name": "a domain attached to an eu bucket can also be attached to a default bucket, and the eu attachment's status becomes unknown",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "When the same domain is attached to a bucket in another jurisdiction, `ssl` and `ownership` of this attachment become `unknown`. It stays listed until it is removed.",
+              "tests": ["T3"]
+            }
           }
         }
       ],
@@ -988,14 +932,11 @@
             {
               "behaviour": "After an attach the value was only `initializing` or `pending` before it became `active`, within 8 minutes.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/r2/custom-domain/activation.test.ts",
-                    "name": "a custom domain becomes active within 8 minutes, with ownership active no later than ssl, serves the bucket, and answers 401 after a PUT of enabled false",
-                    "verifiedAt": "2026-12-07"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "After an attach the value was only `initializing` or `pending` before it became `active`, within 8 minutes.",
+                  "tests": ["T24"]
+                }
               }
             }
           ]
@@ -1021,14 +962,11 @@
             {
               "behaviour": "After an attach the value was only `pending` before it became `active`. It became `active` no later than `ssl`.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/r2/custom-domain/activation.test.ts",
-                    "name": "a custom domain becomes active within 8 minutes, with ownership active no later than ssl, serves the bucket, and answers 401 after a PUT of enabled false",
-                    "verifiedAt": "2026-12-07"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "After an attach the value was only `pending` before it became `active`. It became `active` no later than `ssl`.",
+                  "tests": ["T24"]
+                }
               }
             }
           ]
@@ -1041,30 +979,83 @@
       "name": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
       "clientFunction": "createCustomDomain",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "bucket_name", "in": "path", "field": "bucket_name" },
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
         {
           "path": "cf-r2-jurisdiction",
           "in": "header",
           "field": "jurisdiction"
         },
-        { "path": "domain", "field": "domain" },
-        { "path": "zoneId", "field": "zoneId" },
-        { "path": "enabled", "field": "enabled" },
-        { "path": "minTLS", "field": "minTLS" },
-        { "path": "ciphers", "field": "ciphers" }
+        {
+          "path": "domain",
+          "field": "domain"
+        },
+        {
+          "path": "zoneId",
+          "field": "zoneId"
+        },
+        {
+          "path": "enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "minTLS",
+          "field": "minTLS"
+        },
+        {
+          "path": "ciphers",
+          "field": "ciphers"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.domain", "field": "domain" },
-        { "path": "result.enabled", "field": "enabled" },
-        { "path": "result.zoneId", "field": "zoneId" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.domain",
+          "field": "domain"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.zoneId",
+          "field": "zoneId"
+        },
         {
           "path": "result.minTLS",
           "field": "minTLS",
@@ -1077,132 +1068,182 @@
         }
       ],
       "permission": "Workers R2 Storage Write on the account. No permission on the zone is needed.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
-            "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
-            "name": "a POST with enabled false attaches the domain disabled",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-            "name": "a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
-            "name": "a POST accepts and stores minTLS, and refuses a minTLS outside 1.0 to 1.3 with 400",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Write, every call succeeds; the attach adds the DNS record, the certificate becomes active, and the DELETE removes the DNS record",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
-      "notes": []
+      "notes": [],
+      "claims": {
+        "endpoint": {
+          "statement": "Attach Custom Domain To Bucket via `POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom`.",
+          "provider": ["S7", "S8"]
+        },
+        "scope": {
+          "statement": "The operation specifies `com.cloudflare.edge.r2.bucket.write`.",
+          "provider": ["S9"]
+        },
+        "tokenWrite": {
+          "statement": "Workers R2 Storage Write alone allowed `createCustomDomain`.",
+          "tests": ["T42"]
+        },
+        "tokenRead": {
+          "statement": "Workers R2 Storage Read alone did not allow `createCustomDomain`.",
+          "tests": ["T43"]
+        },
+        "tokenMetadataRead": {
+          "statement": "Workers R2 Storage Metadata Read alone did not allow `createCustomDomain`.",
+          "tests": ["T44"]
+        },
+        "observed": {
+          "statement": "POST attached the domain with the requested settings.",
+          "tests": ["T27", "T41", "T38", "T26"]
+        }
+      }
     },
     {
       "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
       "clientFunction": "getCustomDomain",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "bucket_name", "in": "path", "field": "bucket_name" },
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
         {
           "path": "cf-r2-jurisdiction",
           "in": "header",
           "field": "jurisdiction"
         },
-        { "path": "domain", "in": "path", "field": "domain" }
+        {
+          "path": "domain",
+          "in": "path",
+          "field": "domain"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.domain", "field": "domain" },
-        { "path": "result.enabled", "field": "enabled" },
-        { "path": "result.zoneId", "field": "zoneId" },
-        { "path": "result.zoneName", "field": "zoneName" },
-        { "path": "result.minTLS", "field": "minTLS" },
-        { "path": "result.ciphers", "field": "ciphers" },
-        { "path": "result.status.ssl", "field": "status.ssl" },
-        { "path": "result.status.ownership", "field": "status.ownership" }
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.domain",
+          "field": "domain"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.zoneId",
+          "field": "zoneId"
+        },
+        {
+          "path": "result.zoneName",
+          "field": "zoneName"
+        },
+        {
+          "path": "result.minTLS",
+          "field": "minTLS"
+        },
+        {
+          "path": "result.ciphers",
+          "field": "ciphers"
+        },
+        {
+          "path": "result.status.ssl",
+          "field": "status.ssl"
+        },
+        {
+          "path": "result.status.ownership",
+          "field": "status.ownership"
+        }
       ],
       "notFound": {
         "error": {
           "code": "10053",
           "kind": "not found",
-          "message": "Domain not found."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-              "name": "DELETE of a custom domain returns its name and a later GET gives 404",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-              "name": "DELETE and PUT of a domain that isn't attached answer 200 as if it were; GET gives 404",
-              "verifiedAt": "2026-12-07"
+          "message": "Domain not found.",
+          "claims": {
+            "response": {
+              "statement": "`getCustomDomain` failed for an unattached domain with error 10053.",
+              "tests": ["T45", "T46"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "missing": {
+            "statement": "`getCustomDomain` failed for an unattached domain.",
+            "tests": ["T45", "T46"]
+          }
         }
       },
-      "permission": "Workers R2 Storage Metadata Read or Workers R2 Storage Read or Workers R2 Storage Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
-            "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Write, every call succeeds; the attach adds the DNS record, the certificate becomes active, and the DELETE removes the DNS record",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
+      "permission": "Workers R2 Storage Metadata Read or AI Search Index Engine or Auto Rag Write Run Engine or Workers R2 Storage Write or Workers R2 Storage Read",
+      "claims": {
+        "endpoint": {
+          "statement": "Get Custom Domain Settings via `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}`.",
+          "provider": ["S10", "S11"]
+        },
+        "permission": {
+          "statement": "Cloudflare lists Workers R2 Storage Metadata Read or AI Search Index Engine or Auto Rag Write Run Engine or Workers R2 Storage Write or Workers R2 Storage Read for `getCustomDomain`.",
+          "provider": ["S12"]
+        },
+        "tokenWrite": {
+          "statement": "Workers R2 Storage Write alone allowed `getCustomDomain`.",
+          "tests": ["T42"]
+        },
+        "tokenRead": {
+          "statement": "Workers R2 Storage Read alone allowed `getCustomDomain`.",
+          "tests": ["T43"]
+        },
+        "tokenMetadataRead": {
+          "statement": "Workers R2 Storage Metadata Read alone allowed `getCustomDomain`.",
+          "tests": ["T44"]
+        },
+        "observed": {
+          "statement": "GET returned the attached domain.",
+          "tests": ["T27"]
+        }
       }
     },
     {
       "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
       "clientFunction": "listCustomDomains",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "bucket_name", "in": "path", "field": "bucket_name" },
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
         {
           "path": "cf-r2-jurisdiction",
           "in": "header",
@@ -1210,20 +1251,62 @@
         }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.domains[].domain", "field": "domain" },
-        { "path": "result.domains[].enabled", "field": "enabled" },
-        { "path": "result.domains[].zoneId", "field": "zoneId" },
-        { "path": "result.domains[].zoneName", "field": "zoneName" },
-        { "path": "result.domains[].minTLS", "field": "minTLS" },
-        { "path": "result.domains[].ciphers", "field": "ciphers" },
-        { "path": "result.domains[].status.ssl", "field": "status.ssl" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.domains[].domain",
+          "field": "domain"
+        },
+        {
+          "path": "result.domains[].enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.domains[].zoneId",
+          "field": "zoneId"
+        },
+        {
+          "path": "result.domains[].zoneName",
+          "field": "zoneName"
+        },
+        {
+          "path": "result.domains[].minTLS",
+          "field": "minTLS"
+        },
+        {
+          "path": "result.domains[].ciphers",
+          "field": "ciphers"
+        },
+        {
+          "path": "result.domains[].status.ssl",
+          "field": "status.ssl"
+        },
         {
           "path": "result.domains[].status.ownership",
           "field": "status.ownership"
@@ -1233,129 +1316,170 @@
         "error": {
           "code": "10006",
           "kind": "not found",
-          "message": "The specified bucket does not exist."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/missing-bucket.test.ts",
-              "name": "reading, listing, updating and deleting the custom domains of a bucket that doesn't exist are refused with 404 and code 10006",
-              "verifiedAt": "2026-12-09"
+          "message": "The specified bucket does not exist.",
+          "claims": {
+            "response": {
+              "statement": "`listCustomDomains` failed for a missing bucket with error 10006.",
+              "tests": ["T49"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "missing": {
+            "statement": "`listCustomDomains` failed for a missing bucket.",
+            "tests": ["T49"]
+          }
         }
       },
       "permission": "Workers R2 Storage Metadata Read or Workers R2 Storage Read or Workers R2 Storage Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
-            "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/list-order.test.ts",
-            "name": "the list returns every domain in one page in the order they were attached, and ignores paging parameters",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Write, every call succeeds; the attach adds the DNS record, the certificate becomes active, and the DELETE removes the DNS record",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/bucket/messages.test.ts",
-            "name": "the messages of Cloudflare's envelope are objects with an integer code and a message, in R2's bucket and custom domain calls and in the token check",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "The call returns every domain of the bucket in one response. It has no paging, and it ignores `per_page`, `page` and `cursor`. The response has no `result_info`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/list-order.test.ts",
-                "name": "the list returns every domain in one page in the order they were attached, and ignores paging parameters",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "page": {
+              "statement": "GET returned all tested domains without result_info.",
+              "tests": ["T47"]
+            },
+            "parameters": {
+              "statement": "GET ignored per_page, page and cursor.",
+              "tests": ["T47"]
+            }
           }
         },
         {
-          "behaviour": "The domains are returned in the order in which they were attached.",
+          "behaviour": "The test returned three domains in attachment order. Cloudflare documents no ordering guarantee.",
           "status": "assumed",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/list-order.test.ts",
-                "name": "the list returns every domain in one page in the order they were attached, and ignores paging parameters",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
-          },
-          "testBlockReason": "Seen with three domains in one test. The API model doesn't state an order."
+          "testBlockReason": "Seen with three domains in one test. The API model doesn't state an order.",
+          "claims": {
+            "observed": {
+              "statement": "The three-domain sample suggests attachment order, which the API does not guarantee.",
+              "tests": ["T47"]
+            }
+          }
         },
         {
-          "behaviour": "R2 returned `messages` as `[]` from every call of this blueprint in every probe. The `code` and `message` of its entries are those of the response envelope that Cloudflare's API shares, seen with an entry in it on `GET /accounts/{account_id}/tokens/verify`. R2's OpenAPI schema types `messages` as a list of strings. The note covers `messages` in every call of the blueprint, not only this one.",
+          "behaviour": "Every tested R2 call returned `messages: []`. OpenAPI specifies strings. The object shape with `code` and `message` comes from token verification. The shape of a nonempty R2 response remains unverified.",
           "appliesTo": "returns",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/bucket/messages.test.ts",
-                "name": "the messages of Cloudflare's envelope are objects with an integer code and a message, in R2's bucket and custom domain calls and in the token check",
-                "verifiedAt": "2026-12-07"
-              }
-            ],
-            "contradicts": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json"
+          "claims": {
+            "schema": {
+              "statement": "OpenAPI describes messages as an array of strings.",
+              "provider": ["S16"]
+            },
+            "empty": {
+              "statement": "All tested R2 responses had empty messages arrays.",
+              "tests": ["T48"]
+            },
+            "token": {
+              "statement": "GET /accounts/{account_id}/tokens/verify returned an object with an integer code and message.",
+              "tests": ["T48"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "List Custom Domains of Bucket via `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom`.",
+          "provider": ["S13", "S14"]
+        },
+        "scope": {
+          "statement": "The operation specifies `com.cloudflare.edge.r2.bucket.read`.",
+          "provider": ["S15"]
+        },
+        "tokenWrite": {
+          "statement": "Workers R2 Storage Write alone allowed `listCustomDomains`.",
+          "tests": ["T42"]
+        },
+        "tokenRead": {
+          "statement": "Workers R2 Storage Read alone allowed `listCustomDomains`.",
+          "tests": ["T43"]
+        },
+        "tokenMetadataRead": {
+          "statement": "Workers R2 Storage Metadata Read alone allowed `listCustomDomains`.",
+          "tests": ["T44"]
+        },
+        "observed": {
+          "statement": "GET listed the attached domains.",
+          "tests": ["T27", "T47"]
+        }
+      }
     },
     {
       "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
       "clientFunction": "updateCustomDomain",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "bucket_name", "in": "path", "field": "bucket_name" },
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
         {
           "path": "cf-r2-jurisdiction",
           "in": "header",
           "field": "jurisdiction"
         },
-        { "path": "domain", "in": "path", "field": "domain" },
-        { "path": "enabled", "field": "enabled" },
-        { "path": "minTLS", "field": "minTLS" },
-        { "path": "ciphers", "field": "ciphers" }
+        {
+          "path": "domain",
+          "in": "path",
+          "field": "domain"
+        },
+        {
+          "path": "enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "minTLS",
+          "field": "minTLS"
+        },
+        {
+          "path": "ciphers",
+          "field": "ciphers"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
         {
           "path": "result.domain",
           "field": "domain",
           "text": "The `{domain}` path parameter, as sent."
         },
-        { "path": "result.enabled", "field": "enabled" },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
         {
           "path": "result.minTLS",
           "field": "minTLS",
@@ -1369,153 +1493,137 @@
       ],
       "notFound": {
         "succeeds": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-              "name": "DELETE and PUT of a domain that isn't attached answer 200 as if it were; GET gives 404",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
-              "name": "an attached domain can't be read in another case, but PUT and DELETE in another case answer 200 without touching it",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-              "name": "through bucket B, a PUT of a domain attached to bucket A answers 200 and a DELETE is refused with 409; A keeps it unchanged",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "`updateCustomDomain` succeeded for an unattached domain.",
+            "tests": ["T46", "T19", "T51"]
+          }
         }
       },
       "permission": "Workers R2 Storage Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-            "name": "`enabled` is set to false and back to true, and a non-boolean `enabled` is refused with 400",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
-            "name": "a PUT accepts and stores each minTLS from 1.0 to 1.3",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-            "name": "a PUT stores ciphers in the order given, and the GET drops duplicates and upper-cases names that the PUT result shows as sent",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Write, every call succeeds; the attach adds the DNS record, the certificate becomes active, and the DELETE removes the DNS record",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "notes": [
         {
-          "behaviour": "The call needs a JSON body. A PUT with no body fails with code 10040 and changes nothing. `{}` is accepted.",
+          "behaviour": "The call needs a JSON body. A PUT with no body fails with code 10040 and changes nothing. `{}` is accepted. Properties that the call doesn't take are ignored. The call is idempotent. The same body sent twice gives the same response and the same stored state.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-                "name": "a PUT with no body is refused with 400 and changes nothing",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-                "name": "a PUT that leaves out `enabled` turns a disabled domain back on",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "Properties that the call doesn't take are ignored.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-                "name": "a PUT ignores unknown properties and a `domain` or `zoneId` in the body",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "The call is idempotent. The same body sent twice gives the same response and the same stored state.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-                "name": "a PUT repeated with the same body gives the same result, and the next GET shows the change",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "absent": {
+              "statement": "A PUT with no body is refused with 400 and changes nothing.",
+              "tests": ["T52"]
+            },
+            "empty": {
+              "statement": "A PUT that leaves out `enabled` turns a disabled domain back on.",
+              "tests": ["T23"]
+            },
+            "observed": {
+              "statement": "Properties that the call doesn't take are ignored.",
+              "tests": ["T53"]
+            },
+            "repeat": {
+              "statement": "The call is idempotent. The same body sent twice gives the same response and the same stored state.",
+              "tests": ["T54"]
+            }
           }
         },
         {
           "behaviour": "For a domain that the bucket doesn't have, the response echoes the domain and the sent values, so it doesn't show that the domain is missing. This also applies to the domain in another case, and to a domain attached to another bucket, which keeps its settings.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-                "name": "DELETE and PUT of a domain that isn't attached answer 200 as if it were; GET gives 404",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
-                "name": "an attached domain can't be read in another case, but PUT and DELETE in another case answer 200 without touching it",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-                "name": "through bucket B, a PUT of a domain attached to bucket A answers 200 and a DELETE is refused with 409; A keeps it unchanged",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "absent": {
+              "statement": "PUT returned 200 for an unattached domain.",
+              "tests": ["T46"]
+            },
+            "case": {
+              "statement": "PUT treated a case mismatch as an unattached domain.",
+              "tests": ["T19"]
+            },
+            "other": {
+              "statement": "PUT echoed settings without changing the other bucket’s domain.",
+              "tests": ["T51"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Configure Custom Domain Settings via `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}`.",
+          "provider": ["S17", "S18"]
+        },
+        "scope": {
+          "statement": "The operation specifies `com.cloudflare.edge.r2.bucket.write`.",
+          "provider": ["S19"]
+        },
+        "tokenWrite": {
+          "statement": "Workers R2 Storage Write alone allowed `updateCustomDomain`.",
+          "tests": ["T42"]
+        },
+        "tokenRead": {
+          "statement": "Workers R2 Storage Read alone did not allow `updateCustomDomain`.",
+          "tests": ["T43"]
+        },
+        "tokenMetadataRead": {
+          "statement": "Workers R2 Storage Metadata Read alone did not allow `updateCustomDomain`.",
+          "tests": ["T44"]
+        },
+        "observed": {
+          "statement": "PUT changed domain settings.",
+          "tests": ["T22", "T50", "T40"]
+        }
+      }
     },
     {
       "name": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
       "clientFunction": "deleteCustomDomain",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "bucket_name", "in": "path", "field": "bucket_name" },
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
         {
           "path": "cf-r2-jurisdiction",
           "in": "header",
           "field": "jurisdiction"
         },
-        { "path": "domain", "in": "path", "field": "domain" }
+        {
+          "path": "domain",
+          "in": "path",
+          "field": "domain"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
         {
           "path": "result.domain",
           "field": "domain",
@@ -1524,72 +1632,60 @@
       ],
       "notFound": {
         "succeeds": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-              "name": "DELETE and PUT of a domain that isn't attached answer 200 as if it were; GET gives 404",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
-              "name": "an attached domain can't be read in another case, but PUT and DELETE in another case answer 200 without touching it",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "`deleteCustomDomain` succeeded for an unattached domain.",
+            "tests": ["T46", "T19"]
+          }
         }
       },
-      "permission": "Workers R2 Storage Write on the account. No permission on the zone is needed.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-            "name": "DELETE of a custom domain returns its name and a later GET gives 404",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Write, every call succeeds; the attach adds the DNS record, the certificate becomes active, and the DELETE removes the DNS record",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
+      "permission": "Auto Rag Write Run Engine or Workers R2 Storage Write on the account. No permission on the zone is needed.",
       "notes": [
         {
           "behaviour": "For a domain that the bucket doesn't have, the response has the domain, so it doesn't show that the domain was missing. This also applies to the domain in another case. A domain attached to another bucket is different: the call fails with code 10052 and the domain stays attached to that bucket.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-                "name": "DELETE and PUT of a domain that isn't attached answer 200 as if it were; GET gives 404",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
-                "name": "an attached domain can't be read in another case, but PUT and DELETE in another case answer 200 without touching it",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-                "name": "through bucket B, a PUT of a domain attached to bucket A answers 200 and a DELETE is refused with 409; A keeps it unchanged",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "absent": {
+              "statement": "DELETE returned 200 for an unattached domain.",
+              "tests": ["T46"]
+            },
+            "case": {
+              "statement": "DELETE treated a case mismatch as an unattached domain.",
+              "tests": ["T19"]
+            },
+            "other": {
+              "statement": "DELETE failed with 10052 for another bucket’s domain.",
+              "tests": ["T51"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Remove Custom Domain From Bucket via `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}`.",
+          "provider": ["S20", "S21"]
+        },
+        "permission": {
+          "statement": "Cloudflare lists Auto Rag Write Run Engine or Workers R2 Storage Write for `deleteCustomDomain`.",
+          "provider": ["S22"]
+        },
+        "tokenWrite": {
+          "statement": "Workers R2 Storage Write alone allowed `deleteCustomDomain`.",
+          "tests": ["T42"]
+        },
+        "tokenRead": {
+          "statement": "Workers R2 Storage Read alone did not allow `deleteCustomDomain`.",
+          "tests": ["T43"]
+        },
+        "tokenMetadataRead": {
+          "statement": "Workers R2 Storage Metadata Read alone did not allow `deleteCustomDomain`.",
+          "tests": ["T44"]
+        },
+        "observed": {
+          "statement": "DELETE returned the detached domain name.",
+          "tests": ["T45"]
+        }
+      }
     }
   ],
   "operations": [
@@ -1604,14 +1700,11 @@
             "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
             "field": "status.ssl",
             "succeedsWhen": ["active"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/r2/custom-domain/activation.test.ts",
-                  "name": "a custom domain becomes active within 8 minutes, with ownership active no later than ssl, serves the bucket, and answers 401 after a PUT of enabled false",
-                  "verifiedAt": "2026-12-07"
-                }
-              ]
+            "claims": {
+              "active": {
+                "statement": "GET reported status.ssl as active when the certificate was ready.",
+                "tests": ["T24"]
+              }
             }
           }
         }
@@ -1622,28 +1715,32 @@
         "error": {
           "code": "10052",
           "kind": "already exists",
-          "message": "Domain already in use."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/already-exists.test.ts",
-              "name": "a second POST of an attached domain to the same bucket is refused with 409 and changes nothing",
-              "verifiedAt": "2026-12-07"
+          "message": "Domain already in use.",
+          "claims": {
+            "response": {
+              "statement": "A second create returned error 10052.",
+              "tests": ["T55"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "sameInput": {
+            "statement": "Cloudflare refused a second create with identical input.",
+            "tests": ["T55"]
+          },
+          "differentInput": {
+            "statement": "Cloudflare refused a second create with different input.",
+            "tests": ["T55"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
-              "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "readLag": {
+            "statement": "The next read showed the create result immediately.",
+            "tests": ["T27"]
+          }
         }
       },
       "notes": []
@@ -1671,28 +1768,22 @@
       ],
       "readLag": {
         "seconds": 5.75,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/update-read-lag.slow.test.ts",
-              "name": "after a PUT that changes enabled and minTLS, the GET can give the previous enabled for seconds, also after a read that gave the new one, while minTLS reads new",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "readLag": {
+            "statement": "GET returned a stale enabled value up to 5.75 seconds after PUT.",
+            "tests": ["T56"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "After a PUT that changes `enabled` and `minTLS`, the GET can give the previous `enabled` while it gives the new `minTLS`, also after a read that gave the new `enabled`. The test sent a GET every 250 ms for 8 s after each PUT. In the run at 22:45:36 to 22:45:56 UTC on 2026-12-10, both PUTs showed it, in 3 and 2 of 32 reads, the latest in a read sent 5.75 s after the PUT. No read gave the previous `minTLS`. The test fails in runs that don't show the lag, so it is a slow test, which runs only with `pok test --slow`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/update-read-lag.slow.test.ts",
-                "name": "after a PUT that changes enabled and minTLS, the GET can give the previous enabled for seconds, also after a read that gave the new one, while minTLS reads new",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "GET returned stale enabled values up to 5.75 seconds after PUT while minTLS stayed current.",
+              "tests": ["T56"]
+            }
           }
         }
       ]
@@ -1708,14 +1799,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-              "name": "DELETE of a custom domain returns its name and a later GET gives 404",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "readLag": {
+            "statement": "The next read showed the delete result immediately.",
+            "tests": ["T45"]
+          }
         }
       },
       "notes": []
@@ -1739,81 +1827,39 @@
       "message": "Authentication error",
       "status": 403,
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-            "name": "without an R2 permission, every call is refused with 403 and code 10000, also on a domain or a bucket that doesn't exist",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-              "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-              "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-              "name": "without an R2 permission, every call is refused with 403 and code 10000, also on a domain or a bucket that doesn't exist",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The tested requests that failed with 10000 left the resource unchanged.",
+            "tests": ["T43", "T44", "T57"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A token without the call's R2 permission gets this error also for a bucket or a domain that doesn't exist. Cloudflare checks the permission before it looks up the bucket and the domain, so this error doesn't show whether they exist. The error carries a `documentation_url` of `https://developers.cloudflare.com/api/resources/r2`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-                "name": "without an R2 permission, every call is refused with 403 and code 10000, also on a domain or a bucket that doesn't exist",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "Permission checks preceded bucket and domain lookup.",
+              "tests": ["T57"]
+            }
           }
         }
       ],
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-              "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-              "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
-              "name": "without an R2 permission, every call is refused with 403 and code 10000, also on a domain or a bucket that doesn't exist",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "permission": {
+            "statement": "Every custom domain call failed without R2 permissions.",
+            "tests": ["T43", "T44", "T57"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "HTTP 403 carried code 10000 for an authorization failure.",
+          "tests": ["T43", "T44", "T57"]
         }
       }
     },
@@ -1827,45 +1873,19 @@
         "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-            "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-            "name": "a PUT with no body is refused with 400 and changes nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
-            "name": "a PUT with a minTLS outside 1.0 to 1.3 is refused with 400 and changes nothing",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
-              "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
-              "name": "a PUT with no body is refused with 400 and changes nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
-              "name": "a PUT with a minTLS outside 1.0 to 1.3 is refused with 400 and changes nothing",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The tested requests that failed with 10040 left the resource unchanged.",
+            "tests": ["T9", "T52", "T25"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "HTTP 400 carried code 10040 for invalid input.",
+          "tests": ["T9", "T52", "T25"]
         }
       }
     },
@@ -1881,14 +1901,11 @@
         "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/missing-bucket.test.ts",
-            "name": "reading, listing, updating and deleting the custom domains of a bucket that doesn't exist are refused with 404 and code 10006",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "HTTP 404 carried code 10006 for a missing resource.",
+          "tests": ["T49"]
+        }
       }
     },
     {
@@ -1900,14 +1917,11 @@
         "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/missing-bucket.test.ts",
-            "name": "creating a custom domain on a bucket that doesn't exist is refused with 404 and code 10006",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "HTTP 404 carried code 10006 for invalid input.",
+          "tests": ["T7"]
+        }
       }
     },
     {
@@ -1919,40 +1933,19 @@
         "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-            "name": "a zone id of another zone in the account is refused with 400 and code 10051",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-            "name": "a domain outside the zone is refused with 400 and code 10051",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
-            "name": "a domain with uppercase letters is refused with a zone id error",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-              "name": "a zone id of another zone in the account is refused with 400 and code 10051",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-              "name": "a domain outside the zone is refused with 400 and code 10051",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The tested requests that failed with 10051 left the resource unchanged.",
+            "tests": ["T14", "T13"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "HTTP 400 carried code 10051 for invalid input.",
+          "tests": ["T14", "T13", "T11"]
         }
       }
     },
@@ -1966,40 +1959,19 @@
         "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/already-exists.test.ts",
-            "name": "a second POST of an attached domain to the same bucket is refused with 409 and changes nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/already-exists.test.ts",
-            "name": "a POST of a domain attached to bucket A onto bucket B is refused with 409, and A keeps it",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-            "name": "through bucket B, a PUT of a domain attached to bucket A answers 200 and a DELETE is refused with 409; A keeps it unchanged",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/already-exists.test.ts",
-              "name": "a second POST of an attached domain to the same bucket is refused with 409 and changes nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-              "name": "through bucket B, a PUT of a domain attached to bucket A answers 200 and a DELETE is refused with 409; A keeps it unchanged",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The tested requests that failed with 10052 left the resource unchanged.",
+            "tests": ["T55", "T51"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "HTTP 409 carried code 10052 for a domain already in use.",
+          "tests": ["T55", "T2", "T51"]
         }
       }
     },
@@ -2012,14 +1984,11 @@
         "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
-            "name": "DELETE of a custom domain returns its name and a later GET gives 404",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "HTTP 404 carried code 10053 for a missing resource.",
+          "tests": ["T45"]
+        }
       }
     },
     {
@@ -2031,25 +2000,19 @@
         "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-            "name": "a zone id that doesn't exist is refused with 400 and code 10057",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-              "name": "a zone id that doesn't exist is refused with 400 and code 10057",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The tested requests that failed with 10057 left the resource unchanged.",
+            "tests": ["T20"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "HTTP 400 carried code 10057 for invalid input.",
+          "tests": ["T20"]
         }
       }
     },
@@ -2062,25 +2025,19 @@
         "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-            "name": "an empty domain and a domain with a space are refused with 400 and code 10074",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-              "name": "an empty domain and a domain with a space are refused with 400 and code 10074",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The tested requests that failed with 10074 left the resource unchanged.",
+            "tests": ["T10"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "HTTP 400 carried code 10074 for invalid input.",
+          "tests": ["T10"]
         }
       }
     },
@@ -2094,87 +2051,45 @@
         "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-            "name": "a wildcard domain fails with 500 and code 10001 on every attempt and is not attached",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-            "name": "a PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and changes nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-            "name": "a POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing",
-            "verifiedAt": "2026-12-07"
-          },
-          {
-            "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-            "name": "a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every attempt and changes nothing",
-            "verifiedAt": "2026-12-07"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-              "name": "a wildcard domain fails with 500 and code 10001 on every attempt and is not attached",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-              "name": "a PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and changes nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-              "name": "a POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-              "name": "a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every attempt and changes nothing",
-              "verifiedAt": "2026-12-07"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The tested requests that failed with 10001 left the resource unchanged.",
+            "tests": ["T15", "T34", "T35", "T36"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The status is 500 and the message asks the caller to try again, but the error is returned for inputs that the call refuses. A repeated call with the same input fails the same way, so a retry doesn't help.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
-                "name": "a wildcard domain fails with 500 and code 10001 on every attempt and is not attached",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and changes nothing",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing",
-                "verifiedAt": "2026-12-07"
-              },
-              {
-                "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
-                "name": "a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every attempt and changes nothing",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
+          "claims": {
+            "wildcard": {
+              "statement": "A wildcard domain fails with 500 and code 10001 on every attempt and is not attached.",
+              "tests": ["T15"]
+            },
+            "update": {
+              "statement": "A PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and changes nothing.",
+              "tests": ["T34"]
+            },
+            "attach": {
+              "statement": "A POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing.",
+              "tests": ["T35"]
+            },
+            "tls": {
+              "statement": "A PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every attempt and changes nothing.",
+              "tests": ["T36"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "response": {
+          "statement": "HTTP 500 carried code 10001 for invalid input.",
+          "tests": ["T15", "T34", "T35", "T36"]
+        }
+      }
     }
   ],
   "limits": [
@@ -2182,17 +2097,363 @@
       "scope": "resource",
       "measure": "custom domains per bucket",
       "max": "100",
-      "proof": {
-        "source": "https://developers.cloudflare.com/r2/platform/limits/"
+      "claims": {
+        "limit": {
+          "statement": "Custom domains per bucket — 100.",
+          "provider": ["S23"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "R2 REST API calls per account",
       "max": "1,200 per 5 minutes",
-      "proof": {
-        "source": "https://developers.cloudflare.com/r2/platform/limits/"
+      "claims": {
+        "limit": {
+          "statement": "R2 REST API calls per account — 1,200 per 5 minutes.",
+          "provider": ["S24"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/public-buckets/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Disconnect a custom domain",
+        "S2": "Connect a custom domain, DNS records",
+        "S3": "Disable access to a custom domain",
+        "S4": "Public access via custom domains and r2.dev"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/",
+      "basis": "specification",
+      "locations": {
+        "S5": "Add custom domain, minTLS",
+        "S8": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
+        "S11": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
+        "S14": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
+        "S18": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
+        "S21": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
+        "S27": "Add custom domain, enabled"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S6": "r2_add_custom_domain_request.properties.minTLS.description",
+        "S7": "r2-add-custom-domain — POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
+        "S9": "r2-add-custom-domain.x-cfPermissionsRequired",
+        "S10": "r2-get-custom-domain-settings — GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
+        "S12": "r2-get-custom-domain-settings.x-api-token-group",
+        "S13": "r2-list-custom-domains — GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
+        "S15": "r2-list-custom-domains.x-cfPermissionsRequired",
+        "S16": "r2_messages.items",
+        "S17": "r2-edit-custom-domain-settings — PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
+        "S19": "r2-edit-custom-domain-settings.x-cfPermissionsRequired",
+        "S20": "r2-delete-custom-domain — DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
+        "S22": "r2-delete-custom-domain.x-api-token-group",
+        "S25": "r2_add_custom_domain_request.required",
+        "S26": "r2_add_custom_domain_request.properties.enabled.description"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S23": "custom domains per bucket",
+        "S24": "R2 REST API calls per account"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
+      "name": "a deleted domain can be attached again at once, to the same bucket and to another",
+      "verifiedAt": "2026-12-07"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/custom-domain/already-exists.test.ts",
+      "name": "a POST of a domain attached to bucket A onto bucket B is refused with 409, and A keeps it",
+      "verifiedAt": "2026-12-07"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
+      "name": "a domain attached to an eu bucket can also be attached to a default bucket, and the eu attachment's status becomes unknown",
+      "verifiedAt": "2026-12-07"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/custom-domain/never-returned.test.ts",
+      "name": "the POST, the GET, the list, the PUT and the DELETE of a custom domain answer without the account_id, the bucket_name and the jurisdiction",
+      "verifiedAt": "2026-12-12"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
+      "name": "a default bucket and an eu bucket of the same name list only their own custom domains",
+      "verifiedAt": "2026-12-07"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
+      "name": "the custom domains of an eu bucket are reached only with the eu header",
+      "verifiedAt": "2026-12-07"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/custom-domain/missing-bucket.test.ts",
+      "name": "creating a custom domain on a bucket that doesn't exist is refused with 404 and code 10006",
+      "verifiedAt": "2026-12-09"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
+      "name": "a bucket with a custom domain can be deleted and the domain can then be attached to another bucket at once",
+      "verifiedAt": "2026-12-07"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
+      "name": "a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "an empty domain and a domain with a space are refused with 400 and code 10074",
+      "verifiedAt": "2026-12-07"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
+      "name": "a domain with uppercase letters is refused with a zone id error",
+      "verifiedAt": "2026-12-07"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "a domain with a trailing dot is refused as outside the zone",
+      "verifiedAt": "2026-12-07"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "a domain outside the zone is refused with 400 and code 10051",
+      "verifiedAt": "2026-12-07"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "a zone id of another zone in the account is refused with 400 and code 10051",
+      "verifiedAt": "2026-12-07"
+    },
+    "T15": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "a wildcard domain fails with 500 and code 10001 on every attempt and is not attached",
+      "verifiedAt": "2026-12-07"
+    },
+    "T16": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "a domain three labels below the zone is accepted",
+      "verifiedAt": "2026-12-07"
+    },
+    "T17": {
+      "path": "tests/cloudflare/r2/custom-domain/dns-record.test.ts",
+      "name": "within 30 s, an attach adds A and AAAA answers for the domain, and a DELETE of the domain removes them",
+      "verifiedAt": "2026-12-07"
+    },
+    "T18": {
+      "path": "tests/cloudflare/r2/custom-domain/dns-record.test.ts",
+      "name": "within 30 s, a delete of the bucket while the domain is attached removes the domain's A and AAAA answers",
+      "verifiedAt": "2026-12-07"
+    },
+    "T19": {
+      "path": "tests/cloudflare/r2/custom-domain/domain-case.test.ts",
+      "name": "an attached domain can't be read in another case, but PUT and DELETE in another case answer 200 without touching it",
+      "verifiedAt": "2026-12-07"
+    },
+    "T20": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "a zone id that doesn't exist is refused with 400 and code 10057",
+      "verifiedAt": "2026-12-07"
+    },
+    "T21": {
+      "path": "tests/cloudflare/r2/custom-domain/create-validation.test.ts",
+      "name": "a POST without enabled is refused with 400 code 10040 and attaches nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T22": {
+      "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
+      "name": "`enabled` is set to false and back to true, and a non-boolean `enabled` is refused with 400",
+      "verifiedAt": "2026-12-07"
+    },
+    "T23": {
+      "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
+      "name": "a PUT that leaves out `enabled` turns a disabled domain back on",
+      "verifiedAt": "2026-12-07"
+    },
+    "T24": {
+      "path": "tests/cloudflare/r2/custom-domain/activation.test.ts",
+      "name": "a custom domain becomes active within 8 minutes, with ownership active no later than ssl, serves the bucket, and answers 401 after a PUT of enabled false",
+      "verifiedAt": "2026-12-07"
+    },
+    "T25": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
+      "name": "a PUT with a minTLS outside 1.0 to 1.3 is refused with 400 and changes nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T26": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
+      "name": "a POST accepts and stores minTLS, and refuses a minTLS outside 1.0 to 1.3 with 400",
+      "verifiedAt": "2026-12-07"
+    },
+    "T27": {
+      "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
+      "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
+      "verifiedAt": "2026-12-07"
+    },
+    "T28": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls-default.slow.test.ts",
+      "name": "an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of a PUT of minTLS the edge refuses lower versions with a protocol_version alert",
+      "verifiedAt": "2026-12-01"
+    },
+    "T29": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls-zone.slow.test.ts",
+      "name": "with the zone's min_tls_version at 1.2, a domain without minTLS still accepts TLS 1.0 and 1.1, whether attached before or after the change, and so does a domain with minTLS 1.0",
+      "verifiedAt": "2026-12-01"
+    },
+    "T30": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
+      "name": "a stored minTLS can't be removed with a PUT, only by detaching and attaching the domain again",
+      "verifiedAt": "2026-12-07"
+    },
+    "T31": {
+      "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
+      "name": "a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS is also left out",
+      "verifiedAt": "2026-12-07"
+    },
+    "T32": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a PUT with an empty ciphers list removes the list, and a null or non-array ciphers is refused with 400",
+      "verifiedAt": "2026-12-07"
+    },
+    "T33": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a POST with a null or non-array ciphers is refused with 400 and attaches nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T34": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and changes nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T35": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T36": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every attempt and changes nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T37": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "an empty ciphers list is accepted with minTLS 1.3 by POST and PUT",
+      "verifiedAt": "2026-12-07"
+    },
+    "T38": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400",
+      "verifiedAt": "2026-12-07"
+    },
+    "T39": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers-read.test.ts",
+      "name": "GET leaves out the ciphers member when no ciphers are set, after a PUT of an empty list, and after a PUT of minTLS 1.3 with an empty list",
+      "verifiedAt": "2026-12-07"
+    },
+    "T40": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a PUT stores ciphers in the order given, and the GET drops duplicates and upper-cases names that the PUT result shows as sent",
+      "verifiedAt": "2026-12-07"
+    },
+    "T41": {
+      "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
+      "name": "a POST with enabled false attaches the domain disabled",
+      "verifiedAt": "2026-12-07"
+    },
+    "T42": {
+      "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
+      "name": "with only Workers R2 Storage Write, every call succeeds; the attach adds the DNS record, the certificate becomes active, and the DELETE removes the DNS record",
+      "verifiedAt": "2026-12-07"
+    },
+    "T43": {
+      "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
+      "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T44": {
+      "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
+      "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T45": {
+      "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
+      "name": "DELETE of a custom domain returns its name and a later GET gives 404",
+      "verifiedAt": "2026-12-07"
+    },
+    "T46": {
+      "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
+      "name": "DELETE and PUT of a domain that isn't attached answer 200 as if it were; GET gives 404",
+      "verifiedAt": "2026-12-07"
+    },
+    "T47": {
+      "path": "tests/cloudflare/r2/custom-domain/list-order.test.ts",
+      "name": "the list returns every domain in one page in the order they were attached, and ignores paging parameters",
+      "verifiedAt": "2026-12-07"
+    },
+    "T48": {
+      "path": "tests/cloudflare/r2/bucket/messages.test.ts",
+      "name": "the messages of Cloudflare's envelope are objects with an integer code and a message, in R2's bucket and custom domain calls and in the token check",
+      "verifiedAt": "2026-12-07"
+    },
+    "T49": {
+      "path": "tests/cloudflare/r2/custom-domain/missing-bucket.test.ts",
+      "name": "reading, listing, updating and deleting the custom domains of a bucket that doesn't exist are refused with 404 and code 10006",
+      "verifiedAt": "2026-12-09"
+    },
+    "T50": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
+      "name": "a PUT accepts and stores each minTLS from 1.0 to 1.3",
+      "verifiedAt": "2026-12-07"
+    },
+    "T51": {
+      "path": "tests/cloudflare/r2/custom-domain/delete.test.ts",
+      "name": "through bucket B, a PUT of a domain attached to bucket A answers 200 and a DELETE is refused with 409; A keeps it unchanged",
+      "verifiedAt": "2026-12-07"
+    },
+    "T52": {
+      "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
+      "name": "a PUT with no body is refused with 400 and changes nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T53": {
+      "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
+      "name": "a PUT ignores unknown properties and a `domain` or `zoneId` in the body",
+      "verifiedAt": "2026-12-07"
+    },
+    "T54": {
+      "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
+      "name": "a PUT repeated with the same body gives the same result, and the next GET shows the change",
+      "verifiedAt": "2026-12-07"
+    },
+    "T55": {
+      "path": "tests/cloudflare/r2/custom-domain/already-exists.test.ts",
+      "name": "a second POST of an attached domain to the same bucket is refused with 409 and changes nothing",
+      "verifiedAt": "2026-12-07"
+    },
+    "T56": {
+      "path": "tests/cloudflare/r2/custom-domain/update-read-lag.slow.test.ts",
+      "name": "after a PUT that changes enabled and minTLS, the GET can give the previous enabled for seconds, also after a read that gave the new one, while minTLS reads new",
+      "verifiedAt": "2026-12-10"
+    },
+    "T57": {
+      "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
+      "name": "without an R2 permission, every call is refused with 403 and code 10000, also on a domain or a bucket that doesn't exist",
+      "verifiedAt": "2026-12-07"
+    }
+  }
 }

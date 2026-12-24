@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers/worker",
-  "version": "1.7.1",
+  "version": "1.8.1",
   "provider": "Cloudflare",
   "service": "Workers",
   "name": "Worker",
@@ -16,29 +16,23 @@
         "unique": true,
         "mutable": true,
         "normalization": "reject-uppercase",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/rename.test.ts",
-              "name": "a PATCH with a new name renames the Worker and keeps its id, versions and schedules",
-              "verifiedAt": "2026-12-10"
-            },
-            {
-              "path": "tests/cloudflare/workers/worker/names.test.ts",
-              "name": "a name with an upper-case letter, a dot, a space or a leading dash is refused",
-              "verifiedAt": "2026-12-10"
-            },
-            {
-              "path": "tests/cloudflare/workers/worker/worker-id.test.ts",
-              "name": "getWorker, editWorker and deleteWorker take the Worker's id or its name",
-              "verifiedAt": "2026-12-10"
-            },
-            {
-              "path": "tests/cloudflare/workers/worker/names.test.ts",
-              "name": "a Worker can't be created with the name of another Worker, which stays as it was",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "rename": {
+            "statement": "PATCH changed the lookup name.",
+            "tests": ["T1"]
+          },
+          "case": {
+            "statement": "Cloudflare rejected uppercase names.",
+            "tests": ["T2"]
+          },
+          "read": {
+            "statement": "GET accepted the Worker name.",
+            "tests": ["T3"]
+          },
+          "unique": {
+            "statement": "Worker names are unique within an account.",
+            "tests": ["T4"]
+          }
         }
       }
     ],
@@ -46,43 +40,46 @@
       {
         "behaviour": "The `worker_id` path parameter takes the Worker's `id` or its `name`. A `worker_id` with an upper-case letter is refused with error 10003, as if it were missing.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/worker-id.test.ts",
-              "name": "getWorker, editWorker and deleteWorker take the Worker's id or its name",
-              "verifiedAt": "2026-12-10"
-            },
-            {
-              "path": "tests/cloudflare/workers/worker/names.test.ts",
-              "name": "a worker_id with an upper-case letter is refused as a missing path parameter",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "lookup": {
+            "statement": "GET, PATCH and DELETE accepted either name or ID.",
+            "tests": ["T3"]
+          },
+          "uppercase": {
+            "statement": "An uppercase worker_id produced error 10003 for a missing parameter.",
+            "tests": ["T5"]
+          }
         }
       },
       {
-        "behaviour": "A PATCH with a new `name` renames the Worker. It keeps its `id`, versions and schedules; the old name is then not found, and the `/workers/scripts` calls take the new name.",
+        "behaviour": "After a rename, use the new name for `/workers/scripts` calls. The old name stops resolving. The Worker keeps its ID, versions and schedules.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/rename.test.ts",
-              "name": "a PATCH with a new name renames the Worker and keeps its id, versions and schedules",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "rename": {
+            "statement": "PATCH renamed the Worker and preserved its versions and schedules.",
+            "tests": ["T1"]
+          },
+          "scripts": {
+            "statement": "Script calls resolved the new name after the rename.",
+            "tests": ["T1"]
+          }
         }
       }
     ]
   },
   "referencedResources": [
-    { "id": "cloudflare/workers/worker", "name": "Worker" },
+    {
+      "id": "cloudflare/workers/worker",
+      "name": "Worker"
+    },
     {
       "id": "cloudflare/workers-routing/custom-domain",
       "name": "CustomDomain"
     },
-    { "id": "cloudflare/zones/zone", "name": "Zone" }
+    {
+      "id": "cloudflare/zones/zone",
+      "name": "Zone"
+    }
   ],
   "fields": [
     {
@@ -93,14 +90,11 @@
       "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
       "createOnly": true,
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/never-returned.test.ts",
-              "name": "the POST, the GET, the list, the PATCH and the PUT of a Worker, and the calls of its schedules, subdomain, tail producers and references, answer without the account_id",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "Worker responses omitted account_id, including reads of schedules, subdomains, tail producers and references.",
+            "tests": ["T6"]
+          }
         }
       },
       "notes": []
@@ -112,14 +106,11 @@
       "role": "output",
       "immutable": {
         "note": "A PATCH that renames the Worker keeps it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/rename.test.ts",
-              "name": "a PATCH with a new name renames the Worker and keeps its id, versions and schedules",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "stable": {
+            "statement": "Renaming the Worker kept its ID.",
+            "tests": ["T1"]
+          }
         }
       },
       "returnedBy": [
@@ -143,49 +134,36 @@
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
-      "notes": [
-        {
-          "behaviour": "An underscore and a trailing dash are accepted. The OpenAPI model gives no length limit.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/names.test.ts",
-                "name": "a name may have an underscore or a trailing dash",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/names.test.ts",
-                "name": "a name may be 256 characters long, and no longer",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
-          }
-        }
-      ],
-      "constraints": "Lower-case letters, digits, underscores and dashes, not starting with a dash; 1 to 256 characters. Unique in the account.",
+      "notes": [],
+      "constraints": "Use 1 to 256 lowercase letters, digits, underscores or dashes. A dash may end the name but cannot start it. Names must be unique in the account. OpenAPI specifies no length limit.",
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/workers/workers",
           "error": {
             "code": "10016",
             "kind": "invalid input",
-            "message": "Invalid Worker name. Use only lowercase letters, numbers, underscores and dashes (do not start with a dash)."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/names.test.ts",
-                "name": "a Worker can't be created without a name, or with an empty name",
-                "verifiedAt": "2026-12-10"
+            "message": "Invalid Worker name. Use only lowercase letters, numbers, underscores and dashes (do not start with a dash).",
+            "claims": {
+              "omitted": {
+                "statement": "Omitting the Worker name returned code 10016.",
+                "tests": ["T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "POST requires the Worker name.",
+              "tests": ["T9"]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          "claims": {
+            "required": {
+              "statement": "PUT requires the Worker name.",
+              "provider": ["S2"]
+            }
           }
         }
       ],
@@ -195,31 +173,24 @@
           "error": {
             "code": "10016",
             "kind": "invalid input",
-            "message": "Invalid Worker name. Use only lowercase letters, numbers, underscores and dashes (do not start with a dash)."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/names.test.ts",
-                "name": "a name with an upper-case letter, a dot, a space or a leading dash is refused",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/names.test.ts",
-                "name": "a name may be 256 characters long, and no longer",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/rename.test.ts",
-                "name": "a Worker can't be renamed to an invalid name",
-                "verifiedAt": "2026-12-10"
+            "message": "Invalid Worker name. Use only lowercase letters, numbers, underscores and dashes (do not start with a dash).",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10016.",
+                "tests": ["T2", "T8", "T10"]
               }
-            ]
+            }
           },
           "calls": [
             "POST /accounts/{account_id}/workers/workers",
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
-          ]
+          ],
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected an uppercase letter, dot, space, leading dash or length above 256 in a Worker name.",
+              "tests": ["T2", "T8", "T10"]
+            }
+          }
         },
         {
           "valueOrPattern": "the name of another Worker of the account",
@@ -230,19 +201,36 @@
           "error": {
             "code": "10040",
             "kind": "already exists",
-            "message": "A Worker with the name '{name}' already exists. Choose a different name."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/rename.test.ts",
-                "name": "a Worker can't be renamed to the name of another Worker",
-                "verifiedAt": "2026-12-10"
+            "message": "A Worker with the name '{name}' already exists. Choose a different name.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 10040.",
+                "tests": ["T11"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected renaming a Worker to an existing name.",
+              "tests": ["T11"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "syntax": {
+          "statement": "Names accepted underscores and a trailing dash.",
+          "tests": ["T7"]
+        },
+        "length": {
+          "statement": "Cloudflare accepted 256 characters and rejected 257.",
+          "tests": ["T8"]
+        },
+        "pattern": {
+          "statement": "The OpenAPI name pattern allows underscores and trailing dashes and specifies no length limit.",
+          "provider": ["S1"]
+        }
+      }
     },
     {
       "name": "subdomain",
@@ -276,14 +264,11 @@
           "notes": [],
           "readWhenNeverSet": {
             "value": "false",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers/worker/create.test.ts",
-                  "name": "a Worker created with only a name has the default settings",
-                  "verifiedAt": "2026-12-10"
-                }
-              ]
+            "claims": {
+              "unset": {
+                "statement": "Cloudflare returned `false` for `subdomain.enabled` when unset.",
+                "tests": ["T12"]
+              }
             }
           },
           "rejectedInputs": [
@@ -292,26 +277,26 @@
               "error": {
                 "code": "100132",
                 "kind": "invalid input",
-                "message": "The Worker name is too long to be used as a subdomain. Please choose a shorter name that is 63 characters or less."
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
-                    "name": "a Worker whose name is longer than 63 characters can't enable its workers.dev subdomain",
-                    "verifiedAt": "2026-12-10"
+                "message": "The Worker name is too long to be used as a subdomain. Please choose a shorter name that is 63 characters or less.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 100132.",
+                    "tests": ["T13"]
                   }
-                ]
+                }
               },
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
-                      "name": "a Worker whose name is longer than 63 characters can't enable its workers.dev subdomain",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "all": {
+                    "statement": "Every call that sets `subdomain.enabled` rejected this input.",
+                    "tests": ["T13"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected enabling workers.dev for a name longer than 63 characters.",
+                  "tests": ["T13"]
                 }
               }
             }
@@ -319,37 +304,25 @@
         },
         {
           "name": "preview_url_suffix",
-          "description": "The host suffix of the Worker's *.workers.dev [preview URLs](https://developers.cloudflare.com/workers/configuration/previews/): a version or preview prefix before it forms a preview URL, such as `https://<prefix>-my-worker.my-subdomain.workers.dev`.",
+          "description": "The host suffix of the Worker's *.workers.dev [preview URLs](https://developers.cloudflare.com/workers/configuration/previews/): a version or preview prefix before it forms a preview URL, such as `https://<prefix>-my-worker.my-subdomain.workers.dev`. Cloudflare returns the suffix even when previews are disabled.",
           "type": "string",
           "role": "output",
           "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
-          "notes": [
-            {
-              "behaviour": "Returned also while `previews_enabled` is false.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/create.test.ts",
-                    "name": "a Worker created with only a name has the default settings",
-                    "verifiedAt": "2026-12-10"
-                  }
-                ]
-              }
+          "notes": [],
+          "omittedFromResponseWhen": "the account has no workers.dev subdomain",
+          "claims": {
+            "disabled": {
+              "statement": "Cloudflare returned the suffix even with previews disabled.",
+              "tests": ["T12"]
             },
-            {
-              "behaviour": "A read leaves `preview_url_suffix` out only when the account has no workers.dev subdomain.",
-              "appliesTo": "omittedFromResponseWhen",
-              "status": "verified",
-              "proof": {
-                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
-              }
+            "omission": {
+              "statement": "A read leaves `preview_url_suffix` out only when the account has no workers.dev subdomain.",
+              "provider": ["S3"]
             }
-          ],
-          "omittedFromResponseWhen": "the account has no workers.dev subdomain"
+          }
         },
         {
           "name": "previews_enabled",
@@ -369,32 +342,25 @@
             {
               "behaviour": "It is set apart from `subdomain.enabled`, on create and by a PATCH. A PATCH whose `subdomain` leaves out `previews_enabled` keeps it.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/previews.test.ts",
-                    "name": "subdomain.previews_enabled is set on create and by a PATCH, apart from subdomain.enabled",
-                    "verifiedAt": "2026-12-10"
-                  },
-                  {
-                    "path": "tests/cloudflare/workers/worker/previews.test.ts",
-                    "name": "a PATCH of subdomain.enabled alone keeps subdomain.previews_enabled",
-                    "verifiedAt": "2026-12-10"
-                  }
-                ]
+              "claims": {
+                "independent": {
+                  "statement": "POST and PATCH set previews independently of workers.dev routing.",
+                  "tests": ["T14"]
+                },
+                "preserved": {
+                  "statement": "PATCH of enabled alone preserved previews_enabled.",
+                  "tests": ["T15"]
+                }
               }
             }
           ],
           "readWhenNeverSet": {
             "value": "false",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers/worker/create.test.ts",
-                  "name": "a Worker created with only a name has the default settings",
-                  "verifiedAt": "2026-12-10"
-                }
-              ]
+            "claims": {
+              "unset": {
+                "statement": "Cloudflare returned `false` for `subdomain.previews_enabled` when unset.",
+                "tests": ["T12"]
+              }
             }
           },
           "rejectedInputs": [
@@ -403,26 +369,26 @@
               "error": {
                 "code": "100315",
                 "kind": "invalid input",
-                "message": "Script name is too long to be used with previews enabled. Script names with previews enabled cannot be longer than 54 characters."
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
-                    "name": "a Worker whose name is longer than 54 characters can't enable previews",
-                    "verifiedAt": "2026-12-10"
+                "message": "Script name is too long to be used with previews enabled. Script names with previews enabled cannot be longer than 54 characters.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 100315.",
+                    "tests": ["T16"]
                   }
-                ]
+                }
               },
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
-                      "name": "a Worker whose name is longer than 54 characters can't enable previews",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "all": {
+                    "statement": "Every call that sets `subdomain.previews_enabled` rejected this input.",
+                    "tests": ["T16"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected enabling previews for a name longer than 54 characters.",
+                  "tests": ["T16"]
                 }
               }
             }
@@ -430,61 +396,44 @@
         },
         {
           "name": "url",
-          "description": "The address the Worker would serve on once its *.workers.dev subdomain is enabled.",
+          "description": "The workers.dev URL is `https://<name>.<account subdomain>.workers.dev` even when disabled. Get the account subdomain with `GET /accounts/{account_id}/workers/subdomain`.",
           "type": "string",
           "role": "output",
           "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
-          "notes": [
-            {
-              "behaviour": "`https://<name>.<account subdomain>.workers.dev`, also while the subdomain is disabled. The account subdomain is the one that `GET /accounts/{account_id}/workers/subdomain` returns.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/create.test.ts",
-                    "name": "a Worker created with only a name has the default settings",
-                    "verifiedAt": "2026-12-10"
-                  },
-                  {
-                    "path": "tests/cloudflare/workers/worker/subdomain.test.ts",
-                    "name": "subdomain.url is the Worker's name under the account's workers.dev subdomain",
-                    "verifiedAt": "2026-12-10"
-                  }
-                ]
-              }
+          "notes": [],
+          "omittedFromResponseWhen": "the account has no workers.dev subdomain",
+          "claims": {
+            "disabled": {
+              "statement": "Cloudflare returned the URL even when routing was disabled.",
+              "tests": ["T12"]
             },
-            {
-              "behaviour": "A read leaves `url` out only when the account has no workers.dev subdomain.",
-              "appliesTo": "omittedFromResponseWhen",
-              "status": "verified",
-              "proof": {
-                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
-              }
+            "hostname": {
+              "statement": "The URL used the Worker name and account subdomain.",
+              "tests": ["T17"]
+            },
+            "omission": {
+              "statement": "A read leaves `url` out only when the account has no workers.dev subdomain.",
+              "provider": ["S4"]
             }
-          ],
-          "omittedFromResponseWhen": "the account has no workers.dev subdomain"
+          }
         }
       ],
       "notes": [
         {
           "behaviour": "The legacy `GET /accounts/{account_id}/workers/scripts/{script_name}/subdomain` reads the same setting as `subdomain.enabled`, and shows a change made with the Worker's PATCH.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
-                "name": "a Worker is created with its settings, which the legacy subdomain call reads",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
-                "name": "a PATCH that sets only the subdomain changes no other setting",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "legacy": {
+              "statement": "The legacy subdomain read reflected subdomain.enabled at creation.",
+              "tests": ["T18"]
+            },
+            "patch": {
+              "statement": "The same read reflected a later PATCH.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -506,14 +455,11 @@
       "notes": [],
       "readWhenNeverSet": {
         "value": "false",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/create.test.ts",
-              "name": "a Worker created with only a name has the default settings",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `false` for `logpush` when unset.",
+            "tests": ["T12"]
+          }
         }
       }
     },
@@ -549,14 +495,11 @@
           "notes": [],
           "readWhenNeverSet": {
             "value": "false",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers/worker/create.test.ts",
-                  "name": "a Worker created with only a name has the default settings",
-                  "verifiedAt": "2026-12-10"
-                }
-              ]
+            "claims": {
+              "unset": {
+                "statement": "Cloudflare returned `false` for `observability.enabled` when unset.",
+                "tests": ["T12"]
+              }
             }
           }
         },
@@ -578,14 +521,11 @@
           "notes": [],
           "readWhenNeverSet": {
             "value": "1",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers/worker/create.test.ts",
-                  "name": "a Worker created with only a name has the default settings",
-                  "verifiedAt": "2026-12-10"
-                }
-              ]
+            "claims": {
+              "unset": {
+                "statement": "Cloudflare returned `1` for `observability.head_sampling_rate` when unset.",
+                "tests": ["T12"]
+              }
             }
           },
           "rejectedInputs": [
@@ -594,16 +534,19 @@
               "error": {
                 "code": "100308",
                 "kind": "invalid input",
-                "message": "Sampling rate must be inclusively between 0 and 1."
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/observability.test.ts",
-                    "name": "a head_sampling_rate outside 0 to 1 is refused",
-                    "verifiedAt": "2026-12-10"
+                "message": "Sampling rate must be inclusively between 0 and 1.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 100308.",
+                    "tests": ["T20"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected an observability sampling rate outside 0 through 1.",
+                  "tests": ["T20"]
+                }
               }
             }
           ]
@@ -643,14 +586,11 @@
           "notes": [],
           "readWhenNeverSet": {
             "omitted": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers/worker/create.test.ts",
-                  "name": "a Worker created with only a name has the default settings",
-                  "verifiedAt": "2026-12-10"
-                }
-              ]
+            "claims": {
+              "unset": {
+                "statement": "Cloudflare omitted `observability.issues` when unset.",
+                "tests": ["T12"]
+              }
             }
           }
         },
@@ -686,14 +626,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "[]",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `[]` for `observability.logs.destinations` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               }
             },
@@ -714,14 +651,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "false",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `false` for `observability.logs.enabled` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               }
             },
@@ -743,14 +677,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "1",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `1` for `observability.logs.head_sampling_rate` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               },
               "rejectedInputs": [
@@ -759,16 +690,19 @@
                   "error": {
                     "code": "100308",
                     "kind": "invalid input",
-                    "message": "Sampling rate must be inclusively between 0 and 1."
-                  },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/cloudflare/workers/worker/observability.test.ts",
-                        "name": "a head_sampling_rate outside 0 to 1 is refused",
-                        "verifiedAt": "2026-12-10"
+                    "message": "Sampling rate must be inclusively between 0 and 1.",
+                    "claims": {
+                      "response": {
+                        "statement": "The request failed with code 100308.",
+                        "tests": ["T20"]
                       }
-                    ]
+                    }
+                  },
+                  "claims": {
+                    "invalid": {
+                      "statement": "Cloudflare rejected a log sampling rate above 1.",
+                      "tests": ["T20"]
+                    }
                   }
                 }
               ]
@@ -790,14 +724,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "true",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `true` for `observability.logs.invocation_logs` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               }
             },
@@ -817,14 +748,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "true",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `true` for `observability.logs.persist` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               }
             }
@@ -848,14 +776,11 @@
           "notes": [],
           "readWhenNeverSet": {
             "value": "false",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workers/worker/create.test.ts",
-                  "name": "a Worker created with only a name has the default settings",
-                  "verifiedAt": "2026-12-10"
-                }
-              ]
+            "claims": {
+              "unset": {
+                "statement": "Cloudflare returned `false` for `observability.redact_query_string` when unset.",
+                "tests": ["T12"]
+              }
             }
           }
         },
@@ -889,14 +814,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "[]",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `[]` for `observability.traces.destinations` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               }
             },
@@ -916,14 +838,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "false",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `false` for `observability.traces.enabled` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               }
             },
@@ -944,14 +863,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "1",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `1` for `observability.traces.head_sampling_rate` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               }
             },
@@ -971,14 +887,11 @@
               "notes": [],
               "readWhenNeverSet": {
                 "value": "true",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workers/worker/create.test.ts",
-                      "name": "a Worker created with only a name has the default settings",
-                      "verifiedAt": "2026-12-10"
-                    }
-                  ]
+                "claims": {
+                  "unset": {
+                    "statement": "Cloudflare returned `true` for `observability.traces.persist` when unset.",
+                    "tests": ["T12"]
+                  }
                 }
               }
             },
@@ -1004,28 +917,32 @@
       ],
       "notes": [
         {
-          "behaviour": "A PATCH ignores `traces` (also an out-of-range rate in it) and `logs.persist`, which only create and PUT set. A PATCH that sets `enabled: true` without `logs` turns `logs.enabled` on too.",
+          "behaviour": "Use POST or PUT for `traces` and `logs.persist`. PATCH ignores both, even an invalid trace sampling rate. A PATCH that enables observability without specifying `logs` also enables logging.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/observability.test.ts",
-                "name": "create and PUT take the logs and traces settings, and read them back",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/observability.test.ts",
-                "name": "a PATCH ignores the traces settings and logs.persist, and takes the other logs settings",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/observability.test.ts",
-                "name": "a PATCH that enables observability without logs enables the logs",
-                "verifiedAt": "2026-12-10"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
-          }
+          "claims": {
+            "schema": {
+              "statement": "The PATCH request schema includes observability.traces and logs.persist.",
+              "provider": ["S5"]
+            },
+            "replace": {
+              "statement": "POST and PUT saved traces and log persistence settings.",
+              "tests": ["T21"]
+            },
+            "ignored": {
+              "statement": "PATCH ignored traces, including invalid sampling rates, and logs.persist.",
+              "tests": ["T22"]
+            },
+            "logs": {
+              "statement": "Enabling observability without sending logs also enabled logs.",
+              "tests": ["T23"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["schema", "ignored"],
+              "reason": "The partial update schema exposes both settings as writable, but PATCH left both unchanged."
+            }
+          ]
         }
       ]
     },
@@ -1067,16 +984,19 @@
               "error": {
                 "code": "10203",
                 "kind": "invalid input",
-                "message": "Tail Worker does not exist on this account. Check the Worker name and try again."
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-                    "name": "a tail consumer must name a Worker that exists",
-                    "verifiedAt": "2026-12-10"
+                "message": "Tail Worker does not exist on this account. Check the Worker name and try again.",
+                "claims": {
+                  "missing": {
+                    "statement": "A missing consumer returned code 10203.",
+                    "tests": ["T24"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "missing": {
+                  "statement": "Cloudflare rejected a nonexistent tail consumer.",
+                  "tests": ["T24"]
+                }
               }
             }
           },
@@ -1086,16 +1006,19 @@
               "error": {
                 "code": "10004",
                 "kind": "invalid input",
-                "message": "The parameter 'script/service' is invalid: must specify either 'script' or 'service'"
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-                    "name": "a tail consumer without name is refused, also when it has service",
-                    "verifiedAt": "2026-12-10"
+                "message": "The parameter 'script/service' is invalid: must specify either 'script' or 'service'",
+                "claims": {
+                  "omitted": {
+                    "statement": "Omitting name for each tail consumer returned code 10004.",
+                    "tests": ["T25"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "required": {
+                  "statement": "POST requires name for each tail consumer.",
+                  "tests": ["T25"]
+                }
               }
             },
             {
@@ -1103,16 +1026,19 @@
               "error": {
                 "code": "10004",
                 "kind": "invalid input",
-                "message": "The parameter 'script/service' is invalid: must specify either 'script' or 'service'"
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-                    "name": "a tail consumer without name is refused, also when it has service",
-                    "verifiedAt": "2026-12-10"
+                "message": "The parameter 'script/service' is invalid: must specify either 'script' or 'service'",
+                "claims": {
+                  "omitted": {
+                    "statement": "Omitting name for each tail consumer returned code 10004.",
+                    "tests": ["T25"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "required": {
+                  "statement": "PATCH requires name for each tail consumer.",
+                  "tests": ["T25"]
+                }
               }
             },
             {
@@ -1120,16 +1046,19 @@
               "error": {
                 "code": "10004",
                 "kind": "invalid input",
-                "message": "The parameter 'script/service' is invalid: must specify either 'script' or 'service'"
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-                    "name": "a tail consumer without name is refused, also when it has service",
-                    "verifiedAt": "2026-12-10"
+                "message": "The parameter 'script/service' is invalid: must specify either 'script' or 'service'",
+                "claims": {
+                  "omitted": {
+                    "statement": "Omitting name for each tail consumer returned code 10004.",
+                    "tests": ["T25"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "required": {
+                  "statement": "PUT requires name for each tail consumer.",
+                  "tests": ["T25"]
+                }
               }
             }
           ]
@@ -1151,27 +1080,25 @@
         {
           "behaviour": "An entry names its consumer with `name`. A `service` sent beside `name` is ignored, and a read returns each entry with `name` and `service`, both set to the consumer's name.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-                "name": "a tail consumer is named with name, and a read returns it as name and service",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "input": {
+              "statement": "Cloudflare ignored service when name was present.",
+              "tests": ["T26"]
+            },
+            "output": {
+              "statement": "Reads returned the consumer name under both name and service.",
+              "tests": ["T26"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/create.test.ts",
-              "name": "a Worker created with only a name has the default settings",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `[]` for `tail_consumers` when unset.",
+            "tests": ["T12"]
+          }
         }
       }
     },
@@ -1189,66 +1116,36 @@
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
-      "notes": [
-        {
-          "behaviour": "A Worker has at most 10 tags, counting duplicates: 10 are accepted and 11 are refused with error 100103, whose message also says 10. The model says at most 8, as a set. Tags are read back as sent, in order and with duplicates.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/tags.test.ts",
-                "name": "tags are set on create, read back as sent, and replaced by a PATCH",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/tags.test.ts",
-                "name": "a Worker has at most 10 tags",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/tags.test.ts",
-                "name": "duplicate tags count toward the limit of 10",
-                "verifiedAt": "2026-12-10"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
-          }
-        }
-      ],
+      "notes": [],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/create.test.ts",
-              "name": "a Worker created with only a name has the default settings",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `[]` for `tags` when unset.",
+            "tests": ["T12"]
+          }
         }
       },
-      "constraints": "At most 10 tags, without `,` or `&`. Duplicates and empty tags are kept.",
+      "constraints": "At most 10 tags, counting duplicates. Tags cannot contain `,` or `&`. Cloudflare preserves order, duplicates and empty tags.",
       "rejectedInputs": [
         {
           "valueOrPattern": "more than 10 tags, duplicates included",
           "error": {
             "code": "100103",
             "kind": "quota",
-            "message": "You have exceeded the limit of 10 tags per Worker. Remove a tag to add another."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/tags.test.ts",
-                "name": "a Worker has at most 10 tags",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/tags.test.ts",
-                "name": "duplicate tags count toward the limit of 10",
-                "verifiedAt": "2026-12-10"
+            "message": "You have exceeded the limit of 10 tags per Worker. Remove a tag to add another.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 100103.",
+                "tests": ["T28", "T29"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected more than ten tags including duplicates.",
+              "tests": ["T28", "T29"]
+            }
           }
         },
         {
@@ -1256,31 +1153,63 @@
           "error": {
             "code": "100134",
             "kind": "invalid input",
-            "message": "Tags can't contain the characters ',' or '&'. Remove these characters and try again."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/tags.test.ts",
-                "name": "a tag can't have a comma or an ampersand",
-                "verifiedAt": "2026-12-10"
+            "message": "Tags can't contain the characters ',' or '&'. Remove these characters and try again.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 100134.",
+                "tests": ["T30"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected tags containing commas or ampersands.",
+              "tests": ["T30"]
+            }
           }
         }
       ],
       "onOmittedEntries": {
         "entries": "removed",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/tags.test.ts",
-              "name": "tags are set on create, read back as sent, and replaced by a PATCH",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "replace": {
+            "statement": "PATCH replaced the entire tag list.",
+            "tests": ["T27"]
+          }
         }
-      }
+      },
+      "claims": {
+        "maximum": {
+          "statement": "OpenAPI limits the array to eight tags.",
+          "provider": ["S6"]
+        },
+        "set": {
+          "statement": "The model describes tags as a set.",
+          "provider": ["S7"]
+        },
+        "ordered": {
+          "statement": "Reads preserved tag order, duplicates and empty tags.",
+          "tests": ["T27"]
+        },
+        "limit": {
+          "statement": "Cloudflare accepted ten tags and rejected eleven with code 100103. The error stated a limit of ten.",
+          "tests": ["T28"]
+        },
+        "duplicates": {
+          "statement": "Duplicate entries counted toward the limit of ten.",
+          "tests": ["T29"]
+        }
+      },
+      "conflicts": [
+        {
+          "between": ["maximum", "limit"],
+          "reason": "The API accepted two more tags than the schema allows."
+        },
+        {
+          "between": ["set", "ordered"],
+          "reason": "Treating tags as a set loses repeated entries."
+        }
+      ]
     },
     {
       "name": "previews_base_config",
@@ -1962,14 +1891,11 @@
       "notes": [],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/create.test.ts",
-              "name": "a Worker created with only a name has the default settings",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare omitted `previews_base_config` when unset.",
+            "tests": ["T12"]
+          }
         }
       }
     },
@@ -2175,19 +2101,15 @@
             {
               "behaviour": "There is one entry for each Worker that binds a namespace of the Worker, the Worker itself included when it binds its own class. A class that no Worker binds has no entry.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/references.test.ts",
-                    "name": "references.durable_objects lists the Worker itself when it binds its own class",
-                    "verifiedAt": "2026-12-10"
-                  },
-                  {
-                    "path": "tests/cloudflare/workers/worker/references.test.ts",
-                    "name": "references.durable_objects is empty when no Worker binds the classes",
-                    "verifiedAt": "2026-12-10"
-                  }
-                ]
+              "claims": {
+                "self": {
+                  "statement": "A binding to the Worker’s own class included the Worker itself.",
+                  "tests": ["T31"]
+                },
+                "unbound": {
+                  "statement": "Unbound classes produced no entries.",
+                  "tests": ["T32"]
+                }
               }
             }
           ]
@@ -2283,14 +2205,11 @@
       "role": "output",
       "immutable": {
         "note": "A PATCH and a deployed version keep it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/timestamps.test.ts",
-              "name": "a deployed version sets deployed_on and leaves updated_on, which a PATCH changes",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "stable": {
+            "statement": "The creation time stayed unchanged through deployment and PATCH.",
+            "tests": ["T33"]
+          }
         }
       },
       "returnedBy": [
@@ -2321,29 +2240,27 @@
       ],
       "notes": [
         {
-          "behaviour": "A deployed version sets it; a version that isn't deployed doesn't. `updated_on` changes with a PATCH, not with a version.",
+          "behaviour": "Deploying a version sets `deployed_on`. Uploading it alone does not. PATCH changes `updated_on`, which deployment leaves unchanged.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/timestamps.test.ts",
-                "name": "a deployed version sets deployed_on and leaves updated_on, which a PATCH changes",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "deployment": {
+              "statement": "Only a deployed version set deployed_on.",
+              "tests": ["T33"]
+            },
+            "updated": {
+              "statement": "PATCH changed updated_on while deployment left it unchanged.",
+              "tests": ["T33"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "value": "null",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/create.test.ts",
-              "name": "a Worker created with only a name has the default settings",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `null` for `deployed_on` when unset.",
+            "tests": ["T12"]
+          }
         }
       }
     },
@@ -2357,14 +2274,11 @@
       ],
       "onOmittedEntries": {
         "entries": "removed",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-              "name": "a PUT replaces the schedules, and removes those that it leaves out",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "replace": {
+            "statement": "PUT removed omitted schedules.",
+            "tests": ["T34"]
+          }
         }
       },
       "clearedBy": [
@@ -2372,14 +2286,11 @@
       ],
       "clearRequest": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-              "name": "a PUT of an empty list removes the schedules",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "clear": {
+            "statement": "Sending `[]` cleared `schedules`.",
+            "tests": ["T35"]
+          }
         }
       },
       "returnedBy": [
@@ -2388,29 +2299,17 @@
       ],
       "notes": [
         {
-          "behaviour": "A Worker with no version can't take schedules: `updateSchedules` fails with error 10007 (404), as if the Worker didn't exist.",
+          "behaviour": "Create a version before setting schedules. Otherwise `updateSchedules` returns 404 with code 10007, the same error as a missing Worker. Deploying a version or replacing the Worker with PUT preserves schedules.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-                "name": "a new Worker has no schedules, and can't take any before it has a version",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "A deployed version and a PUT of the Worker keep the schedules.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-                "name": "a deployed version and a PUT of the Worker keep the schedules",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "version": {
+              "statement": "PUT schedules returned HTTP 404 with code 10007 before the Worker had a version.",
+              "tests": ["T36"]
+            },
+            "retained": {
+              "statement": "Deployment and replacing the Worker kept its schedules.",
+              "tests": ["T37"]
+            }
           }
         }
       ],
@@ -2426,16 +2325,19 @@
               "error": {
                 "code": "10100",
                 "kind": "invalid input",
-                "message": "invalid cron string: {cron}"
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-                    "name": "updateSchedules refuses a request without the list or a schedule without a cron",
-                    "verifiedAt": "2026-12-10"
+                "message": "invalid cron string: {cron}",
+                "claims": {
+                  "omitted": {
+                    "statement": "Omitting cron for each schedule returned code 10100.",
+                    "tests": ["T38"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "required": {
+                  "statement": "PUT requires cron for each schedule.",
+                  "tests": ["T38"]
+                }
               }
             }
           ],
@@ -2453,20 +2355,23 @@
               "error": {
                 "code": "10100",
                 "kind": "invalid input",
-                "message": "invalid cron string: {cron}"
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-                    "name": "an invalid cron is refused and the schedules stay",
-                    "verifiedAt": "2026-12-10"
+                "message": "invalid cron string: {cron}",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 10100.",
+                    "tests": ["T39"]
                   }
-                ]
+                }
               },
               "calls": [
                 "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
-              ]
+              ],
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected invalid cron expressions such as `61 * * * *`.",
+                  "tests": ["T39"]
+                }
+              }
             }
           ]
         },
@@ -2493,14 +2398,11 @@
       ],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-              "name": "a new Worker has no schedules, and can't take any before it has a version",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `[]` for `schedules` when unset.",
+            "tests": ["T36"]
+          }
         }
       }
     }
@@ -2510,26 +2412,81 @@
       "name": "POST /accounts/{account_id}/workers/workers",
       "clientFunction": "createWorker",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "name", "field": "name" },
-        { "path": "subdomain", "field": "subdomain" },
-        { "path": "logpush", "field": "logpush" },
-        { "path": "observability", "field": "observability" },
-        { "path": "tail_consumers", "field": "tail_consumers" },
-        { "path": "tags", "field": "tags" },
-        { "path": "previews_base_config", "field": "previews_base_config" }
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "subdomain",
+          "field": "subdomain"
+        },
+        {
+          "path": "logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "observability",
+          "field": "observability"
+        },
+        {
+          "path": "tail_consumers",
+          "field": "tail_consumers"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "previews_base_config",
+          "field": "previews_base_config"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.id", "field": "id" },
-        { "path": "result.name", "field": "name" },
-        { "path": "result.subdomain.enabled", "field": "subdomain.enabled" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
         {
           "path": "result.subdomain.preview_url_suffix",
           "field": "subdomain.preview_url_suffix"
@@ -2538,8 +2495,14 @@
           "path": "result.subdomain.previews_enabled",
           "field": "subdomain.previews_enabled"
         },
-        { "path": "result.subdomain.url", "field": "subdomain.url" },
-        { "path": "result.logpush", "field": "logpush" },
+        {
+          "path": "result.subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result.logpush",
+          "field": "logpush"
+        },
         {
           "path": "result.observability.enabled",
           "field": "observability.enabled"
@@ -2604,7 +2567,10 @@
           "path": "result.tail_consumers[].service",
           "field": "tail_consumers[].service"
         },
-        { "path": "result.tags", "field": "tags" },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
         {
           "path": "result.previews_base_config.cache_options.cross_version_cache",
           "field": "previews_base_config.cache_options.cross_version_cache"
@@ -2789,39 +2755,91 @@
           "path": "result.references.workers[].name",
           "field": "references.workers[].name"
         },
-        { "path": "result.created_on", "field": "created_on" },
-        { "path": "result.updated_on", "field": "updated_on" },
-        { "path": "result.deployed_on", "field": "deployed_on" }
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result.deployed_on",
+          "field": "deployed_on"
+        }
       ],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
-            "name": "a Worker is created with its settings, which the legacy subdomain call reads",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "permission": "Workers Admin or Workers Scripts Write",
+      "claims": {
+        "endpoint": {
+          "statement": "Create a Worker with `POST /accounts/{account_id}/workers/workers`.",
+          "provider": ["S8"]
+        },
+        "observed": {
+          "statement": "POST created a Worker with the requested settings.",
+          "tests": ["T18"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `createWorker` are Workers Admin or Workers Scripts Write.",
+          "provider": ["S21"]
+        }
       }
     },
     {
       "name": "GET /accounts/{account_id}/workers/workers/{worker_id}",
       "clientFunction": "getWorker",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "worker_id", "in": "path", "field": "id" }
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "worker_id",
+          "in": "path",
+          "field": "id"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.id", "field": "id" },
-        { "path": "result.name", "field": "name" },
-        { "path": "result.subdomain.enabled", "field": "subdomain.enabled" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
         {
           "path": "result.subdomain.preview_url_suffix",
           "field": "subdomain.preview_url_suffix"
@@ -2830,8 +2848,14 @@
           "path": "result.subdomain.previews_enabled",
           "field": "subdomain.previews_enabled"
         },
-        { "path": "result.subdomain.url", "field": "subdomain.url" },
-        { "path": "result.logpush", "field": "logpush" },
+        {
+          "path": "result.subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result.logpush",
+          "field": "logpush"
+        },
         {
           "path": "result.observability.enabled",
           "field": "observability.enabled"
@@ -2896,7 +2920,10 @@
           "path": "result.tail_consumers[].service",
           "field": "tail_consumers[].service"
         },
-        { "path": "result.tags", "field": "tags" },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
         {
           "path": "result.previews_base_config.cache_options.cross_version_cache",
           "field": "previews_base_config.cache_options.cross_version_cache"
@@ -3081,62 +3108,132 @@
           "path": "result.references.workers[].name",
           "field": "references.workers[].name"
         },
-        { "path": "result.created_on", "field": "created_on" },
-        { "path": "result.updated_on", "field": "updated_on" },
-        { "path": "result.deployed_on", "field": "deployed_on" }
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result.deployed_on",
+          "field": "deployed_on"
+        }
       ],
       "notFound": {
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
-              "name": "every call on a Worker that doesn't exist fails with not found",
-              "verifiedAt": "2026-12-10"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T41"]
             }
-          ]
+          }
         }
       },
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/create.test.ts",
-            "name": "getWorker and listWorkers return the Worker as soon as it is created",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "permission": "Workers Tail Read or Workers Scripts Write or Workers Scripts Read or Workers Admin or Workers Editor or Workers Content Read-Only or Workers Metadata Read-Only or Individual Workers Admin or Individual Workers Editor or Individual Workers Content Read-Only or Individual Workers Metadata Read-Only",
+      "claims": {
+        "endpoint": {
+          "statement": "Read a Worker with `GET /accounts/{account_id}/workers/workers/{worker_id}`.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "GET returned the new Worker immediately.",
+          "tests": ["T40"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `getWorker` are Workers Tail Read or Workers Scripts Write or Workers Scripts Read or Workers Admin or Workers Editor or Workers Content Read-Only or Workers Metadata Read-Only or Individual Workers Admin or Individual Workers Editor or Individual Workers Content Read-Only or Individual Workers Metadata Read-Only.",
+          "provider": ["S22"]
+        }
       }
     },
     {
       "name": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
       "clientFunction": "replaceWorker",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "worker_id", "in": "path", "field": "id" },
-        { "path": "name", "field": "name" },
-        { "path": "subdomain", "field": "subdomain" },
-        { "path": "logpush", "field": "logpush" },
-        { "path": "observability", "field": "observability" },
-        { "path": "tail_consumers", "field": "tail_consumers" },
-        { "path": "tags", "field": "tags" },
-        { "path": "previews_base_config", "field": "previews_base_config" }
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "worker_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "subdomain",
+          "field": "subdomain"
+        },
+        {
+          "path": "logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "observability",
+          "field": "observability"
+        },
+        {
+          "path": "tail_consumers",
+          "field": "tail_consumers"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "previews_base_config",
+          "field": "previews_base_config"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.id", "field": "id" },
-        { "path": "result.name", "field": "name" },
-        { "path": "result.subdomain.enabled", "field": "subdomain.enabled" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
         {
           "path": "result.subdomain.preview_url_suffix",
           "field": "subdomain.preview_url_suffix"
@@ -3145,8 +3242,14 @@
           "path": "result.subdomain.previews_enabled",
           "field": "subdomain.previews_enabled"
         },
-        { "path": "result.subdomain.url", "field": "subdomain.url" },
-        { "path": "result.logpush", "field": "logpush" },
+        {
+          "path": "result.subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result.logpush",
+          "field": "logpush"
+        },
         {
           "path": "result.observability.enabled",
           "field": "observability.enabled"
@@ -3211,7 +3314,10 @@
           "path": "result.tail_consumers[].service",
           "field": "tail_consumers[].service"
         },
-        { "path": "result.tags", "field": "tags" },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
         {
           "path": "result.previews_base_config.cache_options.cross_version_cache",
           "field": "previews_base_config.cache_options.cross_version_cache"
@@ -3396,35 +3502,46 @@
           "path": "result.references.workers[].name",
           "field": "references.workers[].name"
         },
-        { "path": "result.created_on", "field": "created_on" },
-        { "path": "result.updated_on", "field": "updated_on" },
-        { "path": "result.deployed_on", "field": "deployed_on" }
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result.deployed_on",
+          "field": "deployed_on"
+        }
       ],
       "onOmittedFields": "removed",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
-            "name": "a PUT resets each setting that it leaves out",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
-      },
       "notFound": {
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
-              "name": "every call on a Worker that doesn't exist fails with not found",
-              "verifiedAt": "2026-12-10"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T41"]
             }
-          ]
+          }
+        }
+      },
+      "permission": "Workers Scripts Write or Workers Admin or Workers Editor or Individual Workers Admin or Individual Workers Editor",
+      "claims": {
+        "endpoint": {
+          "statement": "Replace Worker settings with `PUT /accounts/{account_id}/workers/workers/{worker_id}`.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "PUT reset omitted settings.",
+          "tests": ["T42"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `replaceWorker` are Workers Scripts Write or Workers Admin or Workers Editor or Individual Workers Admin or Individual Workers Editor.",
+          "provider": ["S23"]
         }
       }
     },
@@ -3432,27 +3549,86 @@
       "name": "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
       "clientFunction": "editWorker",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "worker_id", "in": "path", "field": "id" },
-        { "path": "name", "field": "name" },
-        { "path": "subdomain", "field": "subdomain" },
-        { "path": "logpush", "field": "logpush" },
-        { "path": "observability", "field": "observability" },
-        { "path": "tail_consumers", "field": "tail_consumers" },
-        { "path": "tags", "field": "tags" },
-        { "path": "previews_base_config", "field": "previews_base_config" }
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "worker_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "subdomain",
+          "field": "subdomain"
+        },
+        {
+          "path": "logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "observability",
+          "field": "observability"
+        },
+        {
+          "path": "tail_consumers",
+          "field": "tail_consumers"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "previews_base_config",
+          "field": "previews_base_config"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.id", "field": "id" },
-        { "path": "result.name", "field": "name" },
-        { "path": "result.subdomain.enabled", "field": "subdomain.enabled" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
         {
           "path": "result.subdomain.preview_url_suffix",
           "field": "subdomain.preview_url_suffix"
@@ -3461,8 +3637,14 @@
           "path": "result.subdomain.previews_enabled",
           "field": "subdomain.previews_enabled"
         },
-        { "path": "result.subdomain.url", "field": "subdomain.url" },
-        { "path": "result.logpush", "field": "logpush" },
+        {
+          "path": "result.subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result.logpush",
+          "field": "logpush"
+        },
         {
           "path": "result.observability.enabled",
           "field": "observability.enabled"
@@ -3527,7 +3709,10 @@
           "path": "result.tail_consumers[].service",
           "field": "tail_consumers[].service"
         },
-        { "path": "result.tags", "field": "tags" },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
         {
           "path": "result.previews_base_config.cache_options.cross_version_cache",
           "field": "previews_base_config.cache_options.cross_version_cache"
@@ -3712,35 +3897,46 @@
           "path": "result.references.workers[].name",
           "field": "references.workers[].name"
         },
-        { "path": "result.created_on", "field": "created_on" },
-        { "path": "result.updated_on", "field": "updated_on" },
-        { "path": "result.deployed_on", "field": "deployed_on" }
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result.deployed_on",
+          "field": "deployed_on"
+        }
       ],
       "onOmittedFields": "kept",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
-            "name": "a PATCH that sets only the subdomain changes no other setting",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
-      },
       "notFound": {
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
-              "name": "every call on a Worker that doesn't exist fails with not found",
-              "verifiedAt": "2026-12-10"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T41"]
             }
-          ]
+          }
+        }
+      },
+      "permission": "Workers Scripts Write or Workers Admin or Workers Editor or Individual Workers Admin or Individual Workers Editor",
+      "claims": {
+        "endpoint": {
+          "statement": "Edit Worker settings with `PATCH /accounts/{account_id}/workers/workers/{worker_id}`.",
+          "provider": ["S11"]
+        },
+        "observed": {
+          "statement": "PATCH changed the subdomain without changing other settings.",
+          "tests": ["T19"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `editWorker` are Workers Scripts Write or Workers Admin or Workers Editor or Individual Workers Admin or Individual Workers Editor.",
+          "provider": ["S24"]
         }
       }
     },
@@ -3748,8 +3944,16 @@
       "name": "DELETE /accounts/{account_id}/workers/workers/{worker_id}",
       "clientFunction": "deleteWorker",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "worker_id", "in": "path", "field": "id" },
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "worker_id",
+          "in": "path",
+          "field": "id"
+        },
         {
           "path": "force",
           "in": "query",
@@ -3758,48 +3962,83 @@
         }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" }
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        }
       ],
       "notFound": {
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
-              "name": "every call on a Worker that doesn't exist fails with not found",
-              "verifiedAt": "2026-12-10"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T41"]
             }
-          ]
+          }
         }
       },
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/delete.test.ts",
-            "name": "a Worker that another Worker binds can be deleted only with force",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "permission": "Workers Scripts Write or Workers Admin or Individual Workers Admin",
+      "claims": {
+        "endpoint": {
+          "statement": "Delete a Worker with `DELETE /accounts/{account_id}/workers/workers/{worker_id}`.",
+          "provider": ["S12"]
+        },
+        "observed": {
+          "statement": "A service binding prevented deletion without force.",
+          "tests": ["T43"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `deleteWorker` are Workers Scripts Write or Workers Admin or Individual Workers Admin.",
+          "provider": ["S25"]
+        }
       }
     },
     {
       "name": "GET /accounts/{account_id}/workers/workers",
       "clientFunction": "listWorkers",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "page", "in": "query", "type": "integer" },
-        { "path": "per_page", "in": "query", "type": "integer" },
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "page",
+          "in": "query",
+          "type": "integer"
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer"
+        },
         {
           "path": "order_by",
           "in": "query",
@@ -3814,16 +4053,46 @@
         }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result[].id", "field": "id" },
-        { "path": "result[].name", "field": "name" },
-        { "path": "result[].subdomain.enabled", "field": "subdomain.enabled" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result[].id",
+          "field": "id"
+        },
+        {
+          "path": "result[].name",
+          "field": "name"
+        },
+        {
+          "path": "result[].subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
         {
           "path": "result[].subdomain.preview_url_suffix",
           "field": "subdomain.preview_url_suffix"
@@ -3832,8 +4101,14 @@
           "path": "result[].subdomain.previews_enabled",
           "field": "subdomain.previews_enabled"
         },
-        { "path": "result[].subdomain.url", "field": "subdomain.url" },
-        { "path": "result[].logpush", "field": "logpush" },
+        {
+          "path": "result[].subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result[].logpush",
+          "field": "logpush"
+        },
         {
           "path": "result[].observability.enabled",
           "field": "observability.enabled"
@@ -3898,7 +4173,10 @@
           "path": "result[].tail_consumers[].service",
           "field": "tail_consumers[].service"
         },
-        { "path": "result[].tags", "field": "tags" },
+        {
+          "path": "result[].tags",
+          "field": "tags"
+        },
         {
           "path": "result[].previews_base_config.cache_options.cross_version_cache",
           "field": "previews_base_config.cache_options.cross_version_cache"
@@ -4083,58 +4361,124 @@
           "path": "result[].references.workers[].name",
           "field": "references.workers[].name"
         },
-        { "path": "result[].created_on", "field": "created_on" },
-        { "path": "result[].updated_on", "field": "updated_on" },
-        { "path": "result[].deployed_on", "field": "deployed_on" },
-        { "path": "result_info", "type": "object" },
-        { "path": "result_info.page", "type": "integer" },
-        { "path": "result_info.per_page", "type": "integer" },
-        { "path": "result_info.count", "type": "integer" },
-        { "path": "result_info.total_count", "type": "integer" }
+        {
+          "path": "result[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result[].updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result[].deployed_on",
+          "field": "deployed_on"
+        },
+        {
+          "path": "result_info",
+          "type": "object"
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        }
       ],
       "pageParameter": "page",
       "notes": [
         {
           "behaviour": "`per_page` above 100 is read as 100, and 0 as 1. A page past the end returns an empty list. The answer's `result_info` has no `total_pages`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/create.test.ts",
-                "name": "listWorkers pages with page and per_page, caps per_page at 100, and reads a per_page of 0 as 1",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "bounds": {
+              "statement": "Cloudflare clamped per_page to the range 1 through 100.",
+              "tests": ["T44"]
+            },
+            "end": {
+              "statement": "A page beyond the end was empty.",
+              "tests": ["T44"]
+            },
+            "metadata": {
+              "statement": "result_info omitted total_pages.",
+              "tests": ["T44"]
+            }
           }
         }
       ],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/create.test.ts",
-            "name": "listWorkers pages with page and per_page, caps per_page at 100, and reads a per_page of 0 as 1",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "permission": "Workers Tail Read or Workers Scripts Write or Workers Scripts Read or Workers Admin or Workers Editor or Workers Content Read-Only or Workers Metadata Read-Only or Individual Workers Admin or Individual Workers Editor or Individual Workers Content Read-Only or Individual Workers Metadata Read-Only",
+      "claims": {
+        "endpoint": {
+          "statement": "List Workers with `GET /accounts/{account_id}/workers/workers`.",
+          "provider": ["S13"]
+        },
+        "observed": {
+          "statement": "The list accepted page and per_page.",
+          "tests": ["T44"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `listWorkers` are Workers Tail Read or Workers Scripts Write or Workers Scripts Read or Workers Admin or Workers Editor or Workers Content Read-Only or Workers Metadata Read-Only or Individual Workers Admin or Individual Workers Editor or Individual Workers Content Read-Only or Individual Workers Metadata Read-Only.",
+          "provider": ["S26"]
+        }
       }
     },
     {
       "name": "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
       "clientFunction": "getSchedules",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "script_name", "in": "path", "field": "name" }
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "name"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.schedules[].cron", "field": "schedules[].cron" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.schedules[].cron",
+          "field": "schedules[].cron"
+        },
         {
           "path": "result.schedules[].created_on",
           "field": "schedules[].created_on"
@@ -4148,46 +4492,83 @@
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
-              "name": "every call on a Worker that doesn't exist fails with not found",
-              "verifiedAt": "2026-12-10"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T41"]
             }
-          ]
+          }
         }
       },
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-            "name": "getSchedules reads the schedules that updateSchedules sets, which it returns",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "permission": "Workers Scripts Write or Workers Scripts Read or Workers Admin or Workers Editor or Workers Content Read-Only or Workers Metadata Read-Only or Individual Workers Admin or Individual Workers Editor or Individual Workers Content Read-Only or Individual Workers Metadata Read-Only",
+      "claims": {
+        "endpoint": {
+          "statement": "Read Cron Triggers with `GET /accounts/{account_id}/workers/scripts/{script_name}/schedules`.",
+          "provider": ["S14"]
+        },
+        "observed": {
+          "statement": "GET returned the saved schedules.",
+          "tests": ["T45"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `getSchedules` are Workers Scripts Write or Workers Scripts Read or Workers Admin or Workers Editor or Workers Content Read-Only or Workers Metadata Read-Only or Individual Workers Admin or Individual Workers Editor or Individual Workers Content Read-Only or Individual Workers Metadata Read-Only.",
+          "provider": ["S27"]
+        }
       }
     },
     {
       "name": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
       "clientFunction": "updateSchedules",
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "script_name", "in": "path", "field": "name" },
-        { "path": "$", "field": "schedules" }
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "name"
+        },
+        {
+          "path": "$",
+          "field": "schedules"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result.schedules[].cron", "field": "schedules[].cron" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.schedules[].cron",
+          "field": "schedules[].cron"
+        },
         {
           "path": "result.schedules[].created_on",
           "field": "schedules[].created_on"
@@ -4201,57 +4582,94 @@
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
-              "name": "every call on a Worker that doesn't exist fails with not found",
-              "verifiedAt": "2026-12-10"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T41"]
             }
-          ]
+          }
         }
       },
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-            "name": "getSchedules reads the schedules that updateSchedules sets, which it returns",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "permission": "Workers Scripts Write or Workers Admin or Workers Editor or Individual Workers Admin or Individual Workers Editor",
+      "claims": {
+        "endpoint": {
+          "statement": "Replace Cron Triggers with `PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules`.",
+          "provider": ["S15"]
+        },
+        "observed": {
+          "statement": "PUT returned the schedules it set.",
+          "tests": ["T45"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `updateSchedules` are Workers Scripts Write or Workers Admin or Workers Editor or Individual Workers Admin or Individual Workers Editor.",
+          "provider": ["S28"]
+        }
       }
     },
     {
       "name": "GET /accounts/{account_id}/workers/subdomain",
       "clientFunction": "getAccountSubdomain",
-      "sends": [{ "path": "account_id", "in": "path", "field": "account_id" }],
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        }
+      ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result", "type": "object" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "type": "object"
+        },
         {
           "path": "result.subdomain",
           "type": "string",
           "text": "The account's workers.dev subdomain, such as `my-subdomain` for `my-subdomain.workers.dev`."
         }
       ],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/subdomain.test.ts",
-            "name": "subdomain.url is the Worker's name under the account's workers.dev subdomain",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "permission": "Workers Metadata Read-Only or Workers Editor or Workers Content Read-Only or Workers Admin or Workers Scripts Write or Workers Scripts Read",
+      "claims": {
+        "endpoint": {
+          "statement": "Read the workers.dev account subdomain with `GET /accounts/{account_id}/workers/subdomain`.",
+          "provider": ["S16"]
+        },
+        "observed": {
+          "statement": "GET returned the account subdomain used in the Worker URL.",
+          "tests": ["T17"]
+        },
+        "permission": {
+          "statement": "The documented API token groups for `getAccountSubdomain` are Workers Metadata Read-Only or Workers Editor or Workers Content Read-Only or Workers Admin or Workers Scripts Write or Workers Scripts Read.",
+          "provider": ["S29"]
+        }
       }
     },
     {
@@ -4259,63 +4677,104 @@
       "clientFunction": "listTailProducers",
       "missingFromApiModel": true,
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "script_name", "in": "path", "field": "name" }
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "name"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result", "type": "list<object>" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "type": "list<object>"
+        },
         {
           "path": "result[].tag",
           "type": "string",
           "text": "The id of the tail."
         },
-        { "path": "result[].producer", "type": "object" },
+        {
+          "path": "result[].producer",
+          "type": "object"
+        },
         {
           "path": "result[].producer.script",
           "type": "string",
           "text": "The name of the Worker whose `tail_consumers` names the consumer."
         },
-        { "path": "result[].consumer", "type": "object" },
+        {
+          "path": "result[].consumer",
+          "type": "object"
+        },
         {
           "path": "result[].consumer.script",
           "type": "string",
           "text": "The name of the consumer Worker."
         },
-        { "path": "result[].created_on", "type": "timestamp" },
-        { "path": "result[].updated_on", "type": "timestamp" }
+        {
+          "path": "result[].created_on",
+          "type": "timestamp"
+        },
+        {
+          "path": "result[].updated_on",
+          "type": "timestamp"
+        }
       ],
       "notFound": {
         "error": {
           "code": "10108",
           "kind": "not found",
-          "message": "The trace you are trying to access does not exist."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-              "name": "listTailProducers lists the Workers that tail to the Worker",
-              "verifiedAt": "2026-12-10"
+          "message": "The trace you are trying to access does not exist.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10108.",
+              "tests": ["T46"]
             }
-          ]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/cloudflare/workers-sdk/blob/main/packages/wrangler/src/delete.ts",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-            "name": "listTailProducers lists the Workers that tail to the Worker",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Wrangler uses `GET /accounts/{account_id}/workers/tails/by-consumer/{script_name}` to list tail producers for a consumer.",
+          "provider": ["S17"]
+        },
+        "observed": {
+          "statement": "The consumer lookup returned its producer Workers.",
+          "tests": ["T46"]
+        }
       }
     },
     {
@@ -4323,19 +4782,54 @@
       "clientFunction": "getScriptReferences",
       "missingFromApiModel": true,
       "sends": [
-        { "path": "account_id", "in": "path", "field": "account_id" },
-        { "path": "script_name", "in": "path", "field": "name" }
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "name"
+        }
       ],
       "returns": [
-        { "path": "success", "type": "boolean" },
-        { "path": "errors", "type": "list<object>" },
-        { "path": "errors[].code", "type": "integer" },
-        { "path": "errors[].message", "type": "string" },
-        { "path": "messages", "type": "list<object>" },
-        { "path": "messages[].code", "type": "integer" },
-        { "path": "messages[].message", "type": "string" },
-        { "path": "result", "type": "object" },
-        { "path": "result.services", "type": "object" },
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "type": "object"
+        },
+        {
+          "path": "result.services",
+          "type": "object"
+        },
         {
           "path": "result.services.incoming",
           "type": "list<object>",
@@ -4351,7 +4845,10 @@
           "type": "string",
           "text": "The name of the Worker that has the binding."
         },
-        { "path": "result.services.incoming[].environment", "type": "string" },
+        {
+          "path": "result.services.incoming[].environment",
+          "type": "string"
+        },
         {
           "path": "result.services.outgoing",
           "type": "list<object>",
@@ -4367,7 +4864,10 @@
           "type": "string",
           "text": "The name of the Worker that the binding names."
         },
-        { "path": "result.services.outgoing[].environment", "type": "string" },
+        {
+          "path": "result.services.outgoing[].environment",
+          "type": "string"
+        },
         {
           "path": "result.services.pages_function",
           "type": "boolean",
@@ -4395,7 +4895,10 @@
           "type": "string",
           "text": "The name of the Worker that has the binding."
         },
-        { "path": "result.durable_objects[].environment", "type": "string" },
+        {
+          "path": "result.durable_objects[].environment",
+          "type": "string"
+        },
         {
           "path": "result.durable_objects[].durable_object_namespace_id",
           "type": "string"
@@ -4409,42 +4912,36 @@
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/references.test.ts",
-              "name": "getScriptReferences of a Worker that doesn't exist is not found",
-              "verifiedAt": "2026-12-10"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T50"]
             }
-          ]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/cloudflare/workers-sdk/blob/main/packages/wrangler/src/delete.ts",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/references.test.ts",
-            "name": "getScriptReferences lists the service bindings to and from the Worker",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/references.test.ts",
-            "name": "references.durable_objects lists the Worker itself when it binds its own class",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/references.test.ts",
-            "name": "getScriptReferences of a Worker without a version lists nothing",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/references.test.ts",
-            "name": "services.pages_function is true once a Pages project's deployment binds the Worker, and is left out before",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Wrangler uses `GET /accounts/{account_id}/workers/scripts/{script_name}/references` to read script references.",
+          "provider": ["S18"]
+        },
+        "observed": {
+          "statement": "The response included incoming and outgoing service bindings.",
+          "tests": ["T47"]
+        },
+        "selfBinding": {
+          "statement": "References included a Worker binding its own Durable Object class.",
+          "tests": ["T31"]
+        },
+        "noVersion": {
+          "statement": "A Worker without a version returned no references.",
+          "tests": ["T48"]
+        },
+        "pages": {
+          "statement": "The response included services.pages_function only after a Pages deployment bound the Worker.",
+          "tests": ["T49"]
+        }
       }
     }
   ],
@@ -4452,7 +4949,9 @@
     {
       "name": "create",
       "steps": [
-        { "oneOfCalls": ["POST /accounts/{account_id}/workers/workers"] }
+        {
+          "oneOfCalls": ["POST /accounts/{account_id}/workers/workers"]
+        }
       ],
       "notes": [],
       "onCreateIfExists": {
@@ -4461,28 +4960,28 @@
         "error": {
           "code": "10040",
           "kind": "already exists",
-          "message": "A Worker with the name '{name}' already exists. Choose a different name."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/names.test.ts",
-              "name": "a Worker can't be created with the name of another Worker, which stays as it was",
-              "verifiedAt": "2026-12-10"
+          "message": "A Worker with the name '{name}' already exists. Choose a different name.",
+          "claims": {
+            "duplicate": {
+              "statement": "Reusing the name returned code 10040.",
+              "tests": ["T4"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "duplicate": {
+            "statement": "POST refused the existing Worker name even with different settings.",
+            "tests": ["T4"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/create.test.ts",
-              "name": "getWorker and listWorkers return the Worker as soon as it is created",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "The API returned the resource immediately after creation.",
+            "tests": ["T40"]
+          }
         }
       }
     },
@@ -4519,16 +5018,17 @@
       ],
       "notes": [
         {
-          "behaviour": "A version, deployed or not, doesn't carry the Worker's settings (`subdomain`, `logpush`, `observability`, `tail_consumers`, `tags`), and a deployed version leaves them as they were. Only the Worker's PATCH and PUT change them.",
+          "behaviour": "Deploying a version preserved `subdomain.enabled`, `logpush`, `observability.enabled` and the configured tail consumer in the test. The test did not check tags. The script settings API can also change Worker settings.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
-                "name": "a deployed version leaves the Worker's settings as they were",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "settings": {
+              "statement": "After deployment, workers.dev routing, Logpush and observability were still enabled and the same tail consumer was configured.",
+              "tests": ["T51"]
+            },
+            "scriptSettings": {
+              "statement": "PATCH on the script-settings endpoint accepts Logpush, observability, tags and tail consumers.",
+              "provider": ["S30", "S31"]
+            }
           }
         }
       ]
@@ -4544,31 +5044,25 @@
       ],
       "notes": [
         {
-          "behaviour": "Deleting a Worker deletes the Durable Object namespaces that it hosts, with their objects. The delete refuses a Worker that other Workers bind with a service binding (error 10142) or a Durable Object binding (error 10064), or name in their `tail_consumers` (error 100109); `force=true` deletes it anyway, and removes it from those Workers' `tail_consumers`.",
+          "behaviour": "Deleting a Worker destroys its Durable Object namespaces and their objects. Deletion fails if another Worker uses a service binding (10142), binds a hosted Durable Object (10064) or lists this Worker in `tail_consumers` (100109). `force=true` bypasses these checks and removes the deleted Worker from producers’ `tail_consumers` lists.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers/worker/delete.test.ts",
-                "name": "deleting a Worker deletes the Durable Object namespaces that it hosts",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/delete.test.ts",
-                "name": "a Worker that another Worker binds can be deleted only with force",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/delete.test.ts",
-                "name": "a Worker whose Durable Object namespace another Worker binds can be deleted only with force",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-                "name": "a Worker that other Workers tail to can be deleted only with force, which removes it from their tail_consumers",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "objects": {
+              "statement": "Deleting the Worker removed its Durable Object namespaces.",
+              "tests": ["T52"]
+            },
+            "service": {
+              "statement": "An incoming service binding required force to delete the Worker.",
+              "tests": ["T43"]
+            },
+            "binding": {
+              "statement": "An incoming Durable Object binding required force to delete the Worker.",
+              "tests": ["T53"]
+            },
+            "tail": {
+              "statement": "Forced deletion of a tail consumer removed it from the producers’ lists.",
+              "tests": ["T54"]
+            }
           }
         }
       ]
@@ -4576,7 +5070,9 @@
     {
       "name": "list",
       "steps": [
-        { "oneOfCalls": ["GET /accounts/{account_id}/workers/workers"] }
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/workers/workers"]
+        }
       ],
       "notes": []
     }
@@ -4596,24 +5092,11 @@
         "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
         "GET /accounts/{account_id}/workers/scripts/{script_name}/references"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/not-found.test.ts",
-            "name": "every call on a Worker that doesn't exist fails with not found",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/rename.test.ts",
-            "name": "a PATCH with a new name renames the Worker and keeps its id, versions and schedules",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/references.test.ts",
-            "name": "getScriptReferences of a Worker that doesn't exist is not found",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 10007 for an unknown Worker.",
+          "tests": ["T41", "T1", "T50"]
+        }
       }
     },
     {
@@ -4628,34 +5111,18 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/names.test.ts",
-              "name": "a Worker can't be created with the name of another Worker, which stays as it was",
-              "verifiedAt": "2026-12-10"
-            },
-            {
-              "path": "tests/cloudflare/workers/worker/rename.test.ts",
-              "name": "a Worker can't be renamed to the name of another Worker",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T4", "T11"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/names.test.ts",
-            "name": "a Worker can't be created with the name of another Worker, which stays as it was",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/rename.test.ts",
-            "name": "a Worker can't be renamed to the name of another Worker",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 409 with code 10040 for an existing name on create or rename.",
+          "tests": ["T4", "T11"]
+        }
       }
     },
     {
@@ -4667,29 +5134,11 @@
         "POST /accounts/{account_id}/workers/workers",
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/names.test.ts",
-            "name": "a Worker can't be created without a name, or with an empty name",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/names.test.ts",
-            "name": "a name with an upper-case letter, a dot, a space or a leading dash is refused",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/names.test.ts",
-            "name": "a name may be 256 characters long, and no longer",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/rename.test.ts",
-            "name": "a Worker can't be renamed to an invalid name",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10016 for an omitted or invalid name.",
+          "tests": ["T9", "T2", "T8", "T10"]
+        }
       }
     },
     {
@@ -4698,14 +5147,11 @@
       "status": 400,
       "message": "Missing required url parameter '{parameter}', please check the url you are requesting is valid.",
       "calls": ["GET /accounts/{account_id}/workers/workers/{worker_id}"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/names.test.ts",
-            "name": "a worker_id with an upper-case letter is refused as a missing path parameter",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10003 for uppercase letters in worker_id.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -4719,24 +5165,18 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/tags.test.ts",
-              "name": "a Worker has at most 10 tags",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T28"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/tags.test.ts",
-            "name": "a Worker has at most 10 tags",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 100103 for more than ten tags.",
+          "tests": ["T28"]
+        }
       }
     },
     {
@@ -4748,14 +5188,11 @@
         "POST /accounts/{account_id}/workers/workers",
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/tags.test.ts",
-            "name": "a tag can't have a comma or an ampersand",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 100134 for a comma or ampersand in a tag.",
+          "tests": ["T30"]
+        }
       }
     },
     {
@@ -4769,24 +5206,18 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-              "name": "a tail consumer must name a Worker that exists",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T24"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-            "name": "a tail consumer must name a Worker that exists",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 10203 for a nonexistent tail consumer.",
+          "tests": ["T24"]
+        }
       }
     },
     {
@@ -4798,14 +5229,11 @@
         "POST /accounts/{account_id}/workers/workers",
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/observability.test.ts",
-            "name": "a head_sampling_rate outside 0 to 1 is refused",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 100308 for an invalid sampling rate.",
+          "tests": ["T20"]
+        }
       }
     },
     {
@@ -4817,24 +5245,18 @@
       "calls": ["DELETE /accounts/{account_id}/workers/workers/{worker_id}"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/delete.test.ts",
-              "name": "a Worker that another Worker binds can be deleted only with force",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T43"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/delete.test.ts",
-            "name": "a Worker that another Worker binds can be deleted only with force",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10142 for deleting a Worker with incoming service bindings.",
+          "tests": ["T43"]
+        }
       }
     },
     {
@@ -4847,24 +5269,18 @@
       "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/delete.test.ts",
-              "name": "a Worker whose Durable Object namespace another Worker binds can be deleted only with force",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T53"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/delete.test.ts",
-            "name": "a Worker whose Durable Object namespace another Worker binds can be deleted only with force",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 10064 for deleting a Worker with incoming Durable Object bindings.",
+          "tests": ["T53"]
+        }
       }
     },
     {
@@ -4877,24 +5293,18 @@
       "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-              "name": "a Worker that other Workers tail to can be deleted only with force, which removes it from their tail_consumers",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T54"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-            "name": "a Worker that other Workers tail to can be deleted only with force, which removes it from their tail_consumers",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 422 with code 100109 for deleting a Worker used as a tail consumer.",
+          "tests": ["T54"]
+        }
       }
     },
     {
@@ -4907,34 +5317,18 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-              "name": "an invalid cron is refused and the schedules stay",
-              "verifiedAt": "2026-12-10"
-            },
-            {
-              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-              "name": "updateSchedules refuses a request without the list or a schedule without a cron",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T39", "T38"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-            "name": "an invalid cron is refused and the schedules stay",
-            "verifiedAt": "2026-12-10"
-          },
-          {
-            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-            "name": "updateSchedules refuses a request without the list or a schedule without a cron",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10100 for an invalid or missing cron expression.",
+          "tests": ["T39", "T38"]
+        }
       }
     },
     {
@@ -4947,24 +5341,18 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-              "name": "updateSchedules refuses a request without the list or a schedule without a cron",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T38"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
-            "name": "updateSchedules refuses a request without the list or a schedule without a cron",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 415 with code 10001 for a request without the schedules list.",
+          "tests": ["T38"]
+        }
       }
     },
     {
@@ -4980,24 +5368,18 @@
       "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
-              "name": "a Worker whose name is longer than 63 characters can't enable its workers.dev subdomain",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T13"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
-            "name": "a Worker whose name is longer than 63 characters can't enable its workers.dev subdomain",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 100132 for enabling workers.dev for a name longer than 63 characters.",
+          "tests": ["T13"]
+        }
       }
     },
     {
@@ -5013,24 +5395,18 @@
       "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
-              "name": "a Worker whose name is longer than 54 characters can't enable previews",
-              "verifiedAt": "2026-12-10"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T16"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
-            "name": "a Worker whose name is longer than 54 characters can't enable previews",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 100315 for enabling previews for a name longer than 54 characters.",
+          "tests": ["T16"]
+        }
       }
     },
     {
@@ -5044,14 +5420,11 @@
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-            "name": "a tail consumer without name is refused, also when it has service",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10004 for a tail consumer entry without name.",
+          "tests": ["T25"]
+        }
       }
     },
     {
@@ -5063,14 +5436,11 @@
         "GET /accounts/{account_id}/workers/tails/by-consumer/{script_name}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
-            "name": "listTailProducers lists the Workers that tail to the Worker",
-            "verifiedAt": "2026-12-10"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 10108 for an unknown tail consumer in a producer lookup.",
+          "tests": ["T46"]
+        }
       }
     }
   ],
@@ -5079,16 +5449,22 @@
       "scope": "resource",
       "measure": "Workers per account",
       "max": "100 on the Free plan, 500 on the Paid plan",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      "claims": {
+        "maximum": {
+          "statement": "Workers per account cannot exceed 100 on the Free plan, 500 on the Paid plan.",
+          "provider": ["S19"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Cron Triggers per account",
       "max": "5 on the Free plan, 1,000 on the Paid plan",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      "claims": {
+        "maximum": {
+          "statement": "Cron Triggers per account cannot exceed 5 on the Free plan, 1,000 on the Paid plan.",
+          "provider": ["S20"]
+        }
       }
     }
   ],
@@ -5105,5 +5481,328 @@
       "call": "GET /accounts/{account_id}/workers/scripts/{script_name}/references",
       "description": "Lists what binds the Worker: other Workers' service bindings, Durable Object bindings to its namespaces, a Pages project's service binding (`services.pages_function`) and dispatch namespaces' outbounds. A program reads it before it deletes the Worker with `force=true`, to name what the delete breaks. `getWorker`'s `references` has most of it, but not `pages_function` or the Worker's own outgoing service bindings."
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "components.schemas.workers_Worker.properties.name",
+        "S2": "PUT /accounts/{account_id}/workers/workers/{worker_id} requestBody, application/json schema.allOf[1].required",
+        "S3": "components.schemas.workers_Worker.properties.subdomain.properties.preview_url_suffix.description",
+        "S4": "components.schemas.workers_Worker.properties.subdomain.properties.url.description",
+        "S5": "PATCH /accounts/{account_id}/workers/workers/{worker_id} requestBody → workers_Worker.properties.observability.properties.traces and logs.properties.persist",
+        "S6": "components.schemas.workers_Worker.properties.tags.maxItems",
+        "S7": "components.schemas.workers_Worker.properties.tags.x-stainless-collection-type",
+        "S8": "POST /accounts/{account_id}/workers/workers",
+        "S9": "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "S10": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+        "S11": "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "S12": "DELETE /accounts/{account_id}/workers/workers/{worker_id}",
+        "S13": "GET /accounts/{account_id}/workers/workers",
+        "S14": "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+        "S15": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+        "S16": "GET /accounts/{account_id}/workers/subdomain",
+        "S21": "POST /accounts/{account_id}/workers/workers → x-api-token-group",
+        "S22": "GET /accounts/{account_id}/workers/workers/{worker_id} → x-api-token-group",
+        "S23": "PUT /accounts/{account_id}/workers/workers/{worker_id} → x-api-token-group",
+        "S24": "PATCH /accounts/{account_id}/workers/workers/{worker_id} → x-api-token-group",
+        "S25": "DELETE /accounts/{account_id}/workers/workers/{worker_id} → x-api-token-group",
+        "S26": "GET /accounts/{account_id}/workers/workers → x-api-token-group",
+        "S27": "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules → x-api-token-group",
+        "S28": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules → x-api-token-group",
+        "S29": "GET /accounts/{account_id}/workers/subdomain → x-api-token-group",
+        "S30": "PATCH /accounts/{account_id}/workers/scripts/{script_name}/script-settings requestBody, application/json schema",
+        "S31": "components.schemas.workers_script-settings-item.properties"
+      }
+    },
+    {
+      "url": "https://github.com/cloudflare/workers-sdk/blob/main/packages/wrangler/src/delete.ts",
+      "basis": "implementation",
+      "locations": {
+        "S17": "Worker deletion dependency checks, GET /accounts/{account_id}/workers/tails/by-consumer/{script_name}",
+        "S18": "Worker deletion dependency checks, GET /accounts/{account_id}/workers/scripts/{script_name}/references"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S19": "Workers per account",
+        "S20": "Cron Triggers per account"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/workers/worker/rename.test.ts",
+      "name": "a PATCH with a new name renames the Worker and keeps its id, versions and schedules",
+      "verifiedAt": "2026-12-10"
+    },
+    "T2": {
+      "path": "tests/cloudflare/workers/worker/names.test.ts",
+      "name": "a name with an upper-case letter, a dot, a space or a leading dash is refused",
+      "verifiedAt": "2026-12-10"
+    },
+    "T3": {
+      "path": "tests/cloudflare/workers/worker/worker-id.test.ts",
+      "name": "getWorker, editWorker and deleteWorker take the Worker's id or its name",
+      "verifiedAt": "2026-12-10"
+    },
+    "T4": {
+      "path": "tests/cloudflare/workers/worker/names.test.ts",
+      "name": "a Worker can't be created with the name of another Worker, which stays as it was",
+      "verifiedAt": "2026-12-10"
+    },
+    "T5": {
+      "path": "tests/cloudflare/workers/worker/names.test.ts",
+      "name": "a worker_id with an upper-case letter is refused as a missing path parameter",
+      "verifiedAt": "2026-12-10"
+    },
+    "T6": {
+      "path": "tests/cloudflare/workers/worker/never-returned.test.ts",
+      "name": "the POST, the GET, the list, the PATCH and the PUT of a Worker, and the calls of its schedules, subdomain, tail producers and references, answer without the account_id",
+      "verifiedAt": "2026-12-12"
+    },
+    "T7": {
+      "path": "tests/cloudflare/workers/worker/names.test.ts",
+      "name": "a name may have an underscore or a trailing dash",
+      "verifiedAt": "2026-12-10"
+    },
+    "T8": {
+      "path": "tests/cloudflare/workers/worker/names.test.ts",
+      "name": "a name may be 256 characters long, and no longer",
+      "verifiedAt": "2026-12-10"
+    },
+    "T9": {
+      "path": "tests/cloudflare/workers/worker/names.test.ts",
+      "name": "a Worker can't be created without a name, or with an empty name",
+      "verifiedAt": "2026-12-10"
+    },
+    "T10": {
+      "path": "tests/cloudflare/workers/worker/rename.test.ts",
+      "name": "a Worker can't be renamed to an invalid name",
+      "verifiedAt": "2026-12-10"
+    },
+    "T11": {
+      "path": "tests/cloudflare/workers/worker/rename.test.ts",
+      "name": "a Worker can't be renamed to the name of another Worker",
+      "verifiedAt": "2026-12-10"
+    },
+    "T12": {
+      "path": "tests/cloudflare/workers/worker/create.test.ts",
+      "name": "a Worker created with only a name has the default settings",
+      "verifiedAt": "2026-12-10"
+    },
+    "T13": {
+      "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
+      "name": "a Worker whose name is longer than 63 characters can't enable its workers.dev subdomain",
+      "verifiedAt": "2026-12-10"
+    },
+    "T14": {
+      "path": "tests/cloudflare/workers/worker/previews.test.ts",
+      "name": "subdomain.previews_enabled is set on create and by a PATCH, apart from subdomain.enabled",
+      "verifiedAt": "2026-12-10"
+    },
+    "T15": {
+      "path": "tests/cloudflare/workers/worker/previews.test.ts",
+      "name": "a PATCH of subdomain.enabled alone keeps subdomain.previews_enabled",
+      "verifiedAt": "2026-12-10"
+    },
+    "T16": {
+      "path": "tests/cloudflare/workers/worker/subdomain-names.test.ts",
+      "name": "a Worker whose name is longer than 54 characters can't enable previews",
+      "verifiedAt": "2026-12-10"
+    },
+    "T17": {
+      "path": "tests/cloudflare/workers/worker/subdomain.test.ts",
+      "name": "subdomain.url is the Worker's name under the account's workers.dev subdomain",
+      "verifiedAt": "2026-12-10"
+    },
+    "T18": {
+      "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+      "name": "a Worker is created with its settings, which the legacy subdomain call reads",
+      "verifiedAt": "2026-12-10"
+    },
+    "T19": {
+      "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+      "name": "a PATCH that sets only the subdomain changes no other setting",
+      "verifiedAt": "2026-12-10"
+    },
+    "T20": {
+      "path": "tests/cloudflare/workers/worker/observability.test.ts",
+      "name": "a head_sampling_rate outside 0 to 1 is refused",
+      "verifiedAt": "2026-12-10"
+    },
+    "T21": {
+      "path": "tests/cloudflare/workers/worker/observability.test.ts",
+      "name": "create and PUT take the logs and traces settings, and read them back",
+      "verifiedAt": "2026-12-10"
+    },
+    "T22": {
+      "path": "tests/cloudflare/workers/worker/observability.test.ts",
+      "name": "a PATCH ignores the traces settings and logs.persist, and takes the other logs settings",
+      "verifiedAt": "2026-12-10"
+    },
+    "T23": {
+      "path": "tests/cloudflare/workers/worker/observability.test.ts",
+      "name": "a PATCH that enables observability without logs enables the logs",
+      "verifiedAt": "2026-12-10"
+    },
+    "T24": {
+      "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
+      "name": "a tail consumer must name a Worker that exists",
+      "verifiedAt": "2026-12-10"
+    },
+    "T25": {
+      "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
+      "name": "a tail consumer without name is refused, also when it has service",
+      "verifiedAt": "2026-12-10"
+    },
+    "T26": {
+      "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
+      "name": "a tail consumer is named with name, and a read returns it as name and service",
+      "verifiedAt": "2026-12-10"
+    },
+    "T27": {
+      "path": "tests/cloudflare/workers/worker/tags.test.ts",
+      "name": "tags are set on create, read back as sent, and replaced by a PATCH",
+      "verifiedAt": "2026-12-10"
+    },
+    "T28": {
+      "path": "tests/cloudflare/workers/worker/tags.test.ts",
+      "name": "a Worker has at most 10 tags",
+      "verifiedAt": "2026-12-10"
+    },
+    "T29": {
+      "path": "tests/cloudflare/workers/worker/tags.test.ts",
+      "name": "duplicate tags count toward the limit of 10",
+      "verifiedAt": "2026-12-10"
+    },
+    "T30": {
+      "path": "tests/cloudflare/workers/worker/tags.test.ts",
+      "name": "a tag can't have a comma or an ampersand",
+      "verifiedAt": "2026-12-10"
+    },
+    "T31": {
+      "path": "tests/cloudflare/workers/worker/references.test.ts",
+      "name": "references.durable_objects lists the Worker itself when it binds its own class",
+      "verifiedAt": "2026-12-10"
+    },
+    "T32": {
+      "path": "tests/cloudflare/workers/worker/references.test.ts",
+      "name": "references.durable_objects is empty when no Worker binds the classes",
+      "verifiedAt": "2026-12-10"
+    },
+    "T33": {
+      "path": "tests/cloudflare/workers/worker/timestamps.test.ts",
+      "name": "a deployed version sets deployed_on and leaves updated_on, which a PATCH changes",
+      "verifiedAt": "2026-12-10"
+    },
+    "T34": {
+      "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+      "name": "a PUT replaces the schedules, and removes those that it leaves out",
+      "verifiedAt": "2026-12-10"
+    },
+    "T35": {
+      "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+      "name": "a PUT of an empty list removes the schedules",
+      "verifiedAt": "2026-12-10"
+    },
+    "T36": {
+      "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+      "name": "a new Worker has no schedules, and can't take any before it has a version",
+      "verifiedAt": "2026-12-10"
+    },
+    "T37": {
+      "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+      "name": "a deployed version and a PUT of the Worker keep the schedules",
+      "verifiedAt": "2026-12-10"
+    },
+    "T38": {
+      "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+      "name": "updateSchedules refuses a request without the list or a schedule without a cron",
+      "verifiedAt": "2026-12-10"
+    },
+    "T39": {
+      "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+      "name": "an invalid cron is refused and the schedules stay",
+      "verifiedAt": "2026-12-10"
+    },
+    "T40": {
+      "path": "tests/cloudflare/workers/worker/create.test.ts",
+      "name": "getWorker and listWorkers return the Worker as soon as it is created",
+      "verifiedAt": "2026-12-10"
+    },
+    "T41": {
+      "path": "tests/cloudflare/workers/worker/not-found.test.ts",
+      "name": "every call on a Worker that doesn't exist fails with not found",
+      "verifiedAt": "2026-12-10"
+    },
+    "T42": {
+      "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+      "name": "a PUT resets each setting that it leaves out",
+      "verifiedAt": "2026-12-10"
+    },
+    "T43": {
+      "path": "tests/cloudflare/workers/worker/delete.test.ts",
+      "name": "a Worker that another Worker binds can be deleted only with force",
+      "verifiedAt": "2026-12-10"
+    },
+    "T44": {
+      "path": "tests/cloudflare/workers/worker/create.test.ts",
+      "name": "listWorkers pages with page and per_page, caps per_page at 100, and reads a per_page of 0 as 1",
+      "verifiedAt": "2026-12-10"
+    },
+    "T45": {
+      "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+      "name": "getSchedules reads the schedules that updateSchedules sets, which it returns",
+      "verifiedAt": "2026-12-10"
+    },
+    "T46": {
+      "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
+      "name": "listTailProducers lists the Workers that tail to the Worker",
+      "verifiedAt": "2026-12-10"
+    },
+    "T47": {
+      "path": "tests/cloudflare/workers/worker/references.test.ts",
+      "name": "getScriptReferences lists the service bindings to and from the Worker",
+      "verifiedAt": "2026-12-10"
+    },
+    "T48": {
+      "path": "tests/cloudflare/workers/worker/references.test.ts",
+      "name": "getScriptReferences of a Worker without a version lists nothing",
+      "verifiedAt": "2026-12-10"
+    },
+    "T49": {
+      "path": "tests/cloudflare/workers/worker/references.test.ts",
+      "name": "services.pages_function is true once a Pages project's deployment binds the Worker, and is left out before",
+      "verifiedAt": "2026-12-10"
+    },
+    "T50": {
+      "path": "tests/cloudflare/workers/worker/references.test.ts",
+      "name": "getScriptReferences of a Worker that doesn't exist is not found",
+      "verifiedAt": "2026-12-10"
+    },
+    "T51": {
+      "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+      "name": "a deployed version leaves the Worker's settings as they were",
+      "verifiedAt": "2026-12-10"
+    },
+    "T52": {
+      "path": "tests/cloudflare/workers/worker/delete.test.ts",
+      "name": "deleting a Worker deletes the Durable Object namespaces that it hosts",
+      "verifiedAt": "2026-12-10"
+    },
+    "T53": {
+      "path": "tests/cloudflare/workers/worker/delete.test.ts",
+      "name": "a Worker whose Durable Object namespace another Worker binds can be deleted only with force",
+      "verifiedAt": "2026-12-10"
+    },
+    "T54": {
+      "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
+      "name": "a Worker that other Workers tail to can be deleted only with force, which removes it from their tail_consumers",
+      "verifiedAt": "2026-12-10"
+    }
+  }
 }

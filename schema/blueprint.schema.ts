@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withRules } from "./rules.ts";
+import { withRules, type Rule } from "./rules.ts";
 
 // Source of truth for the blueprint schema. `pok schema` generates
 // blueprint.schema.json and index.d.ts from this file. A schema with an `id`
@@ -43,14 +43,6 @@ const fieldPath = z.string().meta({
     "Dot-separated path to a field, with `[]` for list or map entries, such as `cors.rules[].allowed.origins`.",
 });
 
-const source = z
-  .string()
-  .regex(/^https:\/\//)
-  .meta({
-    id: "source",
-    description: "URL of the provider's docs, API model, or source code.",
-  });
-
 const test = z
   .strictObject({
     path: z
@@ -66,38 +58,124 @@ const test = z
   .meta({
     id: "test",
     description:
-      "A test in this repository. Note: a test outranks a source that disagrees with it.",
+      "A test in this repository and the date its assertions passed.",
   });
 
-const proof = withRules(
-  z.strictObject({
-    source: source.optional(),
-    tests: nonEmpty(test)
-      .describe("Tests that prove the behaviour.")
+const text = z.string().regex(/\S/);
+
+const sourceId = z.string().regex(/^S[1-9][0-9]*$/);
+const testId = z.string().regex(/^T[1-9][0-9]*$/);
+const claimKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/);
+
+// Zod drops __proto__ from a record before it validates the keys.
+function dictionary<T extends z.ZodType>(key: z.ZodString, item: T) {
+  return z.preprocess(
+    (value, ctx) => {
+      if (
+        value &&
+        typeof value === "object" &&
+        Object.hasOwn(value, "__proto__")
+      )
+        ctx.addIssue({ code: "custom", message: "Invalid key: __proto__" });
+      return value;
+    },
+    z.record(key, item),
+  );
+}
+
+const source = z
+  .strictObject({
+    url: z.url().regex(/^https:\/\//),
+    basis: choice({
+      specification: "A rule stated in the documentation or API model.",
+      example: "A sample request, response or use of the API.",
+      implementation: "Behaviour inferred from source code.",
+    }).optional(),
+    locations: withRules(
+      dictionary(sourceId, text),
+      {
+        description:
+          "Map each source ID to the section, property or lines supporting the claim. Each ID must be unique across the blueprint.",
+      },
+      [{ minProperties: 1, description: "Include at least one location." }],
+    ),
+  })
+  .meta({ id: "source" });
+
+const claim = z
+  .strictObject({
+    statement: text.describe(
+      "A single assertion and the conditions under which it applies.",
+    ),
+    provider: nonEmpty(sourceId)
+      .describe("Location IDs for material published by the provider.")
       .optional(),
-    contradicts: source
-      .describe("Source whose claim is disproved by a test.")
+    thirdParty: nonEmpty(sourceId)
+      .describe("Location IDs for material published by other authors.")
       .optional(),
-  }),
+    tests: nonEmpty(testId)
+      .describe(
+        "Test IDs for observations under the tested conditions. A passing test alone cannot establish a provider guarantee.",
+      )
+      .optional(),
+  })
+  .meta({ id: "claim" });
+
+const conflict = z
+  .strictObject({
+    between: z
+      .tuple([claimKey, claimKey])
+      .meta({ uniqueItems: true })
+      .describe(
+        "Two distinct keys in the same claims object, in either order.",
+      ),
+    reason: text.describe(
+      "Why the statements disagree under the same conditions.",
+    ),
+  })
+  .meta({ id: "conflict" });
+
+const claims = withRules(
+  dictionary(claimKey, claim),
   {
-    id: "proof",
-    description: "Sources and tests that prove a behaviour.",
+    id: "claims",
+    description:
+      "Name each assertion about this object. Cite only the sources and tests supporting that assertion.",
   },
-  [
-    {
-      description: "A proof must include `source` or `tests`.",
-      anyOf: [{ required: ["source"] }, { required: ["tests"] }],
-    },
-    {
-      description: "A proof with `contradicts` must include `tests`.",
-      dependentRequired: { contradicts: ["tests"] },
-    },
-  ],
+  [{ description: "Include at least one claim.", minProperties: 1 }],
 );
+const conflicts = nonEmpty(conflict)
+  .describe(
+    "List each conflicting pair once. A missing citation is not a conflict.",
+  )
+  .optional();
+const evidence = { claims: claims.optional(), conflicts };
+
+// At least one entry must satisfy the rule, so the map cannot consist
+// entirely of entries that fail it.
+const someClaim = (rule: Rule): Rule => ({
+  not: { additionalProperties: { not: rule } },
+});
+const cited = someClaim({
+  anyOf: ["provider", "thirdParty", "tests"].map((key) => ({
+    required: [key],
+  })),
+});
+const supportedClaims = withRules(
+  dictionary(claimKey, claim),
+  {
+    id: "supportedClaims",
+  },
+  [{ ...cited, description: "At least one claim must cite a source or test." }],
+);
+const supportedEvidence = { claims: supportedClaims, conflicts };
 
 /** An explicit claim that a fact is true of every call in a scope. */
 const everyCall = (description: string) =>
-  z.strictObject({ proof }).describe(description).optional();
+  z
+    .strictObject({ ...supportedEvidence })
+    .describe(description)
+    .optional();
 
 const calls = someStrings.meta({
   id: "calls",
@@ -123,7 +201,7 @@ const callRef = z
   .meta({
     id: "callRef",
     description:
-      "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `blueprintId` is this blueprint, such as the ARN of this resource that the service's tagging calls take.",
+      "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. The call must identify this resource through a request template or a field mapped by a `subResource` link.",
   });
 
 const callRefs = nonEmpty(callRef).meta({
@@ -149,7 +227,7 @@ const note = withRules(
     }).describe(
       "How well the behaviour is proved. Use `verified` for direct evidence, `assumed` for partial support and `unverified` when the behaviour has no supporting evidence.",
     ),
-    proof: proof.optional(),
+    ...evidence,
     testBlockedBy: z
       .union([
         choice({
@@ -186,23 +264,26 @@ const note = withRules(
   },
   [
     {
-      description: "A `verified` or `assumed` note must include `proof`.",
+      description:
+        "A `verified` or `assumed` note must include a claim with supporting evidence.",
       if: {
         required: ["status"],
         not: { properties: { status: { const: "unverified" } } },
       },
-      then: { required: ["proof"] },
+      then: { required: ["claims"], properties: { claims: cited } },
     },
     {
       description:
-        "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `proof`.",
+        "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `claims`.",
       if: {
         required: ["status"],
         properties: { status: { const: "unverified" } },
       },
       then: {
         required: ["testBlockedBy", "testBlockReason"],
-        not: { anyOf: [{ required: ["appliesTo"] }, { required: ["proof"] }] },
+        not: {
+          anyOf: [{ required: ["appliesTo"] }, { required: ["claims"] }],
+        },
       },
     },
   ],
@@ -237,6 +318,7 @@ const errorMessage = z
 
 const errorRef = z
   .strictObject({
+    ...evidence,
     code: errorCode.optional(),
     kind: errorKind,
     message: errorMessage.optional(),
@@ -251,7 +333,7 @@ const errorFields = {
     )
     .optional(),
   withoutCode: z
-    .strictObject({ proof })
+    .strictObject({ ...supportedEvidence })
     .describe("The provider's answer has no error code.")
     .optional(),
   message: errorMessage.optional(),
@@ -270,7 +352,7 @@ const errorFields = {
       "The error is returned by the provider but missing from its API model.",
     )
     .optional(),
-  proof: proof.optional(),
+  ...evidence,
   callMayHaveApplied: z
     .strictObject({
       value: z
@@ -278,7 +360,7 @@ const errorFields = {
         .describe(
           "`true` if the call may have modified the resource, `false` if it had no effect.",
         ),
-      proof: proof.optional(),
+      ...evidence,
     })
     .describe(
       "Whether the call may have modified the resource despite returning this error.",
@@ -347,7 +429,7 @@ const conditionShape = {
     .literal(true)
     .describe("Matches when the field is unset.")
     .optional(),
-  proof: proof.optional(),
+  ...evidence,
 };
 
 const oneConditionKey = oneOfKeys(
@@ -403,7 +485,7 @@ const rejectedInput = withRules(
       "Every call that sets the field rejects these values. Send the values through each call in `setOnCreateBy` and `updatedBy` to prove this.",
     ),
     error: errorRef.describe("Error returned by the provider."),
-    proof: proof.optional(),
+    ...evidence,
   }),
   {
     id: "rejectedInput",
@@ -419,8 +501,8 @@ const rejectedInput = withRules(
       description:
         "A rejected input proved by `tests` must include `error.message`.",
       if: {
-        required: ["proof"],
-        properties: { proof: { required: ["tests"] } },
+        required: ["claims"],
+        properties: { claims: someClaim({ required: ["tests"] }) },
       },
       then: { properties: { error: { required: ["message"] } } },
     },
@@ -433,8 +515,59 @@ const scalarType =
 // `ResponseParameters`, which maps a status code to a map of mappings.
 const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>|map<string, map<string, (${scalarType})>>`;
 
+const builderName = z.string().regex(/^[a-z][A-Za-z0-9]*$/);
+const childField = fieldPath.describe("Field in the sub-resource blueprint.");
+
+const subResourceMapping = z
+  .union([
+    z.strictObject({
+      parent: fieldPath.describe(
+        "Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`. A list or map entry must belong to the linked collection or an enclosing collection.",
+      ),
+      child: childField,
+      mapKey: z
+        .literal(true)
+        .describe(
+          "Use the key of this map entry instead of its value. `parent` must name the linked map or an enclosing map.",
+        )
+        .optional(),
+    }),
+    z.strictObject({
+      builderFunction: builderName.describe(
+        "Name of the request template that builds the child field from this parent's fields. Define the template on the mapped request property in the sub-resource blueprint.",
+      ),
+      child: childField,
+    }),
+  ])
+  .meta({
+    id: "subResourceMapping",
+    description: "Where a sub-resource field gets its value.",
+  });
+
+const linkCondition = condition
+  .describe(
+    "Apply this link only when the condition matches. Test each entry separately using the resulting resource state. Use `true` and `false` as strings for boolean fields.",
+  )
+  .optional();
+
+const subResource = z
+  .strictObject({
+    blueprintId: resourceId.describe("The ID of the sub-resource blueprint."),
+    when: linkCondition,
+    mappings: nonEmpty(subResourceMapping).describe(
+      "Map every identity field and every other property the parent supplies. Map each child field once. For a collection, at least one identity field must come from the entry or its map key.",
+    ),
+  })
+  .meta({
+    id: "subResource",
+    description:
+      "The resource represented by this field or by each entry in a list or map. Each parent links to the same blueprint when the provider uses the same calls to manage the sub-resource.",
+  });
+
 const field = withRules(
   z.strictObject({
+    claims: claims.optional(),
+    conflicts,
     name: z
       .string()
       .regex(/^[^.[\]]+$/)
@@ -464,14 +597,14 @@ const field = withRules(
         values: someStrings.describe(
           "Values in the field's `values` that requests can't send.",
         ),
-        proof: proof.optional(),
+        ...evidence,
       })
       .describe(
         "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. Show both a read returning the value and a rejected request that sends it. Record the refusal in `rejectedInputs`. Note: the client's request types leave them out, and its response and resource types keep them.",
       )
       .optional(),
     preservesVariantsOnRead: z
-      .strictObject({ proof: proof.optional() })
+      .strictObject({ ...evidence })
       .describe(
         "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Send and read back every variant before making this claim. Note: the client's response types give the object the same union as its request types. Its resource type stays one type.",
       )
@@ -482,12 +615,18 @@ const field = withRules(
         "Validation rules on the value, such as length, pattern, range, or item count.",
       )
       .optional(),
+    subResource: subResource
+      .describe(
+        "Link the field that represents a sub-resource to its blueprint. For a collection, put the link on the list or map itself, such as `Tags.Items` rather than its wrapper `Tags`.",
+      )
+      .optional(),
     references: z
       .strictObject({
         resource: z
           .string()
           .describe("The `id` of a resource in `referencedResources`."),
         field: fieldPath.describe("Referenced field on the target resource."),
+        when: linkCondition,
         whenMissing: z
           .strictObject({
             result: choice({
@@ -505,7 +644,7 @@ const field = withRules(
             error: errorRef
               .describe("Error returned when the call is refused.")
               .optional(),
-            proof: proof.optional(),
+            ...evidence,
           })
           .describe(
             "Provider behaviour when the referenced resource doesn't exist.",
@@ -535,7 +674,7 @@ const field = withRules(
         error: errorRef
           .describe("Error returned when the field is omitted.")
           .optional(),
-        proof: proof.optional(),
+        ...evidence,
       }),
     )
       .describe(
@@ -553,7 +692,7 @@ const field = withRules(
         error: errorRef
           .describe("Error returned on duplicate entries.")
           .optional(),
-        proof: proof.optional(),
+        ...evidence,
       }),
     )
       .describe(
@@ -586,7 +725,8 @@ const field = withRules(
         calls: calls.describe(
           "Calls in `setOnCreateBy` that ignore this field on update.",
         ),
-        proof: proof.describe(
+        conflicts,
+        claims: supportedClaims.describe(
           "Sources or tests proving each call ignores this field on update. A test sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged.",
         ),
       })
@@ -610,7 +750,7 @@ const field = withRules(
           .describe(
             "The recorded returnedBy calls are exhaustive for this credential.",
           ),
-        proof,
+        ...supportedEvidence,
       })
       .describe(
         "Availability of a sensitive output after create, independent of resource read lag.",
@@ -628,7 +768,7 @@ const field = withRules(
             "Acceptance of the replacement and revocation of the previous value may lag independently. No bound or overlap is promised.",
           immediate: "Both effects are synchronous.",
         }).optional(),
-        proof,
+        ...supportedEvidence,
       })
       .describe(
         "Effect of rotating this sensitive output. Omission means unknown.",
@@ -642,7 +782,8 @@ const field = withRules(
             "What the proof covers, such as the calls that the test makes between its reads.",
           )
           .optional(),
-        proof: proof.describe(
+        conflicts,
+        claims: supportedClaims.describe(
           "Sources and tests that show that the value doesn't change. Change the resource through every update call and compare the field before and after each change. For an identity field, finding the resource by the same key also counts. Rule out changes to any underlying value elsewhere. Omit this claim for resources without updates or values assigned after creation.",
         ),
       })
@@ -656,7 +797,7 @@ const field = withRules(
           kept: "Omitted entries remain.",
           removed: "Omitted entries are removed.",
         }),
-        proof: proof.optional(),
+        ...evidence,
       })
       .describe(
         "What the calls in `updatedBy` do to map or list entries omitted from the request.",
@@ -670,7 +811,7 @@ const field = withRules(
         error: errorRef
           .describe("Error returned when the precondition fails.")
           .optional(),
-        proof: proof.optional(),
+        ...evidence,
       })
       .describe(
         "Calls that support optimistic concurrency using this field. The provider rejects the call if the sent value doesn't match the resource's current value.",
@@ -695,7 +836,7 @@ const field = withRules(
             "The call itself deletes the value, such as deleting a policy.",
           )
           .optional(),
-        proof: proof.optional(),
+        ...evidence,
       }),
       {
         description:
@@ -709,7 +850,7 @@ const field = withRules(
       ],
     ).optional(),
     cannotClear: z
-      .strictObject({ proof: proof.optional() })
+      .strictObject({ ...evidence })
       .describe(
         "Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. Test every removal method the API suggests, including omission, null or an empty string where applicable. Record side effects in a note. A field with `clearedBy` has no `cannotClear`.",
       )
@@ -727,7 +868,8 @@ const field = withRules(
             "Where an answer shows the value in another form, such as a queue's name inside its URL.",
           )
           .optional(),
-        proof: proof.describe(
+        conflicts,
+        claims: supportedClaims.describe(
           "Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource. Set a distinct value and check that each response omits both the field name and its value.",
         ),
       })
@@ -750,7 +892,7 @@ const field = withRules(
           .describe("Provider assigns a dynamic value.")
           .optional(),
         note: z.string().optional(),
-        proof: proof.optional(),
+        ...evidence,
       }),
       {
         description: "What reads return when the field was never set.",
@@ -778,7 +920,7 @@ const field = withRules(
       .strictObject({
         values: strings.describe("Values of this field that block the calls."),
         calls: strings.describe("Calls that fail."),
-        proof: proof.optional(),
+        ...evidence,
       })
       .describe(
         "Calls that fail while this output field has one of the listed values.",
@@ -886,6 +1028,7 @@ const field = withRules(
 
 const step = z
   .strictObject({
+    ...evidence,
     oneOfCalls: calls.describe(
       "Calls that can perform this step. The caller makes one of them.",
     ),
@@ -907,7 +1050,7 @@ const step = z
             },
           ],
         ),
-        proof,
+        ...supportedEvidence,
       })
       .describe(
         "Calls in the same operation that must complete before this step. Cite a test or source showing that this step fails or behaves differently when run first. Skipped conditional steps don't block this step. Omit when no required ordering is recorded.",
@@ -932,7 +1075,7 @@ const step = z
         failsWhen: strings
           .describe("Field values that indicate the operation failed.")
           .optional(),
-        proof: proof.optional(),
+        ...evidence,
       })
       .describe(
         "Read call to poll after this step until a field reaches a target value or is absent. Record measured delays in a note. The caller chooses the timeout.",
@@ -951,6 +1094,7 @@ const createResult = choice({
 
 const operation = z
   .strictObject({
+    ...evidence,
     name: choice({
       create: "Creates the resource.",
       read: "Reads one resource.",
@@ -974,7 +1118,7 @@ const operation = z
         error: errorRef
           .describe("Error returned when the request is refused.")
           .optional(),
-        proof: proof.optional(),
+        ...evidence,
       }),
       {
         description:
@@ -995,7 +1139,7 @@ const operation = z
           .describe(
             "Reported delay in seconds. Zero can mean no lag was observed; a test is not a guaranteed upper bound.",
           ),
-        proof: proof.optional(),
+        ...evidence,
       })
       .describe(
         "How long after the operation a read can still return stale state.",
@@ -1020,7 +1164,7 @@ const limit = z
       .boolean()
       .describe("Whether the provider can raise the limit on request.")
       .optional(),
-    proof: proof.optional(),
+    ...evidence,
   })
   .meta({
     id: "limit",
@@ -1052,14 +1196,43 @@ const commaSeparated = z
     "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Test with multiple entries and check that the provider used entries beyond the first. Only used in `sends`.",
   );
 
+const template = z
+  .strictObject({
+    value: z
+      .string()
+      .describe(
+        "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.",
+      ),
+    blueprintId: resourceId
+      .describe(
+        "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.",
+      )
+      .optional(),
+    builderFunction: builderName.describe(
+      "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.",
+    ),
+  })
+  .meta({
+    id: "template",
+    description: "A form of a value that a call is sent, built from fields.",
+  });
+
+const requestTemplates = nonEmpty(template)
+  .describe(
+    "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.",
+  )
+  .optional();
+
 const mapping = z
   .strictObject({
+    ...evidence,
     path: z
       .string()
       .describe(
         "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. Note: a call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`.",
       ),
     field: fieldPath.describe("The field that this path maps to."),
+    template: requestTemplates,
     text: pathText.optional(),
     in: inRequest.optional(),
     commaSeparated: commaSeparated.optional(),
@@ -1077,38 +1250,16 @@ const nullWhen = z
   .optional();
 
 const answerMapping = mapping
+  .omit({ template: true })
   .extend({ in: inAnswer.optional(), nullWhen })
   .meta({
     id: "answerMapping",
     description: "A mapping between a call's response and a field.",
   });
 
-const template = z
-  .strictObject({
-    value: z
-      .string()
-      .describe(
-        "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.",
-      ),
-    blueprintId: resourceId
-      .describe(
-        "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.",
-      )
-      .optional(),
-    builderFunction: z
-      .string()
-      .regex(/^[a-z][A-Za-z0-9]*$/)
-      .describe(
-        "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.",
-      ),
-  })
-  .meta({
-    id: "template",
-    description: "A form of a value that a call is sent, built from fields.",
-  });
-
 const unmapped = z
   .strictObject({
+    ...evidence,
     path: z
       .string()
       .describe(
@@ -1139,11 +1290,7 @@ const unmapped = z
       .optional(),
     in: inRequest.optional(),
     commaSeparated: commaSeparated.optional(),
-    template: nonEmpty(template)
-      .describe(
-        "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.",
-      )
-      .optional(),
+    template: requestTemplates,
   })
   .meta({
     id: "unmapped",
@@ -1236,7 +1383,7 @@ const call = withRules(
           .describe("Response property that returns an empty list.")
           .optional(),
         succeeds: z.literal(true).describe("The call succeeds.").optional(),
-        proof: proof.optional(),
+        ...evidence,
       }),
       {
         description: "What the call returns when the resource doesn't exist.",
@@ -1254,11 +1401,7 @@ const call = withRules(
         "Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`.",
       )
       .optional(),
-    proof: proof
-      .describe(
-        "Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `inputChoices`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.",
-      )
-      .optional(),
+    ...evidence,
     notes: z.array(note).describe("Other behaviours of the call.").optional(),
   }),
   { id: "call", description: "A call to the provider's API." },
@@ -1276,7 +1419,21 @@ const call = withRules(
 /** How a resource is managed through its provider's API. */
 export const blueprint = z
   .strictObject({
+    ...evidence,
     $schema: z.string().optional(),
+    sources: nonEmpty(source)
+      .describe(
+        "Group source locations by URL and basis. Cite locations by ID on each claim.",
+      )
+      .optional(),
+    tests: withRules(
+      dictionary(testId, test),
+      {
+        description:
+          "Tests cited by ID in this blueprint. Reuse the ID wherever the same test supports another claim.",
+      },
+      [{ minProperties: 1, description: "Include at least one test." }],
+    ).optional(),
     id: resourceId.describe("The resource's identifier in this repository."),
     version: z
       .string()
@@ -1296,6 +1453,7 @@ export const blueprint = z
       .string()
       .describe("Short description of what the resource does."),
     identity: z.strictObject({
+      ...evidence,
       fields: nonEmpty(fieldPath).describe(
         "Fields whose combined values uniquely identify a resource.",
       ),
@@ -1327,7 +1485,7 @@ export const blueprint = z
               "Observed behaviour of the lookup name or title on create, not an exhaustive equivalence rule.",
             )
             .optional(),
-          proof,
+          ...supportedEvidence,
         }),
       )
         .describe(
@@ -1347,7 +1505,7 @@ export const blueprint = z
               "Error returned when creating a resource during the reuse delay.",
             )
             .optional(),
-          proof: proof.optional(),
+          ...evidence,
         })
         .describe(
           "How long after deletion before the same identifier can be reused.",
@@ -1395,6 +1553,77 @@ export const blueprint = z
     limits: z
       .array(limit)
       .describe("Provider limits that apply to the resource or its calls."),
+  })
+  .superRefine((bp, ctx) => {
+    const locations = new Set<string>();
+    for (const [index, source] of (bp.sources ?? []).entries()) {
+      for (const id of Object.keys(source.locations)) {
+        if (locations.has(id))
+          ctx.addIssue({
+            code: "custom",
+            path: ["sources", index, "locations", id],
+            message: "Duplicate source ID: " + id,
+          });
+        locations.add(id);
+      }
+    }
+
+    function visit(value: unknown, path: (string | number)[]) {
+      if (!value || typeof value !== "object") return;
+      if (Array.isArray(value)) {
+        value.forEach((item, i) => visit(item, [...path, i]));
+        return;
+      }
+      const { claims, conflicts, ...children } = value as {
+        claims?: Record<string, z.infer<typeof claim>>;
+        conflicts?: z.infer<typeof conflict>[];
+      };
+      for (const [name, c] of Object.entries(claims ?? {})) {
+        for (const category of ["provider", "thirdParty", "tests"] as const) {
+          c[category]?.forEach((id, index) => {
+            const found =
+              category === "tests"
+                ? Object.hasOwn(bp.tests ?? {}, id)
+                : locations.has(id);
+            if (!found)
+              ctx.addIssue({
+                code: "custom",
+                path: [...path, "claims", name, category, index],
+                message: "Unknown citation ID: " + id,
+              });
+          });
+        }
+      }
+      const seen = new Set<string>();
+      conflicts?.forEach(({ between }, index) => {
+        const at = [...path, "conflicts", index, "between"];
+        between.forEach((key, i) => {
+          if (!Object.hasOwn(claims ?? {}, key))
+            ctx.addIssue({
+              code: "custom",
+              path: [...at, i],
+              message: "Unknown claim: " + key,
+            });
+        });
+        if (between[0] === between[1])
+          ctx.addIssue({
+            code: "custom",
+            path: at,
+            message: "A claim cannot conflict with itself.",
+          });
+        const pair = JSON.stringify([...between].sort());
+        if (seen.has(pair))
+          ctx.addIssue({
+            code: "custom",
+            path: at,
+            message: "This pair of claims already has a conflict.",
+          });
+        seen.add(pair);
+      });
+      for (const [key, child] of Object.entries(children))
+        visit(child, [...path, key]);
+    }
+    visit(bp, []);
   })
   .meta({
     title: "Blueprint",

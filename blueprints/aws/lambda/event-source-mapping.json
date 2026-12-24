@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/lambda/event-source-mapping",
-  "version": "2.3.0",
+  "version": "2.3.2",
   "provider": "AWS",
   "service": "Lambda",
   "name": "EventSourceMapping",
@@ -13,33 +13,29 @@
       {
         "behaviour": "Lambda assigns the UUID. A program can't choose it, so to find a mapping that it created before, it lists the mappings of the function or of the event source.",
         "status": "verified",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateEventSourceMapping.html",
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-list.test.ts",
-              "name": "ListEventSourceMappings finds a function's mappings by FunctionName and a queue's by EventSourceArn, as GetEventSourceMapping reads them, and MaxItems 1 pages with NextMarker",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "CreateEventSourceMapping answers the mapping's identifier as UUID.",
+            "provider": ["S1"]
+          },
+          "assigned": {
+            "statement": "CreateEventSourceMapping of an SQS queue answered a UUID that Lambda assigned.",
+            "tests": ["T1"]
+          },
+          "listed": {
+            "statement": "ListEventSourceMappings found a function's mappings by FunctionName and a queue's by EventSourceArn.",
+            "tests": ["T2"]
+          }
         }
       },
       {
         "behaviour": "An SQS queue has at most one mapping to each function. CreateEventSourceMapping of a second is refused with `ResourceConflictException`, whose message gives the existing mapping's UUID and the function's name, also when the request gave its ARN.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-              "name": "CreateEventSourceMapping of a queue and function that already have a mapping is refused with ResourceConflictException, which names the mapping's UUID, and a second function can have a mapping of the same queue",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "duplicate": {
+            "statement": "CreateEventSourceMapping of a queue and function that already had a mapping failed with ResourceConflictException, which named the UUID and the function's name, also for a request with the function's ARN.",
+            "tests": ["T3"]
+          }
         }
       }
     ]
@@ -63,33 +59,39 @@
       "role": "output",
       "immutable": {
         "note": "UpdateEventSourceMapping keeps it, also when it moves the mapping to another function.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/immutable.test.ts",
-              "name": "UUID and EventSourceMappingArn stay the same when UpdateEventSourceMapping changes the mapping's settings and moves it to another function",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "immutable": {
+            "statement": "The UUID stayed the same when UpdateEventSourceMapping changed the mapping's settings and moved it to another function.",
+            "tests": ["T4"]
+          }
         }
       },
       "requiredBy": [
         {
           "call": "GetEventSourceMapping",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          "claims": {
+            "required": {
+              "statement": "GetEventSourceMapping requires UUID.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "UpdateEventSourceMapping",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          "claims": {
+            "required": {
+              "statement": "UpdateEventSourceMapping requires UUID.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "DeleteEventSourceMapping",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          "claims": {
+            "required": {
+              "statement": "DeleteEventSourceMapping requires UUID.",
+              "provider": ["S4"]
+            }
           }
         }
       ],
@@ -104,14 +106,11 @@
         {
           "behaviour": "GetEventSourceMapping of 36 characters that aren't a UUID answers `ResourceNotFoundException`, as for a UUID that no mapping has.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
-                "name": "GetEventSourceMapping of 36 characters that aren't a UUID answers ResourceNotFoundException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "notFound": {
+              "statement": "GetEventSourceMapping of 36 characters that aren't a UUID failed with ResourceNotFoundException.",
+              "tests": ["T5"]
+            }
           }
         }
       ],
@@ -128,14 +127,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{value}' at 'uUID' failed to satisfy constraint: Member must have length greater than or equal to 36"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
-                "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID shorter than 36 characters answer ValidationException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "short": {
+              "statement": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID shorter than 36 characters failed with ValidationException.",
+              "tests": ["T6"]
+            }
           }
         }
       ]
@@ -149,8 +145,11 @@
       "requiredBy": [
         {
           "call": "CreateEventSourceMapping",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          "claims": {
+            "required": {
+              "statement": "CreateEventSourceMapping requires FunctionName.",
+              "provider": ["S5"]
+            }
           }
         }
       ],
@@ -158,41 +157,32 @@
       "updatedBy": ["UpdateEventSourceMapping"],
       "neverReturned": {
         "note": "The answers give the function's ARN as `FunctionArn`.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/never-returned.test.ts",
-              "name": "the answers of every call of a mapping give the FunctionArn, and leave out the FunctionName, Enabled and Tags of the request",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "neverReturned": {
+            "statement": "No answer of a mapping's calls had a FunctionName property; each gave the FunctionArn.",
+            "tests": ["T7"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "UpdateEventSourceMapping with another FunctionName moves the mapping to that function: `FunctionArn` changes, and listing by the old function no longer finds it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-                "name": "UpdateEventSourceMapping sets and unsets BatchSize, MaximumBatchingWindowInSeconds, ScalingConfig, FilterCriteria and FunctionResponseTypes, and moves the mapping to another function",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "moved": {
+              "statement": "UpdateEventSourceMapping with another FunctionName changed FunctionArn, and listing by the old function no longer found the mapping.",
+              "tests": ["T8"]
+            }
           }
         },
         {
           "behaviour": "For some seconds after the function's execution role is given the polling permissions, CreateEventSourceMapping is still refused with `The function execution role does not have permissions to call ReceiveMessage on SQS`. A program that has just changed the role retries with backoff: in the test the refusal cleared after about 15 seconds, and the retry created the mapping.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-permission-propagation.test.ts",
-                "name": "CreateEventSourceMapping's refusal of a function whose role can't receive the queue's messages clears once the role is given the polling permissions: a retry with backoff creates the mapping",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
+          "claims": {
+            "propagation": {
+              "statement": "CreateEventSourceMapping succeeded on a retry with backoff after the function's role was given the polling permissions.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -206,48 +196,37 @@
             "kind": "invalid input",
             "message": "Function does not exist"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-                "name": "CreateEventSourceMapping refuses a function or a queue that doesn't exist with InvalidParameterValueException",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-update-errors.test.ts",
-                "name": "UpdateEventSourceMapping refuses a function that doesn't exist with InvalidParameterValueException 400 'Function does not exist', and the mapping keeps its function",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "create": {
+              "statement": "CreateEventSourceMapping with a function that didn't exist failed with InvalidParameterValueException `Function does not exist`.",
+              "tests": ["T10"]
+            },
+            "update": {
+              "statement": "UpdateEventSourceMapping with a function that didn't exist answered `Function does not exist`, and the mapping kept its function.",
+              "tests": ["T11"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-                  "name": "CreateEventSourceMapping refuses a function or a queue that doesn't exist with InvalidParameterValueException",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-update-errors.test.ts",
-                  "name": "UpdateEventSourceMapping refuses a function that doesn't exist with InvalidParameterValueException 400 'Function does not exist', and the mapping keeps its function",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping refused a function that didn't exist.",
+                "tests": ["T10"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping refused a function that didn't exist.",
+                "tests": ["T11"]
+              }
             }
           }
         },
         "whenDeleted": {
           "behaviour": "Deleting the function leaves the mapping. It stays Enabled, with `StateTransitionReason` `USER_INITIATED`, and Get and List, by the queue or by the deleted function's name, still read it, until the program deletes it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-                "name": "Deleting the function leaves its Enabled mapping, which Get, and List by the queue or by the deleted function's name, still read, Enabled",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "left": {
+              "statement": "Deleting the function left its Enabled mapping, which Get and List, by the queue or the deleted function's name, still read.",
+              "tests": ["T12"]
+            }
           }
         }
       },
@@ -259,14 +238,11 @@
             "kind": "invalid input",
             "message": "The function execution role does not have permissions to call ReceiveMessage on SQS"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-                "name": "CreateEventSourceMapping refuses a function whose role can't receive the queue's messages with InvalidParameterValueException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping refused a function whose role couldn't receive the queue's messages with InvalidParameterValueException.",
+              "tests": ["T13"]
+            }
           }
         }
       ]
@@ -288,14 +264,11 @@
         {
           "behaviour": "The function's unqualified ARN, also when the request gave its name.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "unqualified": {
+              "statement": "CreateEventSourceMapping given a function's name answered its unqualified ARN as FunctionArn.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -309,33 +282,26 @@
       "updatedBy": ["UpdateEventSourceMapping"],
       "neverReturned": {
         "note": "`State` shows whether the mapping is active.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/never-returned.test.ts",
-              "name": "the answers of every call of a mapping give the FunctionArn, and leave out the FunctionName, Enabled and Tags of the request",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "neverReturned": {
+            "statement": "No answer of a mapping's calls had an Enabled property.",
+            "tests": ["T7"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "No call returns `Enabled`. `State` shows it: `Enabled` or `Disabled`, and `Enabling` or `Disabling` while it changes.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-                "name": "CreateEventSourceMapping with Enabled false answers State Disabled at once, without Creating, and an update of a Disabled mapping applies at once without a transition",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-                "name": "UpdateEventSourceMapping Enabled true goes Enabling then Enabled, Enabled false goes Disabling then Disabled, and an update while Enabling or Disabling is refused with ResourceInUseException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "disabled": {
+              "statement": "CreateEventSourceMapping with Enabled false answered State Disabled.",
+              "tests": ["T14"]
+            },
+            "toggled": {
+              "statement": "UpdateEventSourceMapping of Enabled moved the State through Enabling to Enabled, or through Disabling to Disabled.",
+              "tests": ["T15"]
+            }
           }
         }
       ]
@@ -358,23 +324,26 @@
       "notes": [
         {
           "behaviour": "Required for Kinesis, DynamoDB and Amazon MSK sources.",
-          "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateEventSourceMapping.html"
+          "status": "assumed",
+          "claims": {
+            "documented": {
+              "statement": "StartingPosition is required for Kinesis and DynamoDB stream event sources.",
+              "provider": ["S6"]
+            },
+            "msk": {
+              "statement": "StartingPosition is required for Amazon MSK event sources."
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A mapping of an SQS queue had no StartingPosition.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -386,14 +355,11 @@
             "kind": "invalid input",
             "message": "StartingPosition is not valid for SQS event sources."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping of an SQS queue with StartingPosition failed with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           }
         }
       ]
@@ -416,16 +382,22 @@
         {
           "behaviour": "It can't be in the future.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateEventSourceMapping.html"
+          "claims": {
+            "documented": {
+              "statement": "StartingPositionTimestamp cannot be in the future.",
+              "provider": ["S7"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "omitted": true,
         "note": "StartingPosition isn't AT_TIMESTAMP.",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateEventSourceMapping.html"
+        "claims": {
+          "documented": {
+            "statement": "StartingPositionTimestamp is the time to start reading from, with StartingPosition AT_TIMESTAMP.",
+            "provider": ["S7"]
+          }
         }
       },
       "rejectedInputs": [
@@ -437,14 +409,11 @@
             "kind": "invalid input",
             "message": "Timestamp is not valid for SQS event sources."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-starting-position-timestamp.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPositionTimestamp, a Date, with 'Timestamp is not valid for SQS event sources.', and makes no mapping",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping of an SQS queue with StartingPositionTimestamp failed with `Timestamp is not valid for SQS event sources.`",
+              "tests": ["T17"]
+            }
           }
         }
       ]
@@ -468,28 +437,26 @@
         {
           "behaviour": "UpdateEventSourceMapping checks the window only when it sends BatchSize. An update that sends only `MaximumBatchingWindowInSeconds` 0 is accepted on a mapping whose BatchSize is over 10, which leaves a state that CreateEventSourceMapping refuses, and an update that then sends the same BatchSize is refused.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                "name": "UpdateEventSourceMapping refuses a BatchSize over 10 when the mapping's window is 0, but takes a window of 0 for a mapping whose BatchSize is over 10",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "sentOnly": {
+              "statement": "UpdateEventSourceMapping accepted a window of 0, sent without BatchSize, for a mapping whose BatchSize was over 10.",
+              "tests": ["T18"]
+            },
+            "resent": {
+              "statement": "UpdateEventSourceMapping then refused the same BatchSize sent again.",
+              "tests": ["T18"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "value": "10",
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "default": {
+            "statement": "CreateEventSourceMapping of an SQS queue without BatchSize answered BatchSize 10.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -500,14 +467,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{value}' at 'batchSize' failed to satisfy constraint: Member must have value less than or equal to 10000"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                "name": "CreateEventSourceMapping refuses a BatchSize of 10001 or 0, a MaximumBatchingWindowInSeconds of 301 and a MaximumConcurrency of 1 or 1001 with ValidationException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping refused a BatchSize of 10001 or 0 with ValidationException.",
+              "tests": ["T19"]
+            }
           }
         },
         {
@@ -515,14 +479,11 @@
           "when": {
             "field": "MaximumBatchingWindowInSeconds",
             "is": ["0"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses a BatchSize over 10 without a MaximumBatchingWindowInSeconds, or with a window of 0, and takes 10000 with a window",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "window": {
+                "statement": "CreateEventSourceMapping accepted a BatchSize of 10000 with a window of 1 second.",
+                "tests": ["T20"]
+              }
             }
           },
           "error": {
@@ -530,34 +491,26 @@
             "kind": "invalid input",
             "message": "Maximum batch window in seconds must be greater than 0 if maximum batch size is greater than 10"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses a BatchSize over 10 without a MaximumBatchingWindowInSeconds, or with a window of 0, and takes 10000 with a window",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                "name": "UpdateEventSourceMapping refuses a BatchSize over 10 when the mapping's window is 0, but takes a window of 0 for a mapping whose BatchSize is over 10",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "create": {
+              "statement": "CreateEventSourceMapping of an SQS queue refused a BatchSize over 10 without a window, or with a window of 0.",
+              "tests": ["T20"]
+            },
+            "update": {
+              "statement": "UpdateEventSourceMapping refused a BatchSize over 10 for a mapping whose window was 0.",
+              "tests": ["T18"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses a BatchSize over 10 without a MaximumBatchingWindowInSeconds, or with a window of 0, and takes 10000 with a window",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                  "name": "UpdateEventSourceMapping refuses a BatchSize over 10 when the mapping's window is 0, but takes a window of 0 for a mapping whose BatchSize is over 10",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping refused a BatchSize over 10 without a window.",
+                "tests": ["T20"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping refused a BatchSize over 10 when the window was 0.",
+                "tests": ["T18"]
+              }
             }
           }
         }
@@ -582,14 +535,11 @@
       "readWhenNeverSet": {
         "value": "0",
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "default": {
+            "statement": "CreateEventSourceMapping of an SQS queue without MaximumBatchingWindowInSeconds answered 0.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -600,14 +550,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{value}' at 'maximumBatchingWindowInSeconds' failed to satisfy constraint: Member must have value less than or equal to 300"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                "name": "CreateEventSourceMapping refuses a BatchSize of 10001 or 0, a MaximumBatchingWindowInSeconds of 301 and a MaximumConcurrency of 1 or 1001 with ValidationException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping refused a MaximumBatchingWindowInSeconds of 301 with ValidationException.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -631,14 +578,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without ParallelizationFactor, had no ParallelizationFactor.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -649,24 +593,22 @@
             "kind": "invalid input",
             "message": "Unsupported ParallelizationFactor parameter for given event source mapping type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping and UpdateEventSourceMapping of an SQS mapping refused ParallelizationFactor with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping of an SQS queue refused ParallelizationFactor.",
+                "tests": ["T16"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping of an SQS mapping refused ParallelizationFactor.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -691,8 +633,11 @@
         {
           "behaviour": "The field also takes the ARN of a Kinesis stream, a DynamoDB stream, an Amazon MSK cluster, an Amazon MQ broker or a DocumentDB change stream. Only SQS queues were tested.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateEventSourceMapping.html"
+          "claims": {
+            "documented": {
+              "statement": "EventSourceArn takes the ARN of a Kinesis stream, DynamoDB stream, SQS queue, MSK cluster, Amazon MQ broker or DocumentDB change stream.",
+              "provider": ["S8"]
+            }
           }
         }
       ],
@@ -706,38 +651,33 @@
             "kind": "invalid input",
             "message": "Error occurred while ReceiveMessage. SQS Error Code: AWS.SimpleQueueService.NonExistentQueue. SQS Error Message: The specified queue does not exist."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-                "name": "CreateEventSourceMapping refuses a function or a queue that doesn't exist with InvalidParameterValueException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping with the ARN of a queue that didn't exist failed with InvalidParameterValueException.",
+              "tests": ["T10"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-                  "name": "CreateEventSourceMapping refuses a function or a queue that doesn't exist with InvalidParameterValueException",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping refused a queue that didn't exist.",
+                "tests": ["T10"]
+              }
             }
           }
         },
         "whenDeleted": {
           "behaviour": "Deleting the queue leaves the mapping unchanged: for at least five minutes it stays Enabled, with `StateTransitionReason` `USER_INITIATED` and no `LastProcessingResult`, and Get and List by the queue's ARN still read it. It still takes UpdateEventSourceMapping and DeleteEventSourceMapping.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-queue-deleted.test.ts",
-                "name": "Deleting the queue leaves its Enabled mapping unchanged for five minutes, which Get and List by the queue's ARN still read, and which takes an update and a delete",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "unchanged": {
+              "statement": "Deleting the queue left its Enabled mapping unchanged for five minutes.",
+              "tests": ["T21"]
+            },
+            "usable": {
+              "statement": "The mapping of a deleted queue was still read and listed, and took an update and a delete.",
+              "tests": ["T21"]
+            }
           }
         }
       }
@@ -797,41 +737,36 @@
         {
           "behaviour": "A pattern reads back as it was sent. `{\"Filters\": []}` removes it too.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-                "name": "UpdateEventSourceMapping sets and unsets BatchSize, MaximumBatchingWindowInSeconds, ScalingConfig, FilterCriteria and FunctionResponseTypes, and moves the mapping to another function",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "asSent": {
+              "statement": "A FilterCriteria pattern read back as it was sent.",
+              "tests": ["T8"]
+            },
+            "emptyFilters": {
+              "statement": "An update with FilterCriteria of no Filters removed the FilterCriteria.",
+              "tests": ["T8"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without FilterCriteria, had no FilterCriteria.",
+            "tests": ["T1"]
+          }
         }
       },
       "clearedBy": ["UpdateEventSourceMapping"],
       "clearRequest": {
         "value": "{}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-              "name": "UpdateEventSourceMapping sets and unsets BatchSize, MaximumBatchingWindowInSeconds, ScalingConfig, FilterCriteria and FunctionResponseTypes, and moves the mapping to another function",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "cleared": {
+            "statement": "An update with an empty FilterCriteria removed it.",
+            "tests": ["T8"]
+          }
         }
       }
     },
@@ -883,14 +818,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without FilterCriteriaError, had no FilterCriteriaError.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -913,28 +845,22 @@
         {
           "behaviour": "With a customer managed key, the read shows the key's ARN and the filter criteria as sent.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-tags-metrics.test.ts",
-                "name": "KMSKeyArn with FilterCriteria encrypts the filter with a customer managed key: the mapping reads the key's ARN and the filter",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "read": {
+              "statement": "With a customer managed KMSKeyArn, GetEventSourceMapping read the key's ARN and the filter criteria as sent.",
+              "tests": ["T22"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without KMSKeyArn, had no KMSKeyArn.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -976,41 +902,32 @@
         {
           "behaviour": "`{\"Metrics\": []}` reads back as `{\"Metrics\": []}`; it doesn't remove the configuration.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-tags-metrics.test.ts",
-                "name": "MetricsConfig EventCount is set on create and read back, an update with an empty Metrics list reads as an empty list, and an empty MetricsConfig unsets it",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "emptyList": {
+              "statement": "An update with MetricsConfig of an empty Metrics list read back as an empty list.",
+              "tests": ["T23"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without MetricsConfig, had no MetricsConfig.",
+            "tests": ["T1"]
+          }
         }
       },
       "clearedBy": ["UpdateEventSourceMapping"],
       "clearRequest": {
         "value": "{}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-tags-metrics.test.ts",
-              "name": "MetricsConfig EventCount is set on create and read back, an update with an empty Metrics list reads as an empty list, and an empty MetricsConfig unsets it",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "cleared": {
+            "statement": "An update with an empty MetricsConfig removed it.",
+            "tests": ["T23"]
+          }
         }
       }
     },
@@ -1051,14 +968,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without LoggingConfig, had no LoggingConfig.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1069,24 +983,22 @@
             "kind": "invalid input",
             "message": "Unsupported LoggingConfig parameter for given event source mapping type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping and UpdateEventSourceMapping of an SQS mapping refused LoggingConfig with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping of an SQS queue refused LoggingConfig.",
+                "tests": ["T16"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping of an SQS mapping refused LoggingConfig.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -1121,14 +1033,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value '{value}' at 'scalingConfig.maximumConcurrency' failed to satisfy constraint: Member must have value greater than or equal to 2"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                    "name": "CreateEventSourceMapping refuses a BatchSize of 10001 or 0, a MaximumBatchingWindowInSeconds of 301 and a MaximumConcurrency of 1 or 1001 with ValidationException",
-                    "verifiedAt": "2026-12-09"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "CreateEventSourceMapping refused a ScalingConfig.MaximumConcurrency of 1 or 1001 with ValidationException.",
+                  "tests": ["T19"]
+                }
               }
             }
           ]
@@ -1147,27 +1056,21 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without ScalingConfig, had no ScalingConfig.",
+            "tests": ["T1"]
+          }
         }
       },
       "clearedBy": ["UpdateEventSourceMapping"],
       "clearRequest": {
         "value": "{}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-              "name": "UpdateEventSourceMapping sets and unsets BatchSize, MaximumBatchingWindowInSeconds, ScalingConfig, FilterCriteria and FunctionResponseTypes, and moves the mapping to another function",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "cleared": {
+            "statement": "An update with an empty ScalingConfig removed it.",
+            "tests": ["T8"]
+          }
         }
       },
       "notes": []
@@ -1188,14 +1091,11 @@
         {
           "behaviour": "A State change after create doesn't change it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "unchanged": {
+              "statement": "LastModified stayed the time of the create when the State became Enabled.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -1216,14 +1116,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without LastProcessingResult, had no LastProcessingResult.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -1243,29 +1140,23 @@
         {
           "behaviour": "A new mapping is `Creating` and becomes `Enabled` within two minutes. An update moves an Enabled mapping to `Updating` and back to `Enabled`, and is applied at once to a Disabled one, which stays `Disabled`. `Enabled` true moves a Disabled mapping through `Enabling`, and false an Enabled one through `Disabling`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-                "name": "UpdateEventSourceMapping of an Enabled SQS mapping answers State Updating, keeps the fields it omits, and the State becomes Enabled",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-                "name": "CreateEventSourceMapping with Enabled false answers State Disabled at once, without Creating, and an update of a Disabled mapping applies at once without a transition",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-                "name": "UpdateEventSourceMapping Enabled true goes Enabling then Enabled, Enabled false goes Disabling then Disabled, and an update while Enabling or Disabling is refused with ResourceInUseException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "create": {
+              "statement": "A new mapping was Creating and became Enabled within two minutes.",
+              "tests": ["T1"]
+            },
+            "update": {
+              "statement": "An update moved an Enabled mapping to Updating and back to Enabled.",
+              "tests": ["T24"]
+            },
+            "disabled": {
+              "statement": "An update of a Disabled mapping applied at once, and the State stayed Disabled.",
+              "tests": ["T14"]
+            },
+            "toggle": {
+              "statement": "Enabled true moved a mapping through Enabling, and Enabled false through Disabling.",
+              "tests": ["T15"]
+            }
           }
         }
       ],
@@ -1281,34 +1172,27 @@
       "blocksCalls": {
         "values": ["Creating", "Enabling", "Disabling", "Updating", "Deleting"],
         "calls": ["UpdateEventSourceMapping", "DeleteEventSourceMapping"],
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-delete-transition.test.ts",
-              "name": "DeleteEventSourceMapping of a mapping that is Creating or Updating is refused with ResourceInUseException 400 'Cannot delete the event source mapping because it is in use.', and the mapping keeps its State",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-delete-transition.test.ts",
-              "name": "DeleteEventSourceMapping of a mapping that is Enabling or Disabling is refused with ResourceInUseException 400 'Cannot delete the event source mapping because it is in use.', and the mapping keeps its State",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-              "name": "UpdateEventSourceMapping Enabled true goes Enabling then Enabled, Enabled false goes Disabling then Disabled, and an update while Enabling or Disabling is refused with ResourceInUseException",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-              "name": "DeleteEventSourceMapping answers the mapping in State Deleting, which Get and List read until it is gone, and a second delete or an update while Deleting is refused with ResourceInUseException",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "delCreate": {
+            "statement": "DeleteEventSourceMapping of a mapping that was Creating or Updating was refused.",
+            "tests": ["T25"]
+          },
+          "delToggle": {
+            "statement": "DeleteEventSourceMapping of a mapping that was Enabling or Disabling was refused.",
+            "tests": ["T26"]
+          },
+          "updCreate": {
+            "statement": "UpdateEventSourceMapping of a mapping that was Creating was refused.",
+            "tests": ["T1"]
+          },
+          "updToggle": {
+            "statement": "UpdateEventSourceMapping of a mapping that was Enabling or Disabling was refused.",
+            "tests": ["T15"]
+          },
+          "deleting": {
+            "statement": "UpdateEventSourceMapping and DeleteEventSourceMapping of a mapping that was Deleting were refused.",
+            "tests": ["T27"]
+          }
         }
       }
     },
@@ -1327,14 +1211,11 @@
       "notes": [],
       "readWhenNeverSet": {
         "value": "USER_INITIATED",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "initial": {
+            "statement": "A new mapping's StateTransitionReason was USER_INITIATED.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -1428,14 +1309,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without DestinationConfig, had no DestinationConfig.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1446,24 +1324,22 @@
             "kind": "invalid input",
             "message": "Unsupported DestinationConfig parameter for given event source mapping type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping and UpdateEventSourceMapping of an SQS mapping refused DestinationConfig with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping of an SQS queue refused DestinationConfig.",
+                "tests": ["T16"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping of an SQS mapping refused DestinationConfig.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -1488,14 +1364,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without Topics, had no Topics.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1506,24 +1379,18 @@
             "kind": "invalid input",
             "message": "Unsupported Topics parameter for given event source mapping type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping of an SQS queue with Topics failed with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping of an SQS queue refused Topics.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -1548,28 +1415,26 @@
         {
           "behaviour": "For an SQS queue, CreateEventSourceMapping accepts `Queues`, which the docs give for Amazon MQ only, and the mapping doesn't have it: no answer returns it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue takes Queues, the Amazon MQ field, and the mapping doesn't have it",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Queues is the name of the Amazon MQ broker destination queue to consume.",
+              "provider": ["S9"]
+            },
+            "accepted": {
+              "statement": "CreateEventSourceMapping of an SQS queue accepted Queues, and no read of the mapping had it.",
+              "tests": ["T28"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without Queues, had no Queues.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -1643,14 +1508,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without SourceAccessConfigurations, had no SourceAccessConfigurations.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -1673,14 +1535,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without MaximumRecordAgeInSeconds, had no MaximumRecordAgeInSeconds.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1691,24 +1550,22 @@
             "kind": "invalid input",
             "message": "Unsupported MaximumRecordAgeInSeconds parameter for given event source mapping type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping and UpdateEventSourceMapping of an SQS mapping refused MaximumRecordAgeInSeconds with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping of an SQS queue refused MaximumRecordAgeInSeconds.",
+                "tests": ["T16"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping of an SQS mapping refused MaximumRecordAgeInSeconds.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -1732,14 +1589,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without BisectBatchOnFunctionError, had no BisectBatchOnFunctionError.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1750,24 +1604,22 @@
             "kind": "invalid input",
             "message": "Unsupported BisectBatchOnFunctionError parameter for given event source mapping type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping and UpdateEventSourceMapping of an SQS mapping refused BisectBatchOnFunctionError with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping of an SQS queue refused BisectBatchOnFunctionError.",
+                "tests": ["T16"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping of an SQS mapping refused BisectBatchOnFunctionError.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -1792,14 +1644,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without MaximumRetryAttempts, had no MaximumRetryAttempts.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1810,24 +1659,22 @@
             "kind": "invalid input",
             "message": "Unsupported MaximumRetryAttempts parameter for given event source mapping type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping and UpdateEventSourceMapping of an SQS mapping refused MaximumRetryAttempts with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping of an SQS queue refused MaximumRetryAttempts.",
+                "tests": ["T16"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping of an SQS mapping refused MaximumRetryAttempts.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -1852,14 +1699,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without TumblingWindowInSeconds, had no TumblingWindowInSeconds.",
+            "tests": ["T1"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1870,24 +1714,22 @@
             "kind": "invalid input",
             "message": "Unsupported TumblingWindowInSeconds parameter for given event source mapping type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateEventSourceMapping and UpdateEventSourceMapping of an SQS mapping refused TumblingWindowInSeconds with InvalidParameterValueException.",
+              "tests": ["T16"]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "create": {
+                "statement": "CreateEventSourceMapping of an SQS queue refused TumblingWindowInSeconds.",
+                "tests": ["T16"]
+              },
+              "update": {
+                "statement": "UpdateEventSourceMapping of an SQS mapping refused TumblingWindowInSeconds.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -1911,27 +1753,21 @@
       ],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "default": {
+            "statement": "CreateEventSourceMapping of an SQS queue without FunctionResponseTypes answered an empty list.",
+            "tests": ["T1"]
+          }
         }
       },
       "clearedBy": ["UpdateEventSourceMapping"],
       "clearRequest": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-              "name": "UpdateEventSourceMapping sets and unsets BatchSize, MaximumBatchingWindowInSeconds, ScalingConfig, FilterCriteria and FunctionResponseTypes, and moves the mapping to another function",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "cleared": {
+            "statement": "An update with an empty FunctionResponseTypes list removed the response types.",
+            "tests": ["T8"]
+          }
         }
       },
       "notes": []
@@ -2117,14 +1953,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without AmazonManagedKafkaEventSourceConfig, had no AmazonManagedKafkaEventSourceConfig.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -2326,14 +2159,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without SelfManagedKafkaEventSourceConfig, had no SelfManagedKafkaEventSourceConfig.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -2408,14 +2238,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without DocumentDBEventSourceConfig, had no DocumentDBEventSourceConfig.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -2427,14 +2254,11 @@
       "role": "output",
       "immutable": {
         "note": "UpdateEventSourceMapping keeps it, also when it moves the mapping to another function.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/immutable.test.ts",
-              "name": "UUID and EventSourceMappingArn stay the same when UpdateEventSourceMapping changes the mapping's settings and moves it to another function",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "immutable": {
+            "statement": "EventSourceMappingArn stayed the same when UpdateEventSourceMapping changed the mapping's settings and moved it to another function.",
+            "tests": ["T4"]
+          }
         }
       },
       "returnedBy": [
@@ -2448,14 +2272,11 @@
         {
           "behaviour": "`arn:aws:lambda:{region}:{account}:event-source-mapping:{UUID}`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "format": {
+              "statement": "A new mapping's EventSourceMappingArn was `arn:aws:lambda:{region}:{account}:event-source-mapping:{UUID}`.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -2531,14 +2352,11 @@
       "readWhenNeverSet": {
         "omitted": true,
         "note": "For an SQS queue.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A new mapping of an SQS queue, created without ProvisionedPollerConfig, had no ProvisionedPollerConfig.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -2552,14 +2370,11 @@
         {
           "behaviour": "No answer of the mapping's calls returns the tags. ListTags, with the EventSourceMappingArn, reads them, and TagResource and UntagResource change them. Those calls are in the aws/lambda/function blueprint, since a call can be in one blueprint of a service only.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-tags-metrics.test.ts",
-                "name": "Tags on CreateEventSourceMapping aren't in the answer or GetEventSourceMapping, and ListTags of the EventSourceMappingArn reads them",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "listTags": {
+              "statement": "Tags sent on CreateEventSourceMapping weren't in its answer or GetEventSourceMapping's, and ListTags of the EventSourceMappingArn read them.",
+              "tests": ["T29"]
+            }
           }
         }
       ]
@@ -2831,20 +2646,19 @@
         }
       ],
       "permission": "lambda:CreateEventSourceMapping; lambda:TagResource with Tags",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateEventSourceMapping.html",
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-            "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-            "name": "CreateEventSourceMapping with Enabled false answers State Disabled at once, without Creating, and an update of a Disabled mapping applies at once without a transition",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "CreateEventSourceMapping creates a mapping between an event source and a Lambda function.",
+          "provider": ["S10"]
+        },
+        "enabled": {
+          "statement": "CreateEventSourceMapping of an SQS queue answered State Creating with the defaults.",
+          "tests": ["T1"]
+        },
+        "disabled": {
+          "statement": "CreateEventSourceMapping with Enabled false answered State Disabled at once.",
+          "tests": ["T14"]
+        }
       }
     },
     {
@@ -2998,15 +2812,15 @@
         }
       ],
       "permission": "lambda:GetEventSourceMapping",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_GetEventSourceMapping.html",
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-            "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "GetEventSourceMapping returns details about an event source mapping.",
+          "provider": ["S11"]
+        },
+        "same": {
+          "statement": "GetEventSourceMapping read a new mapping as CreateEventSourceMapping answered it.",
+          "tests": ["T1"]
+        }
       },
       "notFound": {
         "error": {
@@ -3014,14 +2828,11 @@
           "kind": "not found",
           "message": "The resource you requested does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
-              "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID that no mapping has answer ResourceNotFoundException",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetEventSourceMapping of a UUID that no mapping had failed with ResourceNotFoundException.",
+            "tests": ["T30"]
+          }
         }
       }
     },
@@ -3260,20 +3071,19 @@
         }
       ],
       "permission": "lambda:UpdateEventSourceMapping",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_UpdateEventSourceMapping.html",
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-            "name": "UpdateEventSourceMapping of an Enabled SQS mapping answers State Updating, keeps the fields it omits, and the State becomes Enabled",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-            "name": "UpdateEventSourceMapping sets and unsets BatchSize, MaximumBatchingWindowInSeconds, ScalingConfig, FilterCriteria and FunctionResponseTypes, and moves the mapping to another function",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "UpdateEventSourceMapping changes the function that Lambda invokes, or pauses and resumes invocation.",
+          "provider": ["S12"]
+        },
+        "keeps": {
+          "statement": "UpdateEventSourceMapping kept the fields that it omitted.",
+          "tests": ["T24"]
+        },
+        "sets": {
+          "statement": "UpdateEventSourceMapping set and unset settings and moved the mapping to another function.",
+          "tests": ["T8"]
+        }
       },
       "onOmittedFields": "kept",
       "notFound": {
@@ -3282,14 +3092,11 @@
           "kind": "not found",
           "message": "The resource you requested does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
-              "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID that no mapping has answer ResourceNotFoundException",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "UpdateEventSourceMapping of a UUID that no mapping had failed with ResourceNotFoundException.",
+            "tests": ["T30"]
+          }
         }
       }
     },
@@ -3444,15 +3251,15 @@
         }
       ],
       "permission": "lambda:DeleteEventSourceMapping",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_DeleteEventSourceMapping.html",
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-            "name": "DeleteEventSourceMapping answers the mapping in State Deleting, which Get and List read until it is gone, and a second delete or an update while Deleting is refused with ResourceInUseException",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "A deleted mapping enters the Deleting state and might not be completely deleted for several seconds.",
+          "provider": ["S13"]
+        },
+        "answer": {
+          "statement": "DeleteEventSourceMapping answered the mapping in State Deleting.",
+          "tests": ["T27"]
+        }
       },
       "notFound": {
         "error": {
@@ -3460,28 +3267,22 @@
           "kind": "not found",
           "message": "The resource you requested does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
-              "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID that no mapping has answer ResourceNotFoundException",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "DeleteEventSourceMapping of a UUID that no mapping had failed with ResourceNotFoundException.",
+            "tests": ["T30"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "DeleteEventSourceMapping answers the mapping as it was, with `State` `Deleting`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-                "name": "DeleteEventSourceMapping answers the mapping in State Deleting, which Get and List read until it is gone, and a second delete or an update while Deleting is refused with ResourceInUseException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "answer": {
+              "statement": "DeleteEventSourceMapping answered the mapping as it was, with State Deleting and a new LastModified.",
+              "tests": ["T27"]
+            }
           }
         }
       ]
@@ -3656,33 +3457,29 @@
       ],
       "pageParameter": "Marker",
       "permission": "lambda:ListEventSourceMappings",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_ListEventSourceMappings.html",
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-list.test.ts",
-            "name": "ListEventSourceMappings finds a function's mappings by FunctionName and a queue's by EventSourceArn, as GetEventSourceMapping reads them, and MaxItems 1 pages with NextMarker",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "ListEventSourceMappings lists event source mappings, for a single event source when given EventSourceArn.",
+          "provider": ["S14"]
+        },
+        "pages": {
+          "statement": "ListEventSourceMappings with MaxItems 1 paged with NextMarker.",
+          "tests": ["T2"]
+        }
       },
       "notes": [
         {
           "behaviour": "FunctionName takes the function's name or ARN. Each entry is what GetEventSourceMapping reads. A mapping that is being deleted is listed, with `State` `Deleting`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-list.test.ts",
-                "name": "ListEventSourceMappings finds a function's mappings by FunctionName and a queue's by EventSourceArn, as GetEventSourceMapping reads them, and MaxItems 1 pages with NextMarker",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-                "name": "DeleteEventSourceMapping answers the mapping in State Deleting, which Get and List read until it is gone, and a second delete or an update while Deleting is refused with ResourceInUseException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "filter": {
+              "statement": "ListEventSourceMappings took the function's name or ARN as FunctionName, and listed what GetEventSourceMapping read.",
+              "tests": ["T2"]
+            },
+            "deleting": {
+              "statement": "ListEventSourceMappings listed a mapping that was being deleted, with State Deleting.",
+              "tests": ["T27"]
+            }
           }
         }
       ]
@@ -3698,40 +3495,37 @@
             "call": "GetEventSourceMapping",
             "field": "State",
             "succeedsWhen": ["Enabled", "Disabled"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-                  "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-                  "name": "CreateEventSourceMapping with Enabled false answers State Disabled at once, without Creating, and an update of a Disabled mapping applies at once without a transition",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "enabled": {
+                "statement": "GetEventSourceMapping showed the State of a new mapping go from Creating to Enabled.",
+                "tests": ["T1"]
+              },
+              "disabled": {
+                "statement": "A mapping created with Enabled false read Disabled at once.",
+                "tests": ["T14"]
+              }
             }
           }
         }
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GetEventSourceMapping read a new mapping at once.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": []
     },
     {
       "name": "read",
-      "steps": [{ "oneOfCalls": ["GetEventSourceMapping"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["GetEventSourceMapping"]
+        }
+      ],
       "notes": []
     },
     {
@@ -3743,19 +3537,15 @@
             "call": "GetEventSourceMapping",
             "field": "State",
             "succeedsWhen": ["Enabled", "Disabled"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-                  "name": "UpdateEventSourceMapping of an Enabled SQS mapping answers State Updating, keeps the fields it omits, and the State becomes Enabled",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-                  "name": "UpdateEventSourceMapping Enabled true goes Enabling then Enabled, Enabled false goes Disabling then Disabled, and an update while Enabling or Disabling is refused with ResourceInUseException",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "update": {
+                "statement": "GetEventSourceMapping showed an updated mapping go from Updating to Enabled.",
+                "tests": ["T24"]
+              },
+              "toggle": {
+                "statement": "GetEventSourceMapping showed Enabling then Enabled, and Disabling then Disabled.",
+                "tests": ["T15"]
+              }
             }
           }
         }
@@ -3763,44 +3553,45 @@
       "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
-              "name": "UpdateEventSourceMapping of an Enabled SQS mapping answers State Updating, keeps the fields it omits, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "UpdateEventSourceMapping answered State Updating, and polling GetEventSourceMapping saw Updating before Enabled.",
+            "tests": ["T24"]
+          }
         }
       }
     },
     {
       "name": "delete",
-      "steps": [{ "oneOfCalls": ["DeleteEventSourceMapping"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["DeleteEventSourceMapping"]
+        }
+      ],
       "notes": [
         {
           "behaviour": "Get and List read the mapping while it is `Deleting`, within two minutes, until Get answers `ResourceNotFoundException`. A Disabled mapping is gone within 10 seconds.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-                "name": "DeleteEventSourceMapping answers the mapping in State Deleting, which Get and List read until it is gone, and a second delete or an update while Deleting is refused with ResourceInUseException",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-                "name": "DeleteEventSourceMapping of a Disabled mapping answers State Deleting, and the mapping is gone within seconds",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "enabled": {
+              "statement": "A deleted Enabled mapping read Deleting until it was gone, within two minutes.",
+              "tests": ["T27"]
+            },
+            "disabled": {
+              "statement": "A deleted Disabled mapping was gone within 10 seconds.",
+              "tests": ["T31"]
+            }
           }
         }
       ]
     },
     {
       "name": "list",
-      "steps": [{ "oneOfCalls": ["ListEventSourceMappings"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["ListEventSourceMappings"]
+        }
+      ],
       "notes": []
     }
   ],
@@ -3810,44 +3601,38 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists InvalidParameterValueException for CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings.",
+            "provider": ["S15"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-            "name": "CreateEventSourceMapping refuses a function or a queue that doesn't exist with InvalidParameterValueException",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-            "name": "CreateEventSourceMapping refuses a function whose role can't receive the queue's messages with InvalidParameterValueException",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-            "name": "CreateEventSourceMapping of an SQS queue refuses a BatchSize over 10 without a MaximumBatchingWindowInSeconds, or with a window of 0, and takes 10000 with a window",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-            "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "CreateEventSourceMapping returned InvalidParameterValueException for a missing function or queue.",
+          "tests": ["T10"]
+        },
+        "role": {
+          "statement": "CreateEventSourceMapping returned InvalidParameterValueException for a role without the polling permissions.",
+          "tests": ["T13"]
+        },
+        "batch": {
+          "statement": "CreateEventSourceMapping returned InvalidParameterValueException for a BatchSize over 10 without a window.",
+          "tests": ["T20"]
+        },
+        "unsupported": {
+          "statement": "InvalidParameterValueException was returned for fields that SQS mappings don't have.",
+          "tests": ["T16"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "nothing": {
+            "statement": "A CreateEventSourceMapping refused for a field that SQS mappings don't have made no mapping.",
+            "tests": ["T16"]
+          }
         }
       }
     },
@@ -3856,37 +3641,33 @@
       "kind": "invalid input",
       "status": 400,
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-            "name": "CreateEventSourceMapping refuses a BatchSize of 10001 or 0, a MaximumBatchingWindowInSeconds of 301 and a MaximumConcurrency of 1 or 1001 with ValidationException",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
-            "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID shorter than 36 characters answer ValidationException",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "range": {
+          "statement": "CreateEventSourceMapping returned ValidationException for values outside their range.",
+          "tests": ["T19"]
+        },
+        "short": {
+          "statement": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping returned ValidationException for a short UUID.",
+          "tests": ["T6"]
+        }
       },
       "notes": [
         {
           "behaviour": "Lambda checks each name against the API model's range, length and pattern and answers `ValidationException`, which the model doesn't list.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
-                "name": "CreateEventSourceMapping refuses a BatchSize of 10001 or 0, a MaximumBatchingWindowInSeconds of 301 and a MaximumConcurrency of 1 or 1001 with ValidationException",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
-                "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID shorter than 36 characters answer ValidationException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "range": {
+              "statement": "Lambda refused values outside the API model's range with ValidationException.",
+              "tests": ["T19"]
+            },
+            "length": {
+              "statement": "Lambda refused a UUID shorter than the API model's length with ValidationException.",
+              "tests": ["T6"]
+            },
+            "unlisted": {
+              "statement": "The API model doesn't list ValidationException for the event source mapping calls.",
+              "provider": ["S16"]
+            }
           }
         }
       ]
@@ -3897,25 +3678,19 @@
       "message": "An event source mapping with SQS arn (\" {EventSourceArn} \") and function (\" {function_name} \") already exists. Please update or delete the existing mapping with UUID {UUID}",
       "status": 409,
       "calls": ["CreateEventSourceMapping"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-            "name": "CreateEventSourceMapping of a queue and function that already have a mapping is refused with ResourceConflictException, which names the mapping's UUID, and a second function can have a mapping of the same queue",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "duplicate": {
+          "statement": "CreateEventSourceMapping of a queue and function that already had a mapping returned ResourceConflictException with status 409.",
+          "tests": ["T3"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
-              "name": "CreateEventSourceMapping of a queue and function that already have a mapping is refused with ResourceConflictException, which names the mapping's UUID, and a second function can have a mapping of the same queue",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "nothing": {
+            "statement": "After a refused duplicate, ListEventSourceMappings listed only the first mapping and the second function's mapping.",
+            "tests": ["T3"]
+          }
         }
       }
     },
@@ -3924,8 +3699,15 @@
       "kind": "retry",
       "status": 409,
       "calls": ["UpdateEventSourceMapping", "DeleteEventSourceMapping"],
-      "proof": {
-        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_UpdateEventSourceMapping.html"
+      "claims": {
+        "documented": {
+          "statement": "UpdateEventSourceMapping can return ResourceConflictException when the resource already exists or another operation is in progress.",
+          "provider": ["S17"]
+        },
+        "model": {
+          "statement": "The API model lists ResourceConflictException for UpdateEventSourceMapping and DeleteEventSourceMapping.",
+          "provider": ["S18"]
+        }
       }
     },
     {
@@ -3933,69 +3715,54 @@
       "kind": "retry",
       "status": 400,
       "calls": ["UpdateEventSourceMapping", "DeleteEventSourceMapping"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-            "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
-            "name": "UpdateEventSourceMapping Enabled true goes Enabling then Enabled, Enabled false goes Disabling then Disabled, and an update while Enabling or Disabling is refused with ResourceInUseException",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-            "name": "DeleteEventSourceMapping answers the mapping in State Deleting, which Get and List read until it is gone, and a second delete or an update while Deleting is refused with ResourceInUseException",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-delete-transition.test.ts",
-            "name": "DeleteEventSourceMapping of a mapping that is Creating or Updating is refused with ResourceInUseException 400 'Cannot delete the event source mapping because it is in use.', and the mapping keeps its State",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "creating": {
+          "statement": "UpdateEventSourceMapping returned ResourceInUseException for a mapping that was Creating.",
+          "tests": ["T1"]
+        },
+        "toggling": {
+          "statement": "UpdateEventSourceMapping returned ResourceInUseException for a mapping that was Enabling or Disabling.",
+          "tests": ["T15"]
+        },
+        "deleting": {
+          "statement": "UpdateEventSourceMapping and DeleteEventSourceMapping returned ResourceInUseException for a mapping that was Deleting.",
+          "tests": ["T27"]
+        },
+        "delBusy": {
+          "statement": "DeleteEventSourceMapping returned ResourceInUseException for a mapping that was Creating or Updating.",
+          "tests": ["T25"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-delete-transition.test.ts",
-              "name": "DeleteEventSourceMapping of a mapping that is Creating or Updating is refused with ResourceInUseException 400 'Cannot delete the event source mapping because it is in use.', and the mapping keeps its State",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-              "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "delete": {
+            "statement": "A DeleteEventSourceMapping refused with ResourceInUseException left the mapping in its State.",
+            "tests": ["T25"]
+          },
+          "update": {
+            "statement": "A mapping whose update was refused while Creating then became Enabled with its original settings.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "UpdateEventSourceMapping answers it with `Cannot update the event source mapping because it is in use.`, and DeleteEventSourceMapping with `Cannot delete the event source mapping because it is in use.`",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-delete-transition.test.ts",
-                "name": "DeleteEventSourceMapping of a mapping that is Creating or Updating is refused with ResourceInUseException 400 'Cannot delete the event source mapping because it is in use.', and the mapping keeps its State",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
-                "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
-                "name": "DeleteEventSourceMapping answers the mapping in State Deleting, which Get and List read until it is gone, and a second delete or an update while Deleting is refused with ResourceInUseException",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "delete": {
+              "statement": "DeleteEventSourceMapping answered `Cannot delete the event source mapping because it is in use.`",
+              "tests": ["T25"]
+            },
+            "update": {
+              "statement": "UpdateEventSourceMapping answered `Cannot update the event source mapping because it is in use.`",
+              "tests": ["T1"]
+            },
+            "deleting": {
+              "statement": "A mapping that was Deleting answered both messages, to a delete and to an update.",
+              "tests": ["T27"]
+            }
           }
         }
       ]
@@ -4005,18 +3772,18 @@
       "kind": "not found",
       "status": 404,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists ResourceNotFoundException for CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings.",
+            "provider": ["S19"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
-            "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID that no mapping has answer ResourceNotFoundException",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a missing UUID returned ResourceNotFoundException with status 404.",
+          "tests": ["T30"]
+        }
       }
     },
     {
@@ -4024,12 +3791,18 @@
       "kind": "retry",
       "status": 500,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+        "claims": {
+          "everyCall": {
+            "statement": "ServiceException is in the API model's errors of each event source mapping call.",
+            "provider": ["S20"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists ServiceException for CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings.",
+          "provider": ["S20"]
+        }
       }
     },
     {
@@ -4037,12 +3810,18 @@
       "kind": "retry",
       "status": 429,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists TooManyRequestsException for CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings.",
+            "provider": ["S22"]
+          }
         }
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+      "claims": {
+        "documented": {
+          "statement": "Lambda limits the request rate of its control plane API, above which calls are throttled.",
+          "provider": ["S21"]
+        }
       }
     }
   ],
@@ -4056,9 +3835,236 @@
         "kind": "retry"
       },
       "adjustable": false,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+      "claims": {
+        "documented": {
+          "statement": "The control plane API requests other than invocations, GetFunction and GetPolicy are limited to 15 per second across all of them.",
+          "provider": ["S23"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateEventSourceMapping.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Response Elements, UUID",
+        "S6": "CreateEventSourceMapping request, StartingPosition",
+        "S7": "CreateEventSourceMapping request, StartingPositionTimestamp",
+        "S8": "CreateEventSourceMapping request, EventSourceArn",
+        "S9": "CreateEventSourceMapping request, Queues",
+        "S10": "Introduction"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json",
+      "basis": "specification",
+      "locations": {
+        "S2": "GetEventSourceMappingRequest, UUID, required",
+        "S3": "UpdateEventSourceMappingRequest, UUID, required",
+        "S4": "DeleteEventSourceMappingRequest, UUID, required",
+        "S5": "CreateEventSourceMappingRequest, FunctionName, required",
+        "S15": "CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings errors, InvalidParameterValueException",
+        "S16": "CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings errors",
+        "S18": "UpdateEventSourceMapping, DeleteEventSourceMapping errors, ResourceConflictException",
+        "S19": "CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings errors, ResourceNotFoundException",
+        "S20": "CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings errors, ServiceException",
+        "S22": "CreateEventSourceMapping, GetEventSourceMapping, UpdateEventSourceMapping, DeleteEventSourceMapping, ListEventSourceMappings errors, TooManyRequestsException"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/lambda/latest/api/API_GetEventSourceMapping.html",
+      "basis": "specification",
+      "locations": {
+        "S11": "Introduction"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/lambda/latest/api/API_UpdateEventSourceMapping.html",
+      "basis": "specification",
+      "locations": {
+        "S12": "Introduction",
+        "S17": "Errors, ResourceConflictException"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/lambda/latest/api/API_DeleteEventSourceMapping.html",
+      "basis": "specification",
+      "locations": {
+        "S13": "Introduction"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/lambda/latest/api/API_ListEventSourceMappings.html",
+      "basis": "specification",
+      "locations": {
+        "S14": "Introduction"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S21": "Lambda API requests",
+        "S23": "Lambda API requests, Remainder of the control plane"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-create.test.ts",
+      "name": "CreateEventSourceMapping of an SQS queue answers State Creating with the defaults, GetEventSourceMapping reads the same at once, an update while Creating is refused, and the State becomes Enabled",
+      "verifiedAt": "2026-12-09"
+    },
+    "T2": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-list.test.ts",
+      "name": "ListEventSourceMappings finds a function's mappings by FunctionName and a queue's by EventSourceArn, as GetEventSourceMapping reads them, and MaxItems 1 pages with NextMarker",
+      "verifiedAt": "2026-12-09"
+    },
+    "T3": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
+      "name": "CreateEventSourceMapping of a queue and function that already have a mapping is refused with ResourceConflictException, which names the mapping's UUID, and a second function can have a mapping of the same queue",
+      "verifiedAt": "2026-12-09"
+    },
+    "T4": {
+      "path": "tests/aws/lambda/event-source-mapping/immutable.test.ts",
+      "name": "UUID and EventSourceMappingArn stay the same when UpdateEventSourceMapping changes the mapping's settings and moves it to another function",
+      "verifiedAt": "2026-12-12"
+    },
+    "T5": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
+      "name": "GetEventSourceMapping of 36 characters that aren't a UUID answers ResourceNotFoundException",
+      "verifiedAt": "2026-12-09"
+    },
+    "T6": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
+      "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID shorter than 36 characters answer ValidationException",
+      "verifiedAt": "2026-12-09"
+    },
+    "T7": {
+      "path": "tests/aws/lambda/event-source-mapping/never-returned.test.ts",
+      "name": "the answers of every call of a mapping give the FunctionArn, and leave out the FunctionName, Enabled and Tags of the request",
+      "verifiedAt": "2026-12-12"
+    },
+    "T8": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
+      "name": "UpdateEventSourceMapping sets and unsets BatchSize, MaximumBatchingWindowInSeconds, ScalingConfig, FilterCriteria and FunctionResponseTypes, and moves the mapping to another function",
+      "verifiedAt": "2026-12-09"
+    },
+    "T9": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-permission-propagation.test.ts",
+      "name": "CreateEventSourceMapping's refusal of a function whose role can't receive the queue's messages clears once the role is given the polling permissions: a retry with backoff creates the mapping",
+      "verifiedAt": "2026-12-10"
+    },
+    "T10": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
+      "name": "CreateEventSourceMapping refuses a function or a queue that doesn't exist with InvalidParameterValueException",
+      "verifiedAt": "2026-12-09"
+    },
+    "T11": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-update-errors.test.ts",
+      "name": "UpdateEventSourceMapping refuses a function that doesn't exist with InvalidParameterValueException 400 'Function does not exist', and the mapping keeps its function",
+      "verifiedAt": "2026-12-09"
+    },
+    "T12": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
+      "name": "Deleting the function leaves its Enabled mapping, which Get, and List by the queue or by the deleted function's name, still read, Enabled",
+      "verifiedAt": "2026-12-09"
+    },
+    "T13": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-create-errors.test.ts",
+      "name": "CreateEventSourceMapping refuses a function whose role can't receive the queue's messages with InvalidParameterValueException",
+      "verifiedAt": "2026-12-09"
+    },
+    "T14": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
+      "name": "CreateEventSourceMapping with Enabled false answers State Disabled at once, without Creating, and an update of a Disabled mapping applies at once without a transition",
+      "verifiedAt": "2026-12-09"
+    },
+    "T15": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-enabled.test.ts",
+      "name": "UpdateEventSourceMapping Enabled true goes Enabling then Enabled, Enabled false goes Disabling then Disabled, and an update while Enabling or Disabling is refused with ResourceInUseException",
+      "verifiedAt": "2026-12-09"
+    },
+    "T16": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
+      "name": "CreateEventSourceMapping of an SQS queue refuses StartingPosition, ParallelizationFactor, BisectBatchOnFunctionError, MaximumRetryAttempts, MaximumRecordAgeInSeconds, TumblingWindowInSeconds, DestinationConfig, LoggingConfig and Topics, and UpdateEventSourceMapping refuses those that it has",
+      "verifiedAt": "2026-12-09"
+    },
+    "T17": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-starting-position-timestamp.test.ts",
+      "name": "CreateEventSourceMapping of an SQS queue refuses StartingPositionTimestamp, a Date, with 'Timestamp is not valid for SQS event sources.', and makes no mapping",
+      "verifiedAt": "2026-12-09"
+    },
+    "T18": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
+      "name": "UpdateEventSourceMapping refuses a BatchSize over 10 when the mapping's window is 0, but takes a window of 0 for a mapping whose BatchSize is over 10",
+      "verifiedAt": "2026-12-09"
+    },
+    "T19": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
+      "name": "CreateEventSourceMapping refuses a BatchSize of 10001 or 0, a MaximumBatchingWindowInSeconds of 301 and a MaximumConcurrency of 1 or 1001 with ValidationException",
+      "verifiedAt": "2026-12-09"
+    },
+    "T20": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-batching.test.ts",
+      "name": "CreateEventSourceMapping of an SQS queue refuses a BatchSize over 10 without a MaximumBatchingWindowInSeconds, or with a window of 0, and takes 10000 with a window",
+      "verifiedAt": "2026-12-09"
+    },
+    "T21": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-queue-deleted.test.ts",
+      "name": "Deleting the queue leaves its Enabled mapping unchanged for five minutes, which Get and List by the queue's ARN still read, and which takes an update and a delete",
+      "verifiedAt": "2026-12-09"
+    },
+    "T22": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-tags-metrics.test.ts",
+      "name": "KMSKeyArn with FilterCriteria encrypts the filter with a customer managed key: the mapping reads the key's ARN and the filter",
+      "verifiedAt": "2026-12-09"
+    },
+    "T23": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-tags-metrics.test.ts",
+      "name": "MetricsConfig EventCount is set on create and read back, an update with an empty Metrics list reads as an empty list, and an empty MetricsConfig unsets it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T24": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-update.test.ts",
+      "name": "UpdateEventSourceMapping of an Enabled SQS mapping answers State Updating, keeps the fields it omits, and the State becomes Enabled",
+      "verifiedAt": "2026-12-09"
+    },
+    "T25": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-delete-transition.test.ts",
+      "name": "DeleteEventSourceMapping of a mapping that is Creating or Updating is refused with ResourceInUseException 400 'Cannot delete the event source mapping because it is in use.', and the mapping keeps its State",
+      "verifiedAt": "2026-12-09"
+    },
+    "T26": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-delete-transition.test.ts",
+      "name": "DeleteEventSourceMapping of a mapping that is Enabling or Disabling is refused with ResourceInUseException 400 'Cannot delete the event source mapping because it is in use.', and the mapping keeps its State",
+      "verifiedAt": "2026-12-09"
+    },
+    "T27": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
+      "name": "DeleteEventSourceMapping answers the mapping in State Deleting, which Get and List read until it is gone, and a second delete or an update while Deleting is refused with ResourceInUseException",
+      "verifiedAt": "2026-12-09"
+    },
+    "T28": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-stream-fields.test.ts",
+      "name": "CreateEventSourceMapping of an SQS queue takes Queues, the Amazon MQ field, and the mapping doesn't have it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T29": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-tags-metrics.test.ts",
+      "name": "Tags on CreateEventSourceMapping aren't in the answer or GetEventSourceMapping, and ListTags of the EventSourceMappingArn reads them",
+      "verifiedAt": "2026-12-09"
+    },
+    "T30": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-not-found.test.ts",
+      "name": "GetEventSourceMapping, UpdateEventSourceMapping and DeleteEventSourceMapping of a UUID that no mapping has answer ResourceNotFoundException",
+      "verifiedAt": "2026-12-09"
+    },
+    "T31": {
+      "path": "tests/aws/lambda/event-source-mapping/sqs-delete.test.ts",
+      "name": "DeleteEventSourceMapping of a Disabled mapping answers State Deleting, and the mapping is gone within seconds",
+      "verifiedAt": "2026-12-09"
+    }
+  }
 }

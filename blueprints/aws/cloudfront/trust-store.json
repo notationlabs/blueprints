@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/trust-store",
-  "version": "1.9.2",
+  "version": "1.10.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "TrustStore",
@@ -14,33 +14,26 @@
         "fields": ["Name"],
         "via": "read",
         "unique": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-              "name": "CreateTrustStore with the Name of another trust store is refused with EntityAlreadyExists 409, and the Name can be given to a new trust store at once after that one is deleted",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-              "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "unique": {
+            "statement": "CreateTrustStore with the Name of another trust store was refused with EntityAlreadyExists.",
+            "tests": ["T1"]
+          },
+          "read": {
+            "statement": "GetTrustStore by the Name read a new trust store at once.",
+            "tests": ["T2"]
+          }
         }
       },
       {
         "fields": ["Arn"],
         "via": "read",
         "unique": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-              "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "read": {
+            "statement": "GetTrustStore by the ARN read a new trust store at once.",
+            "tests": ["T2"]
+          }
         }
       }
     ],
@@ -48,15 +41,15 @@
       {
         "behaviour": "CloudFront trust stores are global. A client configured for eu-west-2 reads the same trust store and ETag as the client configured for us-east-1 that created it.",
         "status": "verified",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/global.test.ts",
-              "name": "GetTrustStore from eu-west-2 reads the trust store created from us-east-1",
-              "verifiedAt": "2026-12-15"
-            }
-          ]
+        "claims": {
+          "endpoint": {
+            "statement": "The CloudFront API has a single global endpoint, in us-east-1.",
+            "provider": ["S1"]
+          },
+          "otherRegion": {
+            "statement": "GetTrustStore from eu-west-2 read the trust store created from us-east-1.",
+            "tests": ["T3"]
+          }
         }
       }
     ]
@@ -76,33 +69,39 @@
       "requiredBy": [
         {
           "call": "GetTrustStore",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Identifier as required in GetTrustStore.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "UpdateTrustStore",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in UpdateTrustStore.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "DeleteTrustStore",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in DeleteTrustStore.",
+              "provider": ["S4"]
+            }
           }
         }
       ],
       "immutable": {
         "note": "UpdateTrustStore keeps it, whether it changes the bundle, UseClientCertificateOCSPEndpoint or both.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-              "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "UpdateTrustStore changed the bundle or UseClientCertificateOCSPEndpoint and answered with the same Id.",
+            "tests": ["T4"]
+          }
         }
       },
       "returnedBy": [
@@ -120,19 +119,15 @@
       "role": "output",
       "immutable": {
         "note": "UpdateTrustStore keeps it, whether it changes the bundle, UseClientCertificateOCSPEndpoint or both. It is built from the account and Id.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-              "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-              "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "form": {
+            "statement": "A new trust store had the ARN arn:aws:cloudfront::{account}:trust-store/{Id}.",
+            "tests": ["T2"]
+          },
+          "kept": {
+            "statement": "UpdateTrustStore left the ARN unchanged.",
+            "tests": ["T4"]
+          }
         }
       },
       "returnedBy": [
@@ -157,14 +152,11 @@
             "kind": "invalid input",
             "message": "Name format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-                "name": "CreateTrustStore without Name, or with an empty Name, one of more than 64 characters or one with a character other than a-z A-Z 0-9 - _, is refused with InvalidArgument 'Name format is invalid', and a Name of 1 or 64 of those characters is accepted",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "invalid": {
+              "statement": "CreateTrustStore without Name was refused with InvalidArgument 'Name format is invalid'.",
+              "tests": ["T5"]
+            }
           }
         }
       ],
@@ -177,14 +169,11 @@
             "kind": "invalid input",
             "message": "Name format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-                "name": "CreateTrustStore without Name, or with an empty Name, one of more than 64 characters or one with a character other than a-z A-Z 0-9 - _, is refused with InvalidArgument 'Name format is invalid', and a Name of 1 or 64 of those characters is accepted",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "format": {
+              "statement": "CreateTrustStore refused an empty Name, one of more than 64 characters and one with a character other than a-z A-Z 0-9 - _, and accepted 1 and 64 of those characters.",
+              "tests": ["T5"]
+            }
           }
         },
         {
@@ -195,14 +184,11 @@
             "kind": "invalid input",
             "message": "The request contains an invalid TrustStore name."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-                "name": "CreateTrustStore with a Name that starts with ts_ is refused with InvalidArgument 'The request contains an invalid TrustStore name.'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "prefix": {
+              "statement": "CreateTrustStore with a Name that starts with ts_ was refused with InvalidArgument.",
+              "tests": ["T6"]
+            }
           }
         },
         {
@@ -213,14 +199,11 @@
             "kind": "already exists",
             "message": "A trust store with the same name already exists in this AWS account."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-                "name": "CreateTrustStore with the Name of another trust store is refused with EntityAlreadyExists 409, and the Name can be given to a new trust store at once after that one is deleted",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "taken": {
+              "statement": "CreateTrustStore with another trust store's Name was refused with EntityAlreadyExists.",
+              "tests": ["T1"]
+            }
           }
         }
       ],
@@ -237,28 +220,25 @@
           "behaviour": "UpdateTrustStore has no Name parameter. CloudFormation requires replacement when the name changes. Updates to the certificate bundle and OCSP setting preserve the name.",
           "appliesTo": "createOnly",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-truststore.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-                "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "replacement": {
+              "statement": "CloudFormation replaces the trust store when Name changes.",
+              "provider": ["S5"]
+            },
+            "kept": {
+              "statement": "UpdateTrustStore of the bundle and of the OCSP setting kept the Name.",
+              "tests": ["T4"]
+            }
           }
         },
         {
           "behaviour": "The Name of a deleted trust store can be given to a new trust store at once.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-                "name": "CreateTrustStore with the Name of another trust store is refused with EntityAlreadyExists 409, and the Name can be given to a new trust store at once after that one is deleted",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "reused": {
+              "statement": "A new trust store took the Name of a deleted one at once.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -283,14 +263,11 @@
                 "whenMissing": {
                   "result": "refused",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                          "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                          "verifiedAt": "2026-12-15"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateTrustStore and UpdateTrustStore each refused it.",
+                        "tests": ["T7"]
+                      }
                     }
                   },
                   "error": {
@@ -298,27 +275,21 @@
                     "kind": "not found",
                     "message": "The specified CA Certificates Bundle does not exist."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                        "verifiedAt": "2026-12-15"
-                      }
-                    ]
+                  "claims": {
+                    "missing": {
+                      "statement": "CreateTrustStore and UpdateTrustStore with a Bucket that doesn't exist were refused with EntityNotFound.",
+                      "tests": ["T7"]
+                    }
                   }
                 },
                 "whenDeleted": {
                   "behaviour": "The trust store keeps the certificates that it read, and stays active, after the object is deleted.",
                   "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                        "name": "CreateTrustStore reads the version of the object that Version names, or the latest without it, and the trust store keeps the certificates it read after the object changes or is deleted",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "kept": {
+                      "statement": "The trust store kept the certificates that it had read after the object was deleted.",
+                      "tests": ["T8"]
+                    }
                   }
                 }
               },
@@ -326,36 +297,36 @@
               "requiredBy": [
                 {
                   "call": "CreateTrustStore",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore require Bucket, Key and Region in the S3 location",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "MalformedXML",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Bucket as required in CaCertificatesBundleS3Location.",
+                      "provider": ["S6"]
+                    },
+                    "observed": {
+                      "statement": "CreateTrustStore required Bucket in the S3 location.",
+                      "tests": ["T9"]
+                    }
                   }
                 },
                 {
                   "call": "UpdateTrustStore",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore require Bucket, Key and Region in the S3 location",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "MalformedXML",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Bucket as required in CaCertificatesBundleS3Location.",
+                      "provider": ["S6"]
+                    },
+                    "observed": {
+                      "statement": "UpdateTrustStore required Bucket in the S3 location.",
+                      "tests": ["T9"]
+                    }
                   }
                 }
               ],
@@ -371,36 +342,36 @@
               "requiredBy": [
                 {
                   "call": "CreateTrustStore",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore require Bucket, Key and Region in the S3 location",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "MalformedXML",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Key as required in CaCertificatesBundleS3Location.",
+                      "provider": ["S7"]
+                    },
+                    "observed": {
+                      "statement": "CreateTrustStore required Key in the S3 location.",
+                      "tests": ["T9"]
+                    }
                   }
                 },
                 {
                   "call": "UpdateTrustStore",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore require Bucket, Key and Region in the S3 location",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "MalformedXML",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Key as required in CaCertificatesBundleS3Location.",
+                      "provider": ["S7"]
+                    },
+                    "observed": {
+                      "statement": "UpdateTrustStore required Key in the S3 location.",
+                      "tests": ["T9"]
+                    }
                   }
                 }
               ],
@@ -408,14 +379,11 @@
                 {
                   "valueOrPattern": "the key of an object that doesn't exist",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                          "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                          "verifiedAt": "2026-12-15"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateTrustStore and UpdateTrustStore each refused it.",
+                        "tests": ["T7"]
+                      }
                     }
                   },
                   "error": {
@@ -423,14 +391,11 @@
                     "kind": "not found",
                     "message": "The specified CA Certificates Bundle does not exist."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                        "verifiedAt": "2026-12-15"
-                      }
-                    ]
+                  "claims": {
+                    "missing": {
+                      "statement": "The key of an object that doesn't exist was refused with EntityNotFound.",
+                      "tests": ["T7"]
+                    }
                   }
                 }
               ],
@@ -447,36 +412,36 @@
               "requiredBy": [
                 {
                   "call": "CreateTrustStore",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore require Bucket, Key and Region in the S3 location",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "MalformedXML",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Region as required in CaCertificatesBundleS3Location.",
+                      "provider": ["S8"]
+                    },
+                    "observed": {
+                      "statement": "CreateTrustStore required Region in the S3 location.",
+                      "tests": ["T9"]
+                    }
                   }
                 },
                 {
                   "call": "UpdateTrustStore",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore require Bucket, Key and Region in the S3 location",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "MalformedXML",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Region as required in CaCertificatesBundleS3Location.",
+                      "provider": ["S8"]
+                    },
+                    "observed": {
+                      "statement": "UpdateTrustStore required Region in the S3 location.",
+                      "tests": ["T9"]
+                    }
                   }
                 }
               ],
@@ -484,14 +449,11 @@
                 {
                   "valueOrPattern": "a value that doesn't match `([a-z]+-){2,3}\\d+`, such as `nowhere-1`",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                          "name": "CreateTrustStore and UpdateTrustStore with a Region that isn't in the form of a region's are refused with MalformedXML",
-                          "verifiedAt": "2026-12-13"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateTrustStore and UpdateTrustStore each refused it.",
+                        "tests": ["T10"]
+                      }
                     }
                   },
                   "error": {
@@ -499,27 +461,21 @@
                     "kind": "invalid input",
                     "message": "1 validation error detected: Value '{value}' at 'caCertificatesBundleSource.caCertificatesBundleS3Location.region' failed to satisfy constraint: Member must satisfy regular expression pattern: ([a-z]+-){2,3}\\d+"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore with a Region that isn't in the form of a region's are refused with MalformedXML",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "pattern": {
+                      "statement": "A Region that isn't in the form of a region's name was refused with MalformedXML.",
+                      "tests": ["T10"]
+                    }
                   }
                 },
                 {
                   "valueOrPattern": "a Region other than the bucket's, such as `us-east-1` or `eu-west-1` for a bucket in `eu-west-2`",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                          "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                          "verifiedAt": "2026-12-15"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateTrustStore and UpdateTrustStore each refused it.",
+                        "tests": ["T7"]
+                      }
                     }
                   },
                   "error": {
@@ -527,14 +483,11 @@
                     "kind": "not found",
                     "message": "The specified CA Certificates Bundle does not exist."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                        "verifiedAt": "2026-12-15"
-                      }
-                    ]
+                  "claims": {
+                    "otherRegion": {
+                      "statement": "A Region other than the bucket's was refused with EntityNotFound.",
+                      "tests": ["T7"]
+                    }
                   }
                 }
               ],
@@ -542,14 +495,11 @@
                 {
                   "behaviour": "CreateTrustStore and UpdateTrustStore accept bundles from S3 buckets in both eu-west-2 and us-east-1.",
                   "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/global.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore import bundles from both eu-west-2 and us-east-1",
-                        "verifiedAt": "2026-12-15"
-                      }
-                    ]
+                  "claims": {
+                    "regions": {
+                      "statement": "CreateTrustStore and UpdateTrustStore imported bundles from both eu-west-2 and us-east-1.",
+                      "tests": ["T11"]
+                    }
                   }
                 }
               ],
@@ -565,14 +515,11 @@
                 {
                   "valueOrPattern": "a version that the object doesn't have",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                          "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                          "verifiedAt": "2026-12-15"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateTrustStore and UpdateTrustStore each refused it.",
+                        "tests": ["T7"]
+                      }
                     }
                   },
                   "error": {
@@ -580,14 +527,11 @@
                     "kind": "not found",
                     "message": "The specified CA Certificates Bundle does not exist."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                        "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                        "verifiedAt": "2026-12-15"
-                      }
-                    ]
+                  "claims": {
+                    "missing": {
+                      "statement": "A version that the object doesn't have was refused with EntityNotFound.",
+                      "tests": ["T7"]
+                    }
                   }
                 }
               ],
@@ -595,14 +539,11 @@
                 {
                   "behaviour": "CreateTrustStore reads the version that Version names, even when the object has a later version, and the latest version without Version.",
                   "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                        "name": "CreateTrustStore reads the version of the object that Version names, or the latest without it, and the trust store keeps the certificates it read after the object changes or is deleted",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "version": {
+                      "statement": "CreateTrustStore read the version that Version named, or the latest without it.",
+                      "tests": ["T8"]
+                    }
                   }
                 }
               ],
@@ -614,14 +555,20 @@
           "requiredBy": [
             {
               "call": "CreateTrustStore",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+              "claims": {
+                "required": {
+                  "statement": "The API model marks CaCertificatesBundleS3Location as required in the CaCertificatesBundleSource that CreateTrustStore takes.",
+                  "provider": ["S9"]
+                }
               }
             },
             {
               "call": "UpdateTrustStore",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+              "claims": {
+                "required": {
+                  "statement": "The API model marks CaCertificatesBundleS3Location as required in the CaCertificatesBundleSource that UpdateTrustStore takes.",
+                  "provider": ["S9"]
+                }
               }
             }
           ],
@@ -639,14 +586,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'caCertificatesBundleSource' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "CreateTrustStore without CaCertificatesBundleSource is refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateTrustStore without CaCertificatesBundleSource was refused with MalformedXML that the member must not be null.",
+              "tests": ["T12"]
+            }
           }
         }
       ],
@@ -654,14 +598,11 @@
         {
           "valueOrPattern": "an object that isn't a PEM bundle of CA certificates, such as text that isn't PEM, an empty object, or a certificate without the basic constraint CA:TRUE",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                  "name": "CreateTrustStore and UpdateTrustStore with a bundle that isn't PEM, is empty, or holds a certificate that isn't a CA's are refused with InvalidArgument 'The request contains an invalid CA Certificates Bundle.', and the trust store is unchanged",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateTrustStore and UpdateTrustStore each refused it and left the trust store unchanged.",
+                "tests": ["T13"]
+              }
             }
           },
           "error": {
@@ -669,27 +610,21 @@
             "kind": "invalid input",
             "message": "The request contains an invalid CA Certificates Bundle."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "CreateTrustStore and UpdateTrustStore with a bundle that isn't PEM, is empty, or holds a certificate that isn't a CA's are refused with InvalidArgument 'The request contains an invalid CA Certificates Bundle.', and the trust store is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "invalid": {
+              "statement": "A bundle that isn't PEM, is empty or holds a certificate that isn't a CA's was refused with InvalidArgument.",
+              "tests": ["T13"]
+            }
           }
         },
         {
           "valueOrPattern": "a bundle of more than 25 certificates",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                  "name": "a bundle of 25 CA certificates is accepted, and CreateTrustStore and UpdateTrustStore with 26 are refused with EntityLimitExceeded",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateTrustStore and UpdateTrustStore each refused 26.",
+                "tests": ["T14"]
+              }
             }
           },
           "error": {
@@ -697,14 +632,11 @@
             "kind": "quota",
             "message": "The number of certificates in the CA certificate bundle exceeds the maximum allowed. Request a quota increase or reduce the number of certificates in the bundle."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "a bundle of 25 CA certificates is accepted, and CreateTrustStore and UpdateTrustStore with 26 are refused with EntityLimitExceeded",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "tooMany": {
+              "statement": "A bundle of 26 CA certificates was refused with EntityLimitExceeded, and 25 were accepted.",
+              "tests": ["T14"]
+            }
           }
         }
       ],
@@ -712,66 +644,64 @@
       "updatedBy": ["UpdateTrustStore"],
       "neverReturned": {
         "note": "NumberOfCaCertificates gives the number of certificates that CloudFront read from the bundle.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-              "name": "no answer of CreateTrustStore, GetTrustStore, UpdateTrustStore or ListTrustStores has CaCertificatesBundleSource or its members",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "No answer of the create, get, update or list calls had CaCertificatesBundleSource or its members.",
+            "tests": ["T15"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "CloudFront reads the bundle only when CreateTrustStore or UpdateTrustStore sends the source. The trust store keeps the certificates it read when the object changes or is deleted, so a new bundle needs UpdateTrustStore.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/trust-stores-certificate-management.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "CreateTrustStore reads the version of the object that Version names, or the latest without it, and the trust store keeps the certificates it read after the object changes or is deleted",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The CA certificate bundle is read once from S3 when the trust store is created, and later changes to the object aren't synced: update the trust store.",
+              "provider": ["S10"]
+            },
+            "observed": {
+              "statement": "The trust store kept the certificates that it read after the object changed or was deleted.",
+              "tests": ["T8"]
+            }
           }
         },
         {
           "behaviour": "NumberOfCaCertificates counts a certificate that the bundle repeats as many times as it appears, and a blank line between certificates is accepted, though the docs say that blank lines aren't allowed.",
           "status": "verified",
-          "proof": {
-            "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/trust-stores-certificate-management.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "NumberOfCaCertificates counts a certificate that the bundle repeats twice, and a blank line between certificates is accepted",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
+          "claims": {
+            "documented": {
+              "statement": "The developer guide says that no blank lines are allowed between certificates.",
+              "provider": ["S11"]
+            },
+            "observed": {
+              "statement": "A blank line between certificates was accepted, and a certificate that the bundle repeated was counted twice.",
+              "tests": ["T16"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "The docs forbid blank lines, but a bundle with one was accepted."
+            }
+          ]
         },
         {
           "behaviour": "Each invalid bundle was refused at once. No call answered Status `pending` or `failed`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "CreateTrustStore and UpdateTrustStore with a bundle that isn't PEM, is empty, or holds a certificate that isn't a CA's are refused with InvalidArgument 'The request contains an invalid CA Certificates Bundle.', and the trust store is unchanged",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                "verifiedAt": "2026-12-15"
-              },
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "a bundle of 25 CA certificates is accepted, and CreateTrustStore and UpdateTrustStore with 26 are refused with EntityLimitExceeded",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "invalid": {
+              "statement": "CreateTrustStore and UpdateTrustStore refused an invalid bundle in the call itself.",
+              "tests": ["T13"]
+            },
+            "missing": {
+              "statement": "A create or update naming a missing bundle was refused by the call itself.",
+              "tests": ["T7"]
+            },
+            "tooMany": {
+              "statement": "A create or update with a bundle of too many certificates was refused by the call itself.",
+              "tests": ["T14"]
+            }
           }
         }
       ]
@@ -786,14 +716,11 @@
       "returnedBy": ["CreateTrustStore", "GetTrustStore", "UpdateTrustStore"],
       "readWhenNeverSet": {
         "value": "false",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-              "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "false": {
+            "statement": "A new trust store was answered with UseClientCertificateOCSPEndpoint false.",
+            "tests": ["T2"]
+          }
         }
       },
       "notes": []
@@ -823,14 +750,11 @@
                     "kind": "invalid input",
                     "message": "1 validation error detected: Value '{value}' at 'tags.items.{index}.member.key' failed to satisfy constraint: Member must satisfy regular expression pattern: ([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/tags.test.ts",
-                        "name": "CreateTrustStore with a tag key that has a character other than letters, numbers, spaces and _ . : / = + - @ is refused with MalformedXML",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "pattern": {
+                      "statement": "CreateTrustStore with a tag key that has a disallowed character was refused with MalformedXML.",
+                      "tests": ["T17"]
+                    }
                   }
                 }
               ],
@@ -838,36 +762,36 @@
               "setOnCreateBy": ["CreateTrustStore"],
               "updatedBy": [
                 {
-                  "blueprintId": "aws/cloudfront/distribution",
+                  "blueprintId": "aws/cloudfront/tag",
                   "call": "TagResource"
                 },
                 {
-                  "blueprintId": "aws/cloudfront/distribution",
+                  "blueprintId": "aws/cloudfront/tag",
                   "call": "UntagResource"
                 }
               ],
               "returnedBy": [
                 {
-                  "blueprintId": "aws/cloudfront/distribution",
+                  "blueprintId": "aws/cloudfront/tag",
                   "call": "ListTagsForResource"
                 }
               ],
               "requiredBy": [
                 {
                   "call": "CreateTrustStore",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-                        "name": "CreateTrustStore without a tag Key returns InternalFailure 500 and creates no resource",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "InternalFailure",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Key as required in a Tag.",
+                      "provider": ["S12"]
+                    },
+                    "observed": {
+                      "statement": "CreateTrustStore without a tag Key returned InternalFailure 500 and created no resource.",
+                      "tests": ["T18"]
+                    }
                   }
                 }
               ]
@@ -882,13 +806,13 @@
               "setOnCreateBy": ["CreateTrustStore"],
               "updatedBy": [
                 {
-                  "blueprintId": "aws/cloudfront/distribution",
+                  "blueprintId": "aws/cloudfront/tag",
                   "call": "TagResource"
                 }
               ],
               "returnedBy": [
                 {
-                  "blueprintId": "aws/cloudfront/distribution",
+                  "blueprintId": "aws/cloudfront/tag",
                   "call": "ListTagsForResource"
                 }
               ]
@@ -899,37 +823,54 @@
           "setOnCreateBy": ["CreateTrustStore"],
           "updatedBy": [
             {
-              "blueprintId": "aws/cloudfront/distribution",
+              "blueprintId": "aws/cloudfront/tag",
               "call": "TagResource"
             },
             {
-              "blueprintId": "aws/cloudfront/distribution",
+              "blueprintId": "aws/cloudfront/tag",
               "call": "UntagResource"
             }
           ],
           "returnedBy": [
             {
-              "blueprintId": "aws/cloudfront/distribution",
+              "blueprintId": "aws/cloudfront/tag",
               "call": "ListTagsForResource"
             }
-          ]
+          ],
+          "subResource": {
+            "blueprintId": "aws/cloudfront/tag",
+            "mappings": [
+              {
+                "parent": "Arn",
+                "child": "Resource"
+              },
+              {
+                "parent": "Tags.Items[].Key",
+                "child": "Key"
+              },
+              {
+                "parent": "Tags.Items[].Value",
+                "child": "Value"
+              }
+            ]
+          }
         }
       ],
       "role": "input",
       "setOnCreateBy": ["CreateTrustStore"],
       "updatedBy": [
         {
-          "blueprintId": "aws/cloudfront/distribution",
+          "blueprintId": "aws/cloudfront/tag",
           "call": "TagResource"
         },
         {
-          "blueprintId": "aws/cloudfront/distribution",
+          "blueprintId": "aws/cloudfront/tag",
           "call": "UntagResource"
         }
       ],
       "returnedBy": [
         {
-          "blueprintId": "aws/cloudfront/distribution",
+          "blueprintId": "aws/cloudfront/tag",
           "call": "ListTagsForResource"
         }
       ],
@@ -937,14 +878,11 @@
         {
           "behaviour": "CreateTrustStore sets the tags, ListTagsForResource reads them by the trust store's ARN, TagResource adds or changes tags, and UntagResource removes them. No answer of CreateTrustStore, GetTrustStore, UpdateTrustStore or ListTrustStores has them.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/tags.test.ts",
-                "name": "CreateTrustStore sets Tags, which ListTagsForResource reads by the trust store's ARN, TagResource adds or changes and UntagResource removes, and no answer of the trust store's own calls has them",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "tags": {
+              "statement": "CreateTrustStore set the tags, ListTagsForResource read them by ARN, TagResource and UntagResource changed them, and no answer of the trust store's own calls had them.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -965,20 +903,19 @@
         {
           "behaviour": "CreateTrustStore and UpdateTrustStore answered `active` each time, so the trust store could be used at once. Terraform's provider still waits for `active` after each, and reports Reason when it is `failed`.",
           "status": "verified",
-          "proof": {
-            "source": "https://github.com/hashicorp/terraform-provider-aws/blob/main/internal/service/cloudfront/trust_store.go",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-                "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-                "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "created": {
+              "statement": "CreateTrustStore answered the trust store active at once.",
+              "tests": ["T2"]
+            },
+            "updated": {
+              "statement": "UpdateTrustStore answered the trust store active.",
+              "tests": ["T4"]
+            },
+            "terraform": {
+              "statement": "Terraform's AWS provider waits for Status active after a create and an update, and reports Reason as the error.",
+              "thirdParty": ["S13"]
+            }
           }
         }
       ]
@@ -1027,14 +964,11 @@
         {
           "behaviour": "An UpdateTrustStore that sends the current values keeps it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-                "name": "every new trust store has the same first ETag; an UpdateTrustStore that changes a value answers a new ETag and LastModifiedTime, which GetTrustStore and ListTrustStores return, even when it changes the value back; and one that sends the current values, even from another object with the same certificates, keeps both",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "kept": {
+              "statement": "An update that sent the current values kept LastModifiedTime.",
+              "tests": ["T20"]
+            }
           }
         }
       ]
@@ -1052,14 +986,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-                "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateTrustStore without IfMatch was refused with MalformedXML, and the trust store was unchanged.",
+              "tests": ["T21"]
+            }
           }
         },
         {
@@ -1069,14 +1000,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-                "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "DeleteTrustStore without IfMatch was refused with MalformedXML, and the trust store was unchanged.",
+              "tests": ["T21"]
+            }
           }
         }
       ],
@@ -1089,14 +1017,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-                "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "invalid": {
+              "statement": "A value that isn't an ETag was refused with InvalidIfMatchVersion.",
+              "tests": ["T21"]
+            }
           }
         }
       ],
@@ -1107,14 +1032,11 @@
           "kind": "refused",
           "message": "Your request is missing requirements for this operation. Update your request and try again."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-              "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "stale": {
+            "statement": "An earlier ETag was refused with PreconditionFailed, and the trust store was unchanged.",
+            "tests": ["T21"]
+          }
         }
       },
       "changedBy": ["UpdateTrustStore"],
@@ -1128,14 +1050,19 @@
         {
           "behaviour": "Every new trust store has the same first ETag. An UpdateTrustStore that changes a value answers a new ETag and a later LastModifiedTime, even when it changes the value back to an earlier one. An UpdateTrustStore that sends the current values, even a bundle from another object with the same certificates, keeps the ETag and LastModifiedTime.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-                "name": "every new trust store has the same first ETag; an UpdateTrustStore that changes a value answers a new ETag and LastModifiedTime, which GetTrustStore and ListTrustStores return, even when it changes the value back; and one that sends the current values, even from another object with the same certificates, keeps both",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "first": {
+              "statement": "Every new trust store had the same first ETag.",
+              "tests": ["T20"]
+            },
+            "changed": {
+              "statement": "An update that changed a value answered a new ETag and LastModifiedTime, also when it changed the value back.",
+              "tests": ["T20"]
+            },
+            "same": {
+              "statement": "An update that sent the current values, even from another object with the same certificates, kept both.",
+              "tests": ["T20"]
+            }
           }
         }
       ]
@@ -1201,30 +1128,27 @@
         }
       ],
       "permission": "cloudfront:CreateTrustStore; cloudfront:TagResource with Tags; s3:GetObject on the bundle object if Version is omitted, or s3:GetObjectVersion if Version is supplied",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-            "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-            "name": "CreateTrustStore with UseClientCertificateOCSPEndpoint true answers it, and GetTrustStore reads it",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/tags.test.ts",
-            "name": "CreateTrustStore sets Tags, which ListTagsForResource reads by the trust store's ARN, TagResource adds or changes and UntagResource removes, and no answer of the trust store's own calls has them",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
-            "name": "CreateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
-            "verifiedAt": "2026-12-15"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines CreateTrustStore.",
+          "provider": ["S14"]
+        },
+        "answer": {
+          "statement": "CreateTrustStore answered the new trust store with its Id, ARN and ETag.",
+          "tests": ["T2"]
+        },
+        "ocsp": {
+          "statement": "CreateTrustStore took UseClientCertificateOCSPEndpoint true.",
+          "tests": ["T22"]
+        },
+        "tags": {
+          "statement": "CreateTrustStore set Tags.",
+          "tests": ["T19"]
+        },
+        "permission": {
+          "statement": "CreateTrustStore without the S3 permission to read the bundle returned EntityNotFound, and succeeded with that permission.",
+          "tests": ["T23"]
+        }
       }
     },
     {
@@ -1280,42 +1204,36 @@
           "kind": "not found",
           "message": "The specified trust store does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/not-found.test.ts",
-              "name": "GetTrustStore, UpdateTrustStore and DeleteTrustStore of a deleted trust store, an ID that no trust store has, or a malformed ID are refused with EntityNotFound 'The specified trust store does not exist.'",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetTrustStore of a deleted trust store, an unused ID or a malformed ID was refused with EntityNotFound.",
+            "tests": ["T24"]
+          }
         }
       },
       "permission": "cloudfront:GetTrustStore",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-            "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "Identifier finds the trust store by its Id, its Arn or its Name.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-                "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "identifier": {
+              "statement": "GetTrustStore by Id, ARN or Name read the same trust store.",
+              "tests": ["T2"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines GetTrustStore.",
+          "provider": ["S15"]
+        },
+        "answer": {
+          "statement": "GetTrustStore read a new trust store at once.",
+          "tests": ["T2"]
+        }
+      }
     },
     {
       "name": "UpdateTrustStore",
@@ -1382,52 +1300,44 @@
           "kind": "not found",
           "message": "The specified trust store does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/not-found.test.ts",
-              "name": "GetTrustStore, UpdateTrustStore and DeleteTrustStore of a deleted trust store, an ID that no trust store has, or a malformed ID are refused with EntityNotFound 'The specified trust store does not exist.'",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "UpdateTrustStore of a deleted trust store, an unused ID or a malformed ID was refused with EntityNotFound.",
+            "tests": ["T24"]
+          }
         }
       },
       "permission": "cloudfront:UpdateTrustStore; when replacing the bundle, s3:GetObject on the bundle object if Version is omitted, or s3:GetObjectVersion if Version is supplied",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-            "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
-            "name": "UpdateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
-            "verifiedAt": "2026-12-15"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
-            "name": "UpdateTrustStore changes only UseClientCertificateOCSPEndpoint without S3 permissions",
-            "verifiedAt": "2026-12-15"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "A request must send CaCertificatesBundleSource, UseClientCertificateOCSPEndpoint or both. One with neither is refused with InvalidArgument `Invalid parameter received. UpdateTrustStoreRequest`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-                "name": "UpdateTrustStore with neither CaCertificatesBundleSource nor UseClientCertificateOCSPEndpoint is refused with InvalidArgument, and the trust store is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "neither": {
+              "statement": "UpdateTrustStore with neither input was refused with InvalidArgument, and the trust store was unchanged.",
+              "tests": ["T27"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines UpdateTrustStore.",
+          "provider": ["S16"]
+        },
+        "partial": {
+          "statement": "UpdateTrustStore with only one of the two inputs changed it and kept the other.",
+          "tests": ["T4"]
+        },
+        "permission": {
+          "statement": "UpdateTrustStore without the S3 permission to read a new bundle returned EntityNotFound, and succeeded with that permission.",
+          "tests": ["T25"]
+        },
+        "noS3": {
+          "statement": "UpdateTrustStore of only UseClientCertificateOCSPEndpoint needed no S3 permissions.",
+          "tests": ["T26"]
+        }
+      }
     },
     {
       "name": "DeleteTrustStore",
@@ -1448,26 +1358,23 @@
           "kind": "not found",
           "message": "The specified trust store does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/not-found.test.ts",
-              "name": "GetTrustStore, UpdateTrustStore and DeleteTrustStore of a deleted trust store, an ID that no trust store has, or a malformed ID are refused with EntityNotFound 'The specified trust store does not exist.'",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "DeleteTrustStore of a deleted trust store, an unused ID or a malformed ID was refused with EntityNotFound.",
+            "tests": ["T24"]
+          }
         }
       },
       "permission": "cloudfront:DeleteTrustStore",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-            "name": "after DeleteTrustStore, GetTrustStore is refused with EntityNotFound and ListTrustStores leaves the trust store out at once",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines DeleteTrustStore.",
+          "provider": ["S17"]
+        },
+        "gone": {
+          "statement": "After DeleteTrustStore, GetTrustStore was refused and ListTrustStores left the trust store out.",
+          "tests": ["T28"]
+        }
       }
     },
     {
@@ -1526,63 +1433,53 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListTrustStores",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/list.test.ts",
-            "name": "ListTrustStores pages with MaxItems and Marker, answering the Id of the page's last trust store as NextMarker even on the last page, and the page after the last is empty without NextMarker",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "The last page has a NextMarker too, so a caller only knows it has every trust store when a page is empty. MaxItems 0 answers an empty page.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/list.test.ts",
-                "name": "ListTrustStores pages with MaxItems and Marker, answering the Id of the page's last trust store as NextMarker even on the last page, and the page after the last is empty without NextMarker",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/trust-store/list.test.ts",
-                "name": "ListTrustStores with MaxItems 0 answers no trust stores and no NextMarker",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "last": {
+              "statement": "The last page had a NextMarker, and the page after it was empty without one.",
+              "tests": ["T29"]
+            },
+            "zero": {
+              "statement": "MaxItems 0 answered no trust stores and no NextMarker.",
+              "tests": ["T30"]
+            }
           }
         },
         {
           "behaviour": "ListTrustStores leaves out UseClientCertificateOCSPEndpoint.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-                "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "ListTrustStores answered the trust store without UseClientCertificateOCSPEndpoint.",
+              "tests": ["T2"]
+            }
           }
         },
         {
           "behaviour": "A Marker that isn't the Id of a trust store is refused with EntityNotFound `The specified trust store does not exist.`",
           "appliesTo": "sends",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/list.test.ts",
-                "name": "ListTrustStores with a Marker that isn't the Id of a trust store is refused with EntityNotFound",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "marker": {
+              "statement": "A Marker that isn't the Id of a trust store was refused with EntityNotFound 'The specified trust store does not exist.'",
+              "tests": ["T31"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines ListTrustStores.",
+          "provider": ["S18"]
+        },
+        "pages": {
+          "statement": "ListTrustStores paged with MaxItems and Marker.",
+          "tests": ["T29"]
+        }
+      }
     }
   ],
   "operations": [
@@ -1599,26 +1496,20 @@
           "code": "EntityAlreadyExists",
           "kind": "already exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-              "name": "CreateTrustStore with the Name of another trust store is refused with EntityAlreadyExists 409, and the Name can be given to a new trust store at once after that one is deleted",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "A create with another trust store's Name was refused.",
+            "tests": ["T1"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-              "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetTrustStore and ListTrustStores read a new trust store at once.",
+            "tests": ["T2"]
+          }
         }
       },
       "notes": []
@@ -1641,14 +1532,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-              "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetTrustStore showed an update at once.",
+            "tests": ["T4"]
+          }
         }
       },
       "notes": []
@@ -1662,29 +1550,26 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
-              "name": "after DeleteTrustStore, GetTrustStore is refused with EntityNotFound and ListTrustStores leaves the trust store out at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetTrustStore and ListTrustStores no longer had a deleted trust store at once.",
+            "tests": ["T28"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "CloudFront refuses to delete a trust store while a distribution uses it for viewer mutual TLS. UpdateTrustStore can still replace the certificates.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/trust-stores-certificate-management.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/in-use.test.ts",
-                "name": "DeleteTrustStore of a trust store that a distribution's ViewerMtlsConfig names is refused with CannotDeleteEntityWhileInUse 409, and UpdateTrustStore of it succeeds",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Before deleting a trust store, disassociate it from all CloudFront distributions.",
+              "provider": ["S19"]
+            },
+            "observed": {
+              "statement": "DeleteTrustStore of a trust store that a distribution named was refused with CannotDeleteEntityWhileInUse, and UpdateTrustStore of it succeeded.",
+              "tests": ["T32"]
+            }
           }
         }
       ]
@@ -1706,41 +1591,35 @@
       "status": 403,
       "message": "User: {principal} is not authorized to perform: cloudfront:{action} on resource: {resource} because no identity-based policy allows the cloudfront:{action} action",
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/permission.test.ts",
-              "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateTrustStore, GetTrustStore, UpdateTrustStore, DeleteTrustStore and ListTrustStores",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
-        }
-      },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/permission.test.ts",
-            "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateTrustStore, GetTrustStore, UpdateTrustStore, DeleteTrustStore and ListTrustStores",
-            "verifiedAt": "2026-12-13"
+        "claims": {
+          "listed": {
+            "statement": "The API model lists AccessDenied for the trust store calls.",
+            "provider": ["S20"]
+          },
+          "observed": {
+            "statement": "Each of the five trust store calls by a caller whose policies didn't allow it was refused with AccessDenied.",
+            "tests": ["T33"]
           }
-        ]
+        }
       },
       "notes": [
         {
           "behaviour": "GetTrustStore by a caller that isn't allowed it answers EntityNotFound for an ID that no trust store has, and AccessDenied only for a trust store that exists. UpdateTrustStore and DeleteTrustStore answer AccessDenied either way.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/permission.test.ts",
-                "name": "GetTrustStore by a caller whose policies don't allow it, of an ID that no trust store has, is refused with EntityNotFound, while UpdateTrustStore and DeleteTrustStore of it are AccessDenied",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "masked": {
+              "statement": "Without permission, GetTrustStore of an unused ID answered EntityNotFound, while UpdateTrustStore and DeleteTrustStore of it answered AccessDenied.",
+              "tests": ["T34"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "observed": {
+          "statement": "A caller whose policies didn't allow the call was refused with AccessDenied 403.",
+          "tests": ["T33"]
+        }
+      }
     },
     {
       "code": "EntityAlreadyExists",
@@ -1748,14 +1627,11 @@
       "status": 409,
       "message": "A trust store with the same name already exists in this AWS account.",
       "calls": ["CreateTrustStore"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-            "name": "CreateTrustStore with the Name of another trust store is refused with EntityAlreadyExists 409, and the Name can be given to a new trust store at once after that one is deleted",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateTrustStore with a Name in use was refused with EntityAlreadyExists 409.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1763,30 +1639,26 @@
       "kind": "quota",
       "status": 400,
       "calls": ["CreateTrustStore", "UpdateTrustStore"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-            "name": "a bundle of 25 CA certificates is accepted, and CreateTrustStore and UpdateTrustStore with 26 are refused with EntityLimitExceeded",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "UpdateTrustStore returns it for a bundle of more than 25 certificates, though the API model doesn't list it for UpdateTrustStore.",
           "status": "verified",
-          "proof": {
-            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "a bundle of 25 CA certificates is accepted, and CreateTrustStore and UpdateTrustStore with 26 are refused with EntityLimitExceeded",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
+          "claims": {
+            "modelled": {
+              "statement": "The API model lists UpdateTrustStore's errors, and EntityLimitExceeded isn't among them.",
+              "provider": ["S22"]
+            },
+            "observed": {
+              "statement": "UpdateTrustStore returned EntityLimitExceeded for a bundle of 26 certificates.",
+              "tests": ["T14"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["modelled", "observed"],
+              "reason": "The model leaves out an error that the call returned."
+            }
+          ]
         },
         {
           "behaviour": "CreateTrustStore may also return EntityLimitExceeded when the account reaches its trust store quota.",
@@ -1794,7 +1666,17 @@
           "testBlockedBy": "account-verification-required",
           "testBlockReason": "Service Quotas reported a limit of 20 trust stores. CloudFront required account verification before it would create the first store."
         }
-      ]
+      ],
+      "claims": {
+        "listed": {
+          "statement": "The API model lists EntityLimitExceeded for CreateTrustStore.",
+          "provider": ["S21"]
+        },
+        "observed": {
+          "statement": "CreateTrustStore and UpdateTrustStore refused a bundle of 26 certificates with EntityLimitExceeded.",
+          "tests": ["T14"]
+        }
+      }
     },
     {
       "code": "EntityNotFound",
@@ -1807,71 +1689,60 @@
         "DeleteTrustStore",
         "ListTrustStores"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/not-found.test.ts",
-            "name": "GetTrustStore, UpdateTrustStore and DeleteTrustStore of a deleted trust store, an ID that no trust store has, or a malformed ID are refused with EntityNotFound 'The specified trust store does not exist.'",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-            "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-            "verifiedAt": "2026-12-15"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/list.test.ts",
-            "name": "ListTrustStores with a Marker that isn't the Id of a trust store is refused with EntityNotFound",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
-            "name": "CreateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
-            "verifiedAt": "2026-12-15"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
-            "name": "UpdateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
-            "verifiedAt": "2026-12-15"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "CreateTrustStore and UpdateTrustStore report `The specified CA Certificates Bundle does not exist.` when the bundle is missing or the caller lacks permission to read it. GetTrustStore, UpdateTrustStore and DeleteTrustStore report `The specified trust store does not exist.` for a missing trust store. ListTrustStores reports the same error when Marker does not identify a trust store.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/not-found.test.ts",
-                "name": "GetTrustStore, UpdateTrustStore and DeleteTrustStore of a deleted trust store, an ID that no trust store has, or a malformed ID are refused with EntityNotFound 'The specified trust store does not exist.'",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-                "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
-                "verifiedAt": "2026-12-15"
-              },
-              {
-                "path": "tests/aws/cloudfront/trust-store/list.test.ts",
-                "name": "ListTrustStores with a Marker that isn't the Id of a trust store is refused with EntityNotFound",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
-                "name": "CreateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
-                "verifiedAt": "2026-12-15"
-              },
-              {
-                "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
-                "name": "UpdateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
-                "verifiedAt": "2026-12-15"
-              }
-            ]
+          "claims": {
+            "store": {
+              "statement": "The message for a missing trust store was 'The specified trust store does not exist.'",
+              "tests": ["T24"]
+            },
+            "bundle": {
+              "statement": "The message for a missing bundle was 'The specified CA Certificates Bundle does not exist.'",
+              "tests": ["T7"]
+            },
+            "marker": {
+              "statement": "An unknown Marker gave the trust store message.",
+              "tests": ["T31"]
+            },
+            "create": {
+              "statement": "A create without permission to read the bundle gave EntityNotFound.",
+              "tests": ["T23"]
+            },
+            "update": {
+              "statement": "An update without permission to read the bundle gave EntityNotFound.",
+              "tests": ["T25"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "listed": {
+          "statement": "The API model lists EntityNotFound for the trust store calls.",
+          "provider": ["S23"]
+        },
+        "store": {
+          "statement": "Calls on a trust store that doesn't exist were refused with EntityNotFound.",
+          "tests": ["T24"]
+        },
+        "bundle": {
+          "statement": "A bundle that doesn't exist was refused with EntityNotFound.",
+          "tests": ["T7"]
+        },
+        "marker": {
+          "statement": "An unknown Marker was refused with EntityNotFound.",
+          "tests": ["T31"]
+        },
+        "create": {
+          "statement": "A create without permission to read the bundle was refused with EntityNotFound.",
+          "tests": ["T23"]
+        },
+        "update": {
+          "statement": "An update without permission to read the bundle was refused with EntityNotFound.",
+          "tests": ["T25"]
+        }
+      }
     },
     {
       "code": "InvalidArgument",
@@ -1886,40 +1757,34 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-              "name": "CreateTrustStore and UpdateTrustStore with a bundle that isn't PEM, is empty, or holds a certificate that isn't a CA's are refused with InvalidArgument 'The request contains an invalid CA Certificates Bundle.', and the trust store is unchanged",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-              "name": "UpdateTrustStore with neither CaCertificatesBundleSource nor UseClientCertificateOCSPEndpoint is refused with InvalidArgument, and the trust store is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "bundle": {
+            "statement": "The trust store was unchanged after a bundle was refused with InvalidArgument.",
+            "tests": ["T13"]
+          },
+          "neither": {
+            "statement": "The trust store was unchanged after the update with neither input.",
+            "tests": ["T27"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/name.test.ts",
-            "name": "CreateTrustStore without Name, or with an empty Name, one of more than 64 characters or one with a character other than a-z A-Z 0-9 - _, is refused with InvalidArgument 'Name format is invalid', and a Name of 1 or 64 of those characters is accepted",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-            "name": "CreateTrustStore and UpdateTrustStore with a bundle that isn't PEM, is empty, or holds a certificate that isn't a CA's are refused with InvalidArgument 'The request contains an invalid CA Certificates Bundle.', and the trust store is unchanged",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/update.test.ts",
-            "name": "UpdateTrustStore with neither CaCertificatesBundleSource nor UseClientCertificateOCSPEndpoint is refused with InvalidArgument, and the trust store is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "listed": {
+          "statement": "The API model lists InvalidArgument for the trust store calls.",
+          "provider": ["S24"]
+        },
+        "name": {
+          "statement": "An invalid Name was refused with InvalidArgument.",
+          "tests": ["T5"]
+        },
+        "bundle": {
+          "statement": "An invalid bundle was refused with InvalidArgument.",
+          "tests": ["T13"]
+        },
+        "neither": {
+          "statement": "An update with neither input was refused with InvalidArgument.",
+          "tests": ["T27"]
+        }
       }
     },
     {
@@ -1928,34 +1793,27 @@
       "status": 400,
       "calls": ["CreateTrustStore", "UpdateTrustStore", "DeleteTrustStore"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-            "name": "CreateTrustStore without CaCertificatesBundleSource is refused with MalformedXML that the member must not be null",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-            "name": "CreateTrustStore and UpdateTrustStore with a Region that isn't in the form of a region's are refused with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/tags.test.ts",
-            "name": "CreateTrustStore with a tag key that has a character other than letters, numbers, spaces and _ . : / = + - @ is refused with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-            "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-            "name": "CreateTrustStore and UpdateTrustStore require Bucket, Key and Region in the S3 location",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "source": {
+          "statement": "A create without CaCertificatesBundleSource was refused with MalformedXML.",
+          "tests": ["T12"]
+        },
+        "region": {
+          "statement": "A malformed Region was refused with MalformedXML.",
+          "tests": ["T10"]
+        },
+        "tag": {
+          "statement": "A tag key with a disallowed character was refused with MalformedXML.",
+          "tests": ["T17"]
+        },
+        "ifMatch": {
+          "statement": "A missing IfMatch was refused with MalformedXML.",
+          "tests": ["T21"]
+        },
+        "location": {
+          "statement": "An S3 location without Bucket, Key or Region was refused with MalformedXML.",
+          "tests": ["T9"]
+        }
       }
     },
     {
@@ -1963,24 +1821,24 @@
       "kind": "invalid input",
       "status": 400,
       "calls": ["CreateTrustStore"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      },
       "notes": [
         {
           "behaviour": "A tag key with a character that the pattern doesn't allow is refused with MalformedXML, not InvalidTagging.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/trust-store/tags.test.ts",
-                "name": "CreateTrustStore with a tag key that has a character other than letters, numbers, spaces and _ . : / = + - @ is refused with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "malformed": {
+              "statement": "A tag key with a disallowed character was refused with MalformedXML.",
+              "tests": ["T17"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "listed": {
+          "statement": "The API model lists InvalidTagging for CreateTrustStore.",
+          "provider": ["S25"]
+        }
+      }
     },
     {
       "code": "InvalidIfMatchVersion",
@@ -1990,24 +1848,18 @@
       "calls": ["UpdateTrustStore", "DeleteTrustStore"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-              "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The trust store was unchanged.",
+            "tests": ["T21"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-            "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdateTrustStore and DeleteTrustStore with a value that isn't an ETag were refused with InvalidIfMatchVersion.",
+          "tests": ["T21"]
+        }
       }
     },
     {
@@ -2019,24 +1871,18 @@
       "calls": ["UpdateTrustStore", "DeleteTrustStore"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-              "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The trust store was unchanged.",
+            "tests": ["T21"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
-            "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdateTrustStore and DeleteTrustStore with an earlier ETag were refused with PreconditionFailed.",
+          "tests": ["T21"]
+        }
       }
     },
     {
@@ -2046,14 +1892,11 @@
       "reason": "A distribution's ViewerMtlsConfig names the trust store.",
       "message": "The specified trust store is currently associated with a distribution. You must disassociate the trust store before you can delete it.",
       "calls": ["DeleteTrustStore"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/in-use.test.ts",
-            "name": "DeleteTrustStore of a trust store that a distribution's ViewerMtlsConfig names is refused with CannotDeleteEntityWhileInUse 409, and UpdateTrustStore of it succeeds",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "DeleteTrustStore of a trust store in use was refused with CannotDeleteEntityWhileInUse 409.",
+          "tests": ["T32"]
+        }
       }
     },
     {
@@ -2063,25 +1906,19 @@
       "status": 500,
       "calls": ["CreateTrustStore"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-            "name": "CreateTrustStore without a tag Key returns InternalFailure 500 and creates no resource",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/trust-store/required.test.ts",
-              "name": "CreateTrustStore without a tag Key returns InternalFailure 500 and creates no resource",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "CreateTrustStore without a tag Key created no resource.",
+            "tests": ["T18"]
+          }
+        }
+      },
+      "claims": {
+        "observed": {
+          "statement": "CreateTrustStore without a tag Key returned InternalFailure 500.",
+          "tests": ["T18"]
         }
       }
     },
@@ -2110,94 +1947,342 @@
         "code": "EntityLimitExceeded",
         "kind": "quota"
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
-            "name": "a bundle of 25 CA certificates is accepted, and CreateTrustStore and UpdateTrustStore with 26 are refused with EntityLimitExceeded",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/trust-store/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for trust stores and their certificates",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "adjustable": true
+      "adjustable": true,
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a default quota of 25 certificates in a CA bundle.",
+          "provider": ["S26"]
+        },
+        "enforced": {
+          "statement": "26 certificates were refused and 25 accepted.",
+          "tests": ["T14"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas reported the default limits for trust stores and their certificates.",
+          "tests": ["T35"]
+        }
+      }
     },
     {
       "scope": "resource",
       "measure": "trust stores per account",
       "max": "20",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for trust stores and their certificates",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a default quota of 20 trust stores per account.",
+          "provider": ["S27"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas reported the default limits for trust stores and their certificates.",
+          "tests": ["T35"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "size of the CA bundle",
       "max": "1 MB",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for trust stores and their certificates",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "adjustable": false
+      "adjustable": false,
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a CA bundle size of 1 MB.",
+          "provider": ["S28"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas reported the default limits for trust stores and their certificates.",
+          "tests": ["T35"]
+        }
+      }
     },
     {
       "scope": "resource",
       "measure": "size of a certificate in the CA bundle",
       "max": "16384 bytes",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for trust stores and their certificates",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a certificate size of 16384 in a CA bundle.",
+          "provider": ["S29"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas reported the default limits for trust stores and their certificates.",
+          "tests": ["T35"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "depth of a certificate chain",
       "max": "4",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a certificate chain depth of 4.",
+          "provider": ["S30"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "distributions per trust store",
       "max": "300",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/trust-store/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for trust stores and their certificates",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "adjustable": true
+      "adjustable": true,
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a quota of 300 distributions per trust store.",
+          "provider": ["S31"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas reported the default limits for trust stores and their certificates.",
+          "tests": ["T35"]
+        }
+      }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Amazon CloudFront endpoints"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S2": "GetTrustStoreRequest, Identifier, required",
+        "S3": "UpdateTrustStoreRequest, Id, required",
+        "S4": "DeleteTrustStoreRequest, Id, required",
+        "S6": "CaCertificatesBundleS3Location, Bucket, required",
+        "S7": "CaCertificatesBundleS3Location, Key, required",
+        "S8": "CaCertificatesBundleS3Location, Region, required",
+        "S9": "CaCertificatesBundleSource, CaCertificatesBundleS3Location",
+        "S12": "Tag, Key, required",
+        "S14": "operations, CreateTrustStore",
+        "S15": "operations, GetTrustStore",
+        "S16": "operations, UpdateTrustStore",
+        "S17": "operations, DeleteTrustStore",
+        "S18": "operations, ListTrustStores",
+        "S20": "Trust store operations, errors, AccessDenied",
+        "S21": "CreateTrustStore, errors, EntityLimitExceeded",
+        "S22": "UpdateTrustStore, errors",
+        "S23": "Trust store operations, errors, EntityNotFound",
+        "S24": "Trust store operations, errors, InvalidArgument",
+        "S25": "CreateTrustStore, errors, InvalidTagging"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-truststore.html",
+      "basis": "specification",
+      "locations": {
+        "S5": "Properties, Name, Update requires"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/trust-stores-certificate-management.html",
+      "basis": "specification",
+      "locations": {
+        "S10": "Create a trust store",
+        "S11": "Certificate requirements and specifications, line breaks",
+        "S19": "Delete a trust store, Prerequisites"
+      }
+    },
+    {
+      "url": "https://github.com/hashicorp/terraform-provider-aws/blob/main/internal/service/cloudfront/trust_store.go",
+      "basis": "implementation",
+      "locations": {
+        "S13": "waitTrustStoreActive"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S26": "Quotas on mTLS and trust stores, number of certificates in CA bundle",
+        "S27": "Quotas on mTLS and trust stores, trust stores per AWS account",
+        "S28": "Quotas on mTLS and trust stores, CA bundle size",
+        "S29": "Quotas on mTLS and trust stores, certificate size in CA bundle",
+        "S30": "Quotas on mTLS and trust stores, certificate chain depth",
+        "S31": "Quotas on mTLS and trust stores, distributions per trust store"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/trust-store/name.test.ts",
+      "name": "CreateTrustStore with the Name of another trust store is refused with EntityAlreadyExists 409, and the Name can be given to a new trust store at once after that one is deleted",
+      "verifiedAt": "2026-12-13"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
+      "name": "CreateTrustStore answers the trust store active at once, with an Id, the ARN arn:aws:cloudfront::{account}:trust-store/{Id}, its Name, the number of CA certificates, UseClientCertificateOCSPEndpoint false and an ETag, and GetTrustStore by its Id, ARN or Name and ListTrustStores read the same at once",
+      "verifiedAt": "2026-12-13"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/trust-store/global.test.ts",
+      "name": "GetTrustStore from eu-west-2 reads the trust store created from us-east-1",
+      "verifiedAt": "2026-12-15"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/trust-store/update.test.ts",
+      "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
+      "verifiedAt": "2026-12-13"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/trust-store/name.test.ts",
+      "name": "CreateTrustStore without Name, or with an empty Name, one of more than 64 characters or one with a character other than a-z A-Z 0-9 - _, is refused with InvalidArgument 'Name format is invalid', and a Name of 1 or 64 of those characters is accepted",
+      "verifiedAt": "2026-12-13"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/trust-store/name.test.ts",
+      "name": "CreateTrustStore with a Name that starts with ts_ is refused with InvalidArgument 'The request contains an invalid TrustStore name.'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
+      "name": "CreateTrustStore and UpdateTrustStore with a Bucket, Key or Version that doesn't exist, or a Region other than the bucket's, are refused with EntityNotFound 'The specified CA Certificates Bundle does not exist.'",
+      "verifiedAt": "2026-12-15"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
+      "name": "CreateTrustStore reads the version of the object that Version names, or the latest without it, and the trust store keeps the certificates it read after the object changes or is deleted",
+      "verifiedAt": "2026-12-13"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/trust-store/required.test.ts",
+      "name": "CreateTrustStore and UpdateTrustStore require Bucket, Key and Region in the S3 location",
+      "verifiedAt": "2026-12-14"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
+      "name": "CreateTrustStore and UpdateTrustStore with a Region that isn't in the form of a region's are refused with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/trust-store/global.test.ts",
+      "name": "CreateTrustStore and UpdateTrustStore import bundles from both eu-west-2 and us-east-1",
+      "verifiedAt": "2026-12-15"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
+      "name": "CreateTrustStore without CaCertificatesBundleSource is refused with MalformedXML that the member must not be null",
+      "verifiedAt": "2026-12-13"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
+      "name": "CreateTrustStore and UpdateTrustStore with a bundle that isn't PEM, is empty, or holds a certificate that isn't a CA's are refused with InvalidArgument 'The request contains an invalid CA Certificates Bundle.', and the trust store is unchanged",
+      "verifiedAt": "2026-12-13"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
+      "name": "a bundle of 25 CA certificates is accepted, and CreateTrustStore and UpdateTrustStore with 26 are refused with EntityLimitExceeded",
+      "verifiedAt": "2026-12-13"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
+      "name": "no answer of CreateTrustStore, GetTrustStore, UpdateTrustStore or ListTrustStores has CaCertificatesBundleSource or its members",
+      "verifiedAt": "2026-12-13"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/trust-store/bundle.test.ts",
+      "name": "NumberOfCaCertificates counts a certificate that the bundle repeats twice, and a blank line between certificates is accepted",
+      "verifiedAt": "2026-12-13"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/trust-store/tags.test.ts",
+      "name": "CreateTrustStore with a tag key that has a character other than letters, numbers, spaces and _ . : / = + - @ is refused with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/trust-store/required.test.ts",
+      "name": "CreateTrustStore without a tag Key returns InternalFailure 500 and creates no resource",
+      "verifiedAt": "2026-12-14"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/trust-store/tags.test.ts",
+      "name": "CreateTrustStore sets Tags, which ListTagsForResource reads by the trust store's ARN, TagResource adds or changes and UntagResource removes, and no answer of the trust store's own calls has them",
+      "verifiedAt": "2026-12-13"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
+      "name": "every new trust store has the same first ETag; an UpdateTrustStore that changes a value answers a new ETag and LastModifiedTime, which GetTrustStore and ListTrustStores return, even when it changes the value back; and one that sends the current values, even from another object with the same certificates, keeps both",
+      "verifiedAt": "2026-12-13"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/trust-store/etag.test.ts",
+      "name": "UpdateTrustStore and DeleteTrustStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the trust store is unchanged",
+      "verifiedAt": "2026-12-13"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/trust-store/update.test.ts",
+      "name": "CreateTrustStore with UseClientCertificateOCSPEndpoint true answers it, and GetTrustStore reads it",
+      "verifiedAt": "2026-12-13"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+      "name": "CreateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
+      "verifiedAt": "2026-12-15"
+    },
+    "T24": {
+      "path": "tests/aws/cloudfront/trust-store/not-found.test.ts",
+      "name": "GetTrustStore, UpdateTrustStore and DeleteTrustStore of a deleted trust store, an ID that no trust store has, or a malformed ID are refused with EntityNotFound 'The specified trust store does not exist.'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T25": {
+      "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+      "name": "UpdateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
+      "verifiedAt": "2026-12-15"
+    },
+    "T26": {
+      "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+      "name": "UpdateTrustStore changes only UseClientCertificateOCSPEndpoint without S3 permissions",
+      "verifiedAt": "2026-12-15"
+    },
+    "T27": {
+      "path": "tests/aws/cloudfront/trust-store/update.test.ts",
+      "name": "UpdateTrustStore with neither CaCertificatesBundleSource nor UseClientCertificateOCSPEndpoint is refused with InvalidArgument, and the trust store is unchanged",
+      "verifiedAt": "2026-12-13"
+    },
+    "T28": {
+      "path": "tests/aws/cloudfront/trust-store/create-read.test.ts",
+      "name": "after DeleteTrustStore, GetTrustStore is refused with EntityNotFound and ListTrustStores leaves the trust store out at once",
+      "verifiedAt": "2026-12-13"
+    },
+    "T29": {
+      "path": "tests/aws/cloudfront/trust-store/list.test.ts",
+      "name": "ListTrustStores pages with MaxItems and Marker, answering the Id of the page's last trust store as NextMarker even on the last page, and the page after the last is empty without NextMarker",
+      "verifiedAt": "2026-12-13"
+    },
+    "T30": {
+      "path": "tests/aws/cloudfront/trust-store/list.test.ts",
+      "name": "ListTrustStores with MaxItems 0 answers no trust stores and no NextMarker",
+      "verifiedAt": "2026-12-13"
+    },
+    "T31": {
+      "path": "tests/aws/cloudfront/trust-store/list.test.ts",
+      "name": "ListTrustStores with a Marker that isn't the Id of a trust store is refused with EntityNotFound",
+      "verifiedAt": "2026-12-13"
+    },
+    "T32": {
+      "path": "tests/aws/cloudfront/trust-store/in-use.test.ts",
+      "name": "DeleteTrustStore of a trust store that a distribution's ViewerMtlsConfig names is refused with CannotDeleteEntityWhileInUse 409, and UpdateTrustStore of it succeeds",
+      "verifiedAt": "2026-12-13"
+    },
+    "T33": {
+      "path": "tests/aws/cloudfront/trust-store/permission.test.ts",
+      "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateTrustStore, GetTrustStore, UpdateTrustStore, DeleteTrustStore and ListTrustStores",
+      "verifiedAt": "2026-12-13"
+    },
+    "T34": {
+      "path": "tests/aws/cloudfront/trust-store/permission.test.ts",
+      "name": "GetTrustStore by a caller whose policies don't allow it, of an ID that no trust store has, is refused with EntityNotFound, while UpdateTrustStore and DeleteTrustStore of it are AccessDenied",
+      "verifiedAt": "2026-12-13"
+    },
+    "T35": {
+      "path": "tests/aws/cloudfront/trust-store/account-quota.test.ts",
+      "name": "AWS Service Quotas reports the default limits for trust stores and their certificates",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }

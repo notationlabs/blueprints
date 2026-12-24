@@ -4,7 +4,7 @@ import { schemaErrors } from "../../cli/lib/checks/schema.ts";
 import { ignoredOnUpdateByFits } from "../../cli/lib/checks/fields.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
-import { blueprint, call, field, file } from "./fixtures.ts";
+import { evidence, blueprint, call, field, file } from "./fixtures.ts";
 
 const GET = "GET /things/{id}";
 const PUT = "PUT /things/{id}";
@@ -47,15 +47,14 @@ const thing = (tags: Partial<Field>) =>
     ],
   });
 
-const proof = { source: "https://example.com/model" };
 const ignoredBy = (calls: [string, ...string[]]) => ({
-  ignoredOnUpdateBy: { calls, proof },
+  ignoredOnUpdateBy: { calls, ...evidence },
 });
 
-test("ignoredOnUpdateBy requires proof", () => {
+test("ignoredOnUpdateBy requires evidence", () => {
   expect(
     schemaErrors(thing({ ignoredOnUpdateBy: { calls: [PUT] } as never })),
-  ).toContainEqual(expect.stringContaining("ignoredOnUpdateBy.proof"));
+  ).toContainEqual(expect.stringContaining("ignoredOnUpdateBy.claims"));
 });
 
 test("ignoredOnUpdateByFits requires each call to be in setOnCreateBy and not in updatedBy or clearedBy", () => {
