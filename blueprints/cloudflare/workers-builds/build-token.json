@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers-builds/build-token",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "Cloudflare",
   "service": "Workers Builds",
   "name": "BuildToken",
@@ -13,27 +13,21 @@
       {
         "behaviour": "There is no call that reads one build token. Find it in the list, and read every page.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-              "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A created build token was found in the list, which was read page by page. The API has no call that reads one.",
+            "tests": ["T1"]
+          }
         }
       },
       {
         "behaviour": "Names need not be unique. Each create makes a new build token, also for the same API token and name.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-              "name": "a create accepts a secret and token ID without checking them, and allows a duplicate name",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Creates with the same name, API token and secret made separate build tokens.",
+            "tests": ["T2"]
+          }
         }
       }
     ]
@@ -53,20 +47,29 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/builds/tokens",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `POST /accounts/{account_id}/builds/tokens`.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/builds/tokens",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `GET /accounts/{account_id}/builds/tokens`.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/builds/tokens/{build_token_uuid}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens~1%7Bbuild_token_uuid%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `DELETE /accounts/{account_id}/builds/tokens/{build_token_uuid}`.",
+              "provider": ["S3"]
+            }
           }
         }
       ],
@@ -83,15 +86,15 @@
       ],
       "immutable": {
         "note": "No call changes a build token.",
-        "proof": {
-          "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/post",
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-              "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "model": {
+            "statement": "The API model has no call that changes a build token.",
+            "provider": ["S4"]
+          },
+          "observed": {
+            "statement": "The list returned a build token as the create answered it.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": []
@@ -113,15 +116,15 @@
             "code": "12002",
             "kind": "invalid input"
           },
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/post",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-                "name": "a create refuses a missing name, and a delete refuses a malformed ID",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API model requires `build_token_name` in the create.",
+              "provider": ["S5"]
+            },
+            "observed": {
+              "statement": "A create without `build_token_name` was refused with 400 12002.",
+              "tests": ["T3"]
+            }
           }
         }
       ],
@@ -129,8 +132,11 @@
         {
           "behaviour": "No call changes a build token. A different name needs a new build token.",
           "status": "assumed",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/post"
+          "claims": {
+            "documented": {
+              "statement": "No call changes a build token. A different name needs a new build token.",
+              "provider": ["S6"]
+            }
           }
         }
       ]
@@ -143,62 +149,56 @@
       "sensitive": true,
       "setOnCreateBy": ["POST /accounts/{account_id}/builds/tokens"],
       "neverReturned": {
-        "proof": {
-          "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/get",
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-              "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "The list returns build token metadata without the secrets.",
+            "provider": ["S7"]
+          },
+          "observed": {
+            "statement": "The create answer and the list omitted the secret.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The create stores the value without checking it. It accepted a value that is not a token, a token whose ID differs from `cloudflare_token_id` and an account-owned token.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-                "name": "a create accepts a secret and token ID without checking them, and allows a duplicate name",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The create accepted a value that isn't a token, a token whose ID differs from `cloudflare_token_id` and an account-owned token.",
+              "tests": ["T2"]
+            }
           }
         },
         {
           "behaviour": "A build that uses a value that is not a token stops with `build_outcome` `terminated`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-                "name": "a build whose build token holds an invalid secret stops with outcome terminated",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A build that used a build token holding a value that isn't a token stopped with `build_outcome` `terminated`.",
+              "tests": ["T4"]
+            }
           }
         },
         {
           "behaviour": "A Worker build configuration for a Cloudflare Artifacts repository is refused unless the token can read the repository.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
-                "name": "a create refuses a build token that can't read the Artifacts repository",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A create of a Worker build configuration for an Artifacts repository was refused when the build token couldn't read the repository.",
+              "tests": ["T5"]
+            }
           }
         },
         {
           "behaviour": "Cloudflare documents that only user-owned tokens work as build tokens.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#api-token"
+          "claims": {
+            "documented": {
+              "statement": "Cloudflare documents that only user-owned tokens work as build tokens.",
+              "provider": ["S8"]
+            }
           }
         }
       ]
@@ -219,21 +219,21 @@
         "whenMissing": {
           "result": "accepted",
           "calls": ["POST /accounts/{account_id}/builds/tokens"],
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-                "name": "a create accepts a secret and token ID without checking them, and allows a duplicate name",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The create accepted a `cloudflare_token_id` that names no token.",
+              "tests": ["T2"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "Cloudflare documents that a build whose token was deleted or rolled fails with `The build token selected for this build has been deleted or rolled and cannot be used for this build`.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/"
+          "claims": {
+            "documented": {
+              "statement": "Cloudflare documents that a build whose token was deleted or rolled fails with `The build token selected for this build has been deleted or rolled and cannot be used for this build`.",
+              "provider": ["S9"]
+            }
           }
         }
       },
@@ -250,14 +250,11 @@
       ],
       "readWhenNeverSet": {
         "value": "user",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-              "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A token created without `owner_type` was returned with `user`.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": []
@@ -325,25 +322,15 @@
         }
       ],
       "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a create accepts a secret and token ID without checking them, and allows a duplicate name",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a create refuses a missing name, and a delete refuses a malformed ID",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `POST /accounts/{account_id}/builds/tokens` to create a build token.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "The create answered the new token, didn't check the secret or token ID, and refused a missing name.",
+          "tests": ["T1", "T2", "T3"]
+        }
       }
     },
     {
@@ -432,15 +419,15 @@
         }
       ],
       "permission": "Workers CI Read, Workers CI Write or Workers Metadata Read-Only on the account, in a user-owned token. The dashboard calls Workers CI Write Workers Builds Configuration Edit.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `GET /accounts/{account_id}/builds/tokens` to list build tokens.",
+          "provider": ["S11"]
+        },
+        "observed": {
+          "statement": "The list returned the token without its secret.",
+          "tests": ["T1"]
+        }
       },
       "pageParameter": "page",
       "notes": [
@@ -495,34 +482,26 @@
         }
       ],
       "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens~1%7Bbuild_token_uuid%7D/delete",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-            "verifiedAt": "2026-12-18"
-          },
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a create refuses a missing name, and a delete refuses a malformed ID",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `DELETE /accounts/{account_id}/builds/tokens/{build_token_uuid}` to delete a build token.",
+          "provider": ["S12"]
+        },
+        "observed": {
+          "statement": "The delete removed the token from the list and refused a malformed ID.",
+          "tests": ["T1", "T3"]
+        }
       },
       "notFound": {
         "error": {
           "code": "12012",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-              "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A delete of a build token that was already deleted was refused with 404 12012.",
+            "tests": ["T1"]
+          }
         }
       }
     }
@@ -538,14 +517,11 @@
       "onCreateIfExists": {
         "sameInput": "duplicate",
         "differentInput": "duplicate",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-              "name": "a create accepts a secret and token ID without checking them, and allows a duplicate name",
-              "verifiedAt": "2026-12-18"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A repeat create, with the same or another secret, made another build token.",
+            "tests": ["T2"]
+          }
         }
       },
       "notes": []
@@ -581,27 +557,21 @@
         {
           "behaviour": "The delete only removes the registration. The API token stays active.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-                "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "After the delete, the API token stayed active.",
+              "tests": ["T1"]
+            }
           }
         },
         {
           "behaviour": "The delete of a build token that a trigger uses succeeds. The trigger can't start builds afterwards.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-                "name": "deleting a build token that a trigger uses succeeds, the trigger keeps its ID, and a build can't start",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The delete of a build token that a trigger used succeeded. The trigger kept its ID, and a build couldn't start.",
+              "tests": ["T6"]
+            }
           }
         }
       ]
@@ -615,14 +585,11 @@
       "status": 400,
       "message": "Invalid request body",
       "calls": ["POST /accounts/{account_id}/builds/tokens"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a create refuses a missing name, and a delete refuses a malformed ID",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "A create without a name was refused with 400 12002.",
+          "tests": ["T3"]
+        }
       }
     },
     {
@@ -634,14 +601,11 @@
         "DELETE /accounts/{account_id}/builds/tokens/{build_token_uuid}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a create refuses a missing name, and a delete refuses a malformed ID",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "A delete with a malformed ID was refused with 400 12003.",
+          "tests": ["T3"]
+        }
       }
     },
     {
@@ -652,15 +616,15 @@
       "calls": [
         "DELETE /accounts/{account_id}/builds/tokens/{build_token_uuid}"
       ],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens~1%7Bbuild_token_uuid%7D/delete",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The OpenAPI document describes the delete of a build token by UUID.",
+          "provider": ["S13"]
+        },
+        "observed": {
+          "statement": "A delete of a missing build token was refused with 404 12012.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -668,29 +632,33 @@
       "code": "12006",
       "status": 401,
       "message": "Invalid token",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The Builds API acts for a user, so an account-owned API token gets `Invalid token`, whatever its permissions.",
+          "provider": ["S14"]
+        },
+        "observed": {
+          "statement": "Builds calls refused an account-owned token with Workers CI Write with 401 12006.",
+          "tests": ["T7"]
+        }
       },
       "notes": [
         {
           "behaviour": "The Builds API acts for a user. It answers this to an account-owned API token, even one with Workers CI Write. Cloudflare's gateway answers a malformed token earlier, with 400 and code 9106.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The Builds API requires a user's token. It returns `Invalid token` to an account-owned token.",
+              "provider": ["S15"]
+            },
+            "account": {
+              "statement": "Builds calls answered an account-owned API token, one with Workers CI Write, with 401 12006.",
+              "tests": ["T7"]
+            },
+            "malformed": {
+              "statement": "A list of build tokens with a malformed token was answered earlier, with 400 and code 9106.",
+              "tests": ["T7"]
+            }
           }
         }
       ]
@@ -701,31 +669,115 @@
       "status": 403,
       "message": "Authentication error",
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
-            "verifiedAt": "2026-12-18"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "A user-owned token without a Builds permission was refused with 403 10000.",
+          "tests": ["T7"]
+        }
       },
       "notes": [
         {
           "behaviour": "The user-owned token has no Builds permission.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
-                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
-                "verifiedAt": "2026-12-18"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The user-owned token that was refused had no Builds permission.",
+              "tests": ["T7"]
+            }
           }
         }
       ]
     }
   ],
-  "limits": []
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/post",
+      "basis": "specification",
+      "locations": {
+        "S1": "POST /accounts/{account_id}/builds/tokens, account_id",
+        "S4": "build_token_uuid immutable",
+        "S5": "POST /accounts/{account_id}/builds/tokens, build_token_name",
+        "S6": "build_token_name",
+        "S10": "POST /accounts/{account_id}/builds/tokens"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens/get",
+      "basis": "specification",
+      "locations": {
+        "S2": "GET /accounts/{account_id}/builds/tokens, account_id",
+        "S7": "build_token_secret neverReturned",
+        "S11": "GET /accounts/{account_id}/builds/tokens"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1tokens~1%7Bbuild_token_uuid%7D/delete",
+      "basis": "specification",
+      "locations": {
+        "S3": "DELETE /accounts/{account_id}/builds/tokens/{build_token_uuid}, account_id",
+        "S12": "DELETE /accounts/{account_id}/builds/tokens/{build_token_uuid}",
+        "S13": "Error 12012"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#api-token",
+      "basis": "specification",
+      "locations": {
+        "S8": "build_token_secret"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/",
+      "basis": "specification",
+      "locations": {
+        "S9": "cloudflare_token_id references whenDeleted"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+      "basis": "specification",
+      "locations": {
+        "S14": "Error 12006",
+        "S15": "Error 12002"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+      "name": "a created build token is listed without its secret, and deleting it leaves the API token active",
+      "verifiedAt": "2026-12-18"
+    },
+    "T2": {
+      "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+      "name": "a create accepts a secret and token ID without checking them, and allows a duplicate name",
+      "verifiedAt": "2026-12-18"
+    },
+    "T3": {
+      "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+      "name": "a create refuses a missing name, and a delete refuses a malformed ID",
+      "verifiedAt": "2026-12-18"
+    },
+    "T4": {
+      "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+      "name": "a build whose build token holds an invalid secret stops with outcome terminated",
+      "verifiedAt": "2026-12-18"
+    },
+    "T5": {
+      "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+      "name": "a create refuses a build token that can't read the Artifacts repository",
+      "verifiedAt": "2026-12-18"
+    },
+    "T6": {
+      "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+      "name": "deleting a build token that a trigger uses succeeds, the trigger keeps its ID, and a build can't start",
+      "verifiedAt": "2026-12-18"
+    },
+    "T7": {
+      "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+      "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+      "verifiedAt": "2026-12-18"
+    }
+  }
 }
