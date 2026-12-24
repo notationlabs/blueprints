@@ -67,6 +67,9 @@ test("a PUT returns what it omits to the defaults, and needs the type, the name 
     comment: null,
     created_on: made.created_on,
   });
+  const read = await get(made.id);
+  expect(read).toMatchObject({ content: "192.0.2.2", ttl: 1, comment: null });
+  expect(read).not.toHaveProperty("comment_modified_on");
   await put({ type: "A", name: host, content: "192.0.2.2", proxied: true });
   expect(
     await put({ type: "A", name: host, content: "192.0.2.2" }),
@@ -92,10 +95,13 @@ test("a PATCH and a PUT can change the type, and the response says that this is 
   const { call } =
     await import("../../../../blueprints/cloudflare/transport.ts");
   const path = "/zones/{zone_id}/dns_records/{dns_record_id}";
+  // The message has no code.
   const deprecated = [
-    expect.objectContaining({
+    {
       message: "DNS record type update is deprecated",
-    }),
+      documentation_url:
+        "https://developers.cloudflare.com/fundamentals/api/reference/deprecations/#2026-01-23",
+    },
   ];
   const patched = await call(
     `PATCH ${path}`,
@@ -104,8 +110,9 @@ test("a PATCH and a PUT can change the type, and the response says that this is 
   );
   expect(patched).toMatchObject({
     result: { id: made.id, type: "AAAA", content: "2001:db8::1" },
-    messages: deprecated,
   });
+  expect(patched.messages).toEqual(deprecated);
+  expect(await get(made.id)).toMatchObject({ type: "AAAA" });
   const put = await call(
     `PUT ${path}`,
     { path: at, body: { type: "TXT", name: host, content: "text" } },
@@ -113,8 +120,9 @@ test("a PATCH and a PUT can change the type, and the response says that this is 
   );
   expect(put).toMatchObject({
     result: { id: made.id, type: "TXT", content: "text" },
-    messages: deprecated,
   });
+  expect(put.messages).toEqual(deprecated);
+  expect(await get(made.id)).toMatchObject({ type: "TXT", content: "text" });
 });
 
 test("a DELETE returns the id, and every later call on the id is refused", async () => {

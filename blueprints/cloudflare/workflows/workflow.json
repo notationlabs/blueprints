@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workflows/workflow",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "provider": "Cloudflare",
   "service": "Workflows",
   "name": "Workflow",
@@ -211,7 +211,7 @@
           }
         },
         "whenDeleted": {
-          "behaviour": "GET and list still return the workflow. The script_deleted flag becomes true.",
+          "behaviour": "GET and list still return the workflow. The script_deleted flag becomes true. A PUT that names the deleted Worker fails with 500 10001, for this workflow or a new one. The workflow and its versions stay as they were.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -219,12 +219,30 @@
                 "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
                 "name": "deleting the Worker leaves a workflow marked script_deleted in detail and search",
                 "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/workflow/worker-versions.test.ts",
+                "name": "a PUT for a deleted Worker produces an internal error and leaves the workflow and its versions unchanged",
+                "verifiedAt": "2026-12-24"
               }
             ]
           }
         }
       },
       "notes": [
+        {
+          "behaviour": "A PUT fails with 500 10001, as for a missing Worker, when the Worker exists but has no deployed version. This includes a Worker with a version that was uploaded and not deployed.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/worker-versions.test.ts",
+                "name": "a PUT for a Worker without a deployed version produces an internal error",
+                "verifiedAt": "2026-12-24"
+              }
+            ]
+          }
+        },
         {
           "behaviour": "After a Worker rename, an instance finished on the same version. Workflow detail and search picked up the new name without another PUT.",
           "status": "verified",
@@ -244,6 +262,12 @@
           "proof": {
             "source": "https://developers.cloudflare.com/workflows/reference/limits/"
           }
+        },
+        {
+          "behaviour": "After a Worker is deleted, a workflow stays marked script_deleted even when a new Worker with the same name is deployed. The next PUT succeeds, keeps the workflow's ID and clears the flag.",
+          "status": "unverified",
+          "testBlockedBy": "test-not-run",
+          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
         }
       ],
       "rejectedInputs": [
@@ -480,7 +504,41 @@
             "GET /accounts/{account_id}/workflows"
           ],
           "constraints": "1 to 256 characters.",
-          "notes": [],
+          "notes": [
+            {
+              "behaviour": "The expression is stored and returned exactly as sent, including repeated spaces, tabs, leading zeros and the case of month names. Expressions that mean the same but differ in their text are separate schedules.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workflows/workflow/schedules.test.ts",
+                    "name": "equivalent cron expressions are separate schedules and are returned exactly as sent",
+                    "verifiedAt": "2026-12-24"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "The days of the week are numbered from 1 for Sunday to 7 for Saturday. The names SUN to SAT also work, in upper or lower case.",
+              "status": "verified",
+              "proof": {
+                "source": "https://developers.cloudflare.com/workers/configuration/cron-triggers/",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workflows/workflow/schedules.test.ts",
+                    "name": "cron days of the week run from 1 for Sunday to 7 for Saturday and 0 and 8 are refused",
+                    "verifiedAt": "2026-12-24"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "A tab at the start or end of the expression is refused with 400 10002, as a space is. A line feed or carriage return in the expression or at its end makes the PUT fail with 500 10001. The stored schedules stay as they were.",
+              "status": "unverified",
+              "testBlockedBy": "test-not-run",
+              "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
+            }
+          ],
           "rejectedInputs": [
             {
               "valueOrPattern": "An invalid cron expression such as bad",
@@ -491,6 +549,44 @@
                       "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
                       "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
                       "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            },
+            {
+              "valueOrPattern": "A day of the week outside 1 to 7, such as 0, 8 or 0-5",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/schedules.test.ts",
+                      "name": "cron days of the week run from 1 for Sunday to 7 for Saturday and 0 and 8 are refused",
+                      "verifiedAt": "2026-12-24"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            },
+            {
+              "valueOrPattern": "An expression with a space at its start or end",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/schedules.test.ts",
+                      "name": "equivalent cron expressions are separate schedules and are returned exactly as sent",
+                      "verifiedAt": "2026-12-24"
                     }
                   ]
                 }
@@ -548,6 +644,25 @@
               }
             ]
           }
+        },
+        {
+          "behaviour": "GET and list return the schedules sorted by the text of their cron expressions, so 10 4 2 5 * comes before 5 9 11 5 *. A PUT with the same schedules in another order reuses the workflow version.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/schedules.test.ts",
+                "name": "schedules are returned in the order of their text and sending them in another order reuses the version",
+                "verifiedAt": "2026-12-24"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The sort is by bytes, so MAY comes before may.",
+          "status": "unverified",
+          "testBlockedBy": "test-not-run",
+          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
         }
       ],
       "readWhenNeverSet": {
@@ -587,6 +702,11 @@
                 "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
                 "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
                 "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/workflow/schedules.test.ts",
+                "name": "equivalent cron expressions are separate schedules and are returned exactly as sent",
+                "verifiedAt": "2026-12-24"
               }
             ]
           }
@@ -849,13 +969,13 @@
           "notes": [],
           "rejectedInputs": [
             {
-              "valueOrPattern": "31 days on the tested paid account",
+              "valueOrPattern": "Zero milliseconds or 0 seconds",
               "everySetter": {
                 "proof": {
                   "tests": [
                     {
-                      "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
-                      "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                      "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                      "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
                       "verifiedAt": "2026-12-17"
                     }
                   ]
@@ -868,13 +988,56 @@
               }
             },
             {
-              "valueOrPattern": "Zero milliseconds or 0 seconds",
+              "valueOrPattern": "A string that is neither a number nor a number and a word with spaces between them. Examples are 1hour, 10h, 1 hour 30 minutes, one hour, P1D, an empty string, 1 hour with a tab in place of the space, and 1 hour with a space before or after it",
               "everySetter": {
                 "proof": {
                   "tests": [
                     {
-                      "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
-                      "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                      "name": "each retention setting refuses malformed durations and durations over 30 days",
+                      "verifiedAt": "2026-12-24"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            },
+            {
+              "valueOrPattern": "A negative number with a unit, such as -1 hours",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                      "name": "each retention setting refuses malformed durations and durations over 30 days",
+                      "verifiedAt": "2026-12-24"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            },
+            {
+              "valueOrPattern": "More than 30 days on the tested paid account, such as 2592000001, 30.5 days or 1 year",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                      "name": "each retention setting refuses malformed durations and durations over 30 days",
+                      "verifiedAt": "2026-12-24"
+                    },
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                      "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
                       "verifiedAt": "2026-12-17"
                     }
                   ]
@@ -900,10 +1063,34 @@
           "notes": [],
           "rejectedInputs": [
             {
-              "valueOrPattern": "A duration without a number and unit, such as tomorrow",
+              "valueOrPattern": "A negative millisecond count such as -1",
               "everySetter": {
                 "proof": {
                   "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                      "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                      "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            },
+            {
+              "valueOrPattern": "A string that is neither a number nor a number and a word with spaces between them. Examples are 1hour, 10h, 1 hour 30 minutes, one hour, P1D, an empty string, 1 hour with a tab in place of the space, and 1 hour with a space before or after it",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                      "name": "each retention setting refuses malformed durations and durations over 30 days",
+                      "verifiedAt": "2026-12-24"
+                    },
                     {
                       "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
                       "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
@@ -919,14 +1106,33 @@
               }
             },
             {
-              "valueOrPattern": "A negative millisecond count such as -1",
+              "valueOrPattern": "A negative number with a unit, such as -1 hours",
               "everySetter": {
                 "proof": {
                   "tests": [
                     {
-                      "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
-                      "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
-                      "verifiedAt": "2026-12-17"
+                      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                      "name": "each retention setting refuses malformed durations and durations over 30 days",
+                      "verifiedAt": "2026-12-24"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            },
+            {
+              "valueOrPattern": "More than 30 days on the tested paid account, such as 2592000001, 30.5 days or 1 year",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                      "name": "each retention setting refuses malformed durations and durations over 30 days",
+                      "verifiedAt": "2026-12-24"
                     }
                   ]
                 }
@@ -960,6 +1166,68 @@
               }
             ]
           }
+        },
+        {
+          "behaviour": "A duration string is a number, one or more spaces and a unit. The units are second, minute, hour, day, week, month and year, in lower case, with or without an s at the end. A month is 30 days and a year is 365.25 days. The number can also be a decimal such as 1.5, although the API model's pattern allows only whole numbers. The pattern also allows a tab in place of the spaces, but Cloudflare refuses it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                "name": "retention understands lowercase units from second to year, singular or plural",
+                "verifiedAt": "2026-12-24"
+              },
+              {
+                "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                "name": "retention accepts any JavaScript number and several spaces before the unit",
+                "verifiedAt": "2026-12-24"
+              },
+              {
+                "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                "name": "each retention setting refuses malformed durations and durations over 30 days",
+                "verifiedAt": "2026-12-24"
+              }
+            ],
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/put"
+          }
+        },
+        {
+          "behaviour": "Another word of ASCII letters is accepted as the unit, although the API model's pattern refuses it. The number is then stored as milliseconds, so 10 h becomes 10 ms and 1 HOUR becomes 1 ms. A numeric string without a unit, such as 5000, is also milliseconds. Check the unit before sending the duration.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                "name": "retention reads a number with an unknown unit or no unit as milliseconds",
+                "verifiedAt": "2026-12-24"
+              }
+            ],
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/put"
+          }
+        },
+        {
+          "behaviour": "Fractions of a millisecond are dropped, so the number 1.9 is stored as 1. A value between 0 and 1 ms is stored as 0, although 0 itself is refused.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+                "name": "retention drops fractions of a millisecond, so less than 1 ms is stored as 0",
+                "verifiedAt": "2026-12-24"
+              },
+              {
+                "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Both settings refuse zero and negative numbers, with or without a unit, and infinite numbers. A unit can also have digits and underscores, but a letter such as é is refused. A number without a unit can have spaces around it. The limit of 30 days applies after the fraction of a millisecond is dropped.",
+          "status": "unverified",
+          "testBlockedBy": "test-not-run",
+          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
         }
       ],
       "clearedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
@@ -1022,7 +1290,7 @@
       },
       "notes": [
         {
-          "behaviour": "An unchanged Worker and identical PUT reuse the version. Changing the class, host, schedules or execution settings produced a new version. Reissue PUT after deploying new Worker code to publish that code as a workflow version.",
+          "behaviour": "An identical PUT reuses the version while the Worker has no new version. Changing the class, host, set of schedules or execution settings produces a new version. Reissue PUT after deploying new Worker code to publish that code as a workflow version.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -1050,6 +1318,19 @@
           }
         },
         {
+          "behaviour": "After each new version of the Worker, the next identical PUT creates a workflow version. This happens when the Worker version changes only a binding, changes nothing, or is uploaded and not deployed. Changing only the Worker's logpush setting doesn't have this effect.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/worker-versions.test.ts",
+                "name": "an identical PUT creates a workflow version after every new Worker version, whether or not it changes or is deployed",
+                "verifiedAt": "2026-12-24"
+              }
+            ]
+          }
+        },
+        {
           "behaviour": "A new version can appear in history before new launches use it. Check version_id in the launch receipt when the distinction matters.",
           "status": "verified",
           "proof": {
@@ -1061,6 +1342,18 @@
               }
             ]
           }
+        },
+        {
+          "behaviour": "Retention durations are compared in milliseconds, so changing 1 hour to 3600000 reuses the version. Going back to earlier settings produces a new version.",
+          "status": "unverified",
+          "testBlockedBy": "test-not-run",
+          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
+        },
+        {
+          "behaviour": "The graph of a new workflow version shows the code of the newest Worker version, even when an older one is deployed. Deploying that newest version later, or going back to an older one, doesn't make an identical PUT create a workflow version. Which code the instances run in these cases isn't known.",
+          "status": "unverified",
+          "testBlockedBy": "test-not-run",
+          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
         }
       ]
     },
@@ -1854,6 +2147,16 @@
             "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
             "name": "a missing script produces an internal error but an absent class name can be stored",
             "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/worker-versions.test.ts",
+            "name": "a PUT for a Worker without a deployed version produces an internal error",
+            "verifiedAt": "2026-12-24"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/worker-versions.test.ts",
+            "name": "a PUT for a deleted Worker produces an internal error and leaves the workflow and its versions unchanged",
+            "verifiedAt": "2026-12-24"
           }
         ]
       }

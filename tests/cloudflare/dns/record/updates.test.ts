@@ -101,3 +101,31 @@ test("a PATCH of a TXT record with an empty content is ignored", async () => {
   await dns.updateRecord({ zone_id, dns_record_id: made.id, content: "" });
   expect(await get(made.id)).toEqual(made);
 });
+
+test("a PATCH and a PUT refuse an invalid content of AAAA, MX and TXT records, and a PUT refuses an empty one of CNAME and TXT records", async () => {
+  for (const [type, valid, invalid, code] of [
+    ["AAAA", "::1", "x", "9006"],
+    ["MX", "mail.example.com", "192.0.2.1", "9009"],
+    ["TXT", "x", "a".repeat(4081), "9015"],
+    ["TXT", "x", "", "9007"],
+    ["CNAME", "a.example.com", "", "9007"],
+  ] as const) {
+    const body = { type, name: name("content"), content: valid, priority: 1 };
+    const made = await create(body as never);
+    const key = { zone_id, dns_record_id: made.id };
+    const sends = [
+      () => dns.replaceRecord({ ...key, ...body, content: invalid } as never),
+      // A PATCH ignores an empty content.
+      ...(invalid
+        ? [() => dns.updateRecord({ ...key, content: invalid } as never)]
+        : []),
+    ];
+    for (const send of sends)
+      expect(await failure(send()), type).toMatchObject({
+        status: 400,
+        code,
+        matched: { kind: "invalid input" },
+      });
+    expect(await get(made.id)).toEqual(made);
+  }
+});
