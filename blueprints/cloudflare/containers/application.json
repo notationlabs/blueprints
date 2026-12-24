@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/containers/application",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "provider": "Cloudflare",
   "service": "Containers",
   "name": "Application",
@@ -982,12 +982,12 @@
           ],
           "notes": [
             {
-              "behaviour": "A rollout starts only when the configuration changes, so a new image pushed under the same tag isn't rolled out. An image pinned by its digest changes with each push.",
-              "status": "verified",
+              "behaviour": "A rollout starts only when the configuration changes, so a new image pushed under the same tag isn't rolled out. An image pinned by its digest changes with each push. This is inferred from Cloudflare's docs, which say that a deploy with no effective container changes starts no rollout; no test pushed a new image under the same tag.",
+              "status": "assumed",
               "claims": {
                 "documented": {
-                  "statement": "A rollout starts only when the configuration changes, so a new image pushed under the same tag isn't rolled out. An image pinned by its digest changes with each push.",
-                  "provider": ["S17"]
+                  "statement": "A deploy with no effective container changes starts no rollout.",
+                  "provider": ["S45"]
                 }
               }
             },
@@ -3460,8 +3460,8 @@
           }
         },
         {
-          "behaviour": "In most of the tests' runs the GET found a new application at once. Once in about ten it answered 404 1609 for about a second.",
-          "status": "verified",
+          "behaviour": "In most of the tests' runs the GET found a new application at once. Once in about ten it answered 404 1609 for about a second. The frequency and the length of the lag come from what runs showed: the test asserts only that the GET finds each new application within 10 seconds.",
+          "status": "assumed",
           "claims": {
             "observed": {
               "statement": "In the test, the GET found each of six new applications within 10 seconds of the POST.",
@@ -3544,7 +3544,7 @@
       ],
       "notes": [
         {
-          "behaviour": "The rollout's call returns once the rollout has started, before the configuration changes. The GET gives the new configuration and version only when the rollout completes, in the read that leaves out `active_rollout_id`. In the tests' passing runs on 2026-12-10, a `full_auto` rollout of an application without instances completed within 17 seconds, and of an application with 1 instance in 32 to 125 seconds: 32 to 48 seconds in the earlier runs, and 62 seconds (a rollout that replaced another) and 124 seconds in the later run.",
+          "behaviour": "The rollout's call returns once the rollout has started, before the configuration changes. The GET gives the new configuration and version only when the rollout completes, in the read that leaves out `active_rollout_id`.",
           "status": "verified",
           "claims": {
             "documented": {
@@ -3552,15 +3552,29 @@
               "provider": ["S37"]
             },
             "empty": {
-              "statement": "In the passing runs on 2026-12-10, a `full_auto` rollout of an application without instances completed within 17 seconds. Until then the GET gave the old configuration and version.",
+              "statement": "While a `full_auto` rollout of an application without instances was active, the GET gave the old configuration and version. The first read without `active_rollout_id` gave the new ones.",
               "tests": ["T30"]
             },
             "instance": {
-              "statement": "In the passing runs on 2026-12-10, a `full_auto` rollout of an application with 1 instance completed in 32 to 125 seconds: 32 to 48 seconds in the earlier runs, and 124 seconds in the later run.",
+              "statement": "While a `full_auto` rollout of an application with 1 instance was active, the GET gave the old configuration and version.",
+              "tests": ["T31"]
+            }
+          }
+        },
+        {
+          "behaviour": "Rollouts take seconds without instances and can take minutes with them. In passing runs on 2026-12-10, a `full_auto` rollout of an application without instances completed within 17 seconds, and of an application with 1 instance in 32 to 125 seconds: 32 to 48 seconds in the earlier runs, and 62 seconds (a rollout that replaced another) and 124 seconds in the later run. The tests print these times and don't assert them, so don't treat them as bounds.",
+          "status": "assumed",
+          "claims": {
+            "empty": {
+              "statement": "A `full_auto` rollout of an application without instances completed.",
+              "tests": ["T30"]
+            },
+            "instance": {
+              "statement": "A `full_auto` rollout of an application with 1 instance completed.",
               "tests": ["T31"]
             },
             "replacing": {
-              "statement": "In the later run, a rollout that replaced another completed in 62 seconds.",
+              "statement": "A rollout that replaced another completed.",
               "tests": ["T32"]
             }
           }
@@ -3601,13 +3615,9 @@
       },
       "notes": [
         {
-          "behaviour": "The DELETE answers before the instances have stopped.",
-          "status": "verified",
+          "behaviour": "The DELETE answers before the instances have stopped. This is inferred from the DELETE's message, which says that it might take a while for all instances to shut down; no test watched the instances.",
+          "status": "assumed",
           "claims": {
-            "documented": {
-              "statement": "The DELETE answers before the instances have stopped.",
-              "provider": ["S38"]
-            },
             "observed": {
               "statement": "The DELETE's message said that it might take a while for all instances to shut down.",
               "tests": ["T1"]
@@ -3945,11 +3955,11 @@
     {
       "scope": "resource",
       "measure": "vCPUs of an instance",
-      "max": "4",
+      "max": "8",
       "adjustable": true,
       "claims": {
         "documented": {
-          "statement": "An instance can have at most 4 vCPUs, and Cloudflare can raise the limit.",
+          "statement": "An instance can have at most 8 vCPUs, and Cloudflare can raise the limit.",
           "provider": ["S39"]
         }
       }
@@ -3957,11 +3967,11 @@
     {
       "scope": "resource",
       "measure": "memory of an instance",
-      "max": "12 GiB",
+      "max": "24 GiB",
       "adjustable": true,
       "claims": {
         "documented": {
-          "statement": "An instance can have at most 12 GiB of memory, and Cloudflare can raise the limit.",
+          "statement": "An instance can have at most 24 GiB of memory, and Cloudflare can raise the limit.",
           "provider": ["S40"]
         }
       }
@@ -3969,11 +3979,11 @@
     {
       "scope": "resource",
       "measure": "disk of an instance",
-      "max": "20 GB",
+      "max": "40 GB",
       "adjustable": true,
       "claims": {
         "documented": {
-          "statement": "An instance can have at most 20 GB of disk, and Cloudflare can raise the limit.",
+          "statement": "An instance can have at most 40 GB of disk, and Cloudflare can raise the limit.",
           "provider": ["S41"]
         }
       }
@@ -4039,8 +4049,7 @@
         "S30": "GET /accounts/{account_id}/containers/applications/{application_id}",
         "S31": "PATCH /accounts/{account_id}/containers/applications/{application_id}",
         "S32": "DELETE /accounts/{account_id}/containers/applications/{application_id}",
-        "S33": "POST /accounts/{account_id}/containers/applications/{application_id}/rollouts",
-        "S38": "operations delete"
+        "S33": "POST /accounts/{account_id}/containers/applications/{application_id}/rollouts"
       }
     },
     {
@@ -4068,13 +4077,6 @@
       }
     },
     {
-      "url": "https://developers.cloudflare.com/containers/platform-details/image-management/",
-      "basis": "specification",
-      "locations": {
-        "S17": "configuration image"
-      }
-    },
-    {
       "url": "https://github.com/cloudflare/workers-sdk/blob/main/packages/containers-shared/src/client/services/RolloutsService.ts",
       "basis": "implementation",
       "locations": {
@@ -4093,7 +4095,8 @@
       "url": "https://developers.cloudflare.com/containers/platform-details/rollouts/",
       "basis": "specification",
       "locations": {
-        "S37": "operations update"
+        "S37": "operations update",
+        "S45": "a deploy with no effective container changes"
       }
     },
     {
