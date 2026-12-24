@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/realtime-log-config",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "RealtimeLogConfig",
@@ -14,83 +14,78 @@
         "fields": ["ARN"],
         "via": "read",
         "unique": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/create-read.test.ts",
-              "name": "CreateRealtimeLogConfig answers 201 with the configuration and its ARN, built from the account and the name, and GetRealtimeLogConfig by Name or by ARN and ListRealtimeLogConfigs return the same at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "arn": {
+            "statement": "CreateRealtimeLogConfig answered the configuration with an ARN built from the account and the Name.",
+            "tests": ["T1"]
+          },
+          "read": {
+            "statement": "GetRealtimeLogConfig by ARN read a new configuration at once.",
+            "tests": ["T1"]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/delete.test.ts",
-            "name": "DeleteRealtimeLogConfig by Name or by ARN deletes the configuration at once, and its name can be used again at once",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "reused": {
+          "statement": "After DeleteRealtimeLogConfig, the Name of the deleted configuration was used again at once.",
+          "tests": ["T2"]
+        }
       }
     },
     "notes": [
       {
         "behaviour": "A name is unique in the account and compared with letter case: `a` and `A` name two configurations.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-              "name": "names are case-sensitive: a name in another letter case finds nothing, and can name another configuration",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-              "name": "CreateRealtimeLogConfig with an existing name, with the same or another configuration, is refused with RealtimeLogConfigAlreadyExists 409, and the configuration is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "case": {
+            "statement": "A Name in another letter case found nothing, and could name another configuration.",
+            "tests": ["T3"]
+          },
+          "unique": {
+            "statement": "CreateRealtimeLogConfig with an existing Name was refused.",
+            "tests": ["T4"]
+          }
         }
       },
       {
         "behaviour": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig find the configuration by its Name or its ARN. Without either, they are refused with `InvalidArgument`: Get and Delete with the message `The parameter Name/ARN must be provided.`, Update with `Invalid parameter received. Name/ARN`. The API reference says that CloudFront uses the name when a request has both, but a Get or Delete with a Name and an ARN that name different configurations, or a name that no configuration has, is refused with `InvalidArgument` and the message `The parameter Name/ARN must refer to the same realtime log config.`, and an Update with the message `Invalid parameter received. Name/ARN`.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-              "name": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig without Name and ARN are refused with InvalidArgument",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-              "name": "GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations, or a Name that no configuration has, are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', UpdateRealtimeLogConfig with 'Invalid parameter received. Name/ARN', and nothing changes",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-              "name": "UpdateRealtimeLogConfig with the ARN and another Name is refused with InvalidArgument 'Invalid parameter received. Name/ARN', and the name and ARN stay the same",
-              "verifiedAt": "2026-12-14"
-            }
-          ],
-          "contradicts": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_GetRealtimeLogConfig.html"
-        }
+        "claims": {
+          "documented": {
+            "statement": "The API reference says that a request can give the Name or the ARN, and that CloudFront uses the Name when it gives both.",
+            "provider": ["S1"]
+          },
+          "neither": {
+            "statement": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig without Name and ARN were refused with InvalidArgument.",
+            "tests": ["T5"]
+          },
+          "different": {
+            "statement": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and ARN of different configurations, or an unknown Name, were refused with InvalidArgument, and nothing changed.",
+            "tests": ["T6"]
+          },
+          "rename": {
+            "statement": "UpdateRealtimeLogConfig with the ARN and another Name was refused with InvalidArgument.",
+            "tests": ["T7"]
+          }
+        },
+        "conflicts": [
+          {
+            "between": ["documented", "different"],
+            "reason": "The reference says that the name wins when a request has both. A request whose Name and ARN name different configurations was refused."
+          }
+        ]
       },
       {
         "behaviour": "TagResource and ListTagsForResource refuse the configuration's ARN with InvalidArgument and the message `The parameter resource type: realtime-log-config is invalid.`",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/tags.test.ts",
-              "name": "TagResource and ListTagsForResource refuse a real-time log configuration's ARN with InvalidArgument 'The parameter resource type: realtime-log-config is invalid.'",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "TagResource and ListTagsForResource refused a real-time log configuration's ARN with InvalidArgument 'The parameter resource type: realtime-log-config is invalid.'",
+            "tests": ["T8"]
+          }
         }
       }
     ]
@@ -120,14 +115,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-                "name": "CreateRealtimeLogConfig without Name, SamplingRate, Fields or EndPoints is sent by the SDK and refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateRealtimeLogConfig without Name was refused with MalformedXML.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -140,19 +132,15 @@
             "kind": "invalid input",
             "message": "The parameter Name cannot be longer than 64 characters."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
-                "name": "a Name of 64 characters of a-z, A-Z, 0-9 and + = , . @ _ - is accepted, and returned as sent",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
-                "name": "a Name of 65 characters is refused with InvalidArgument 'The parameter Name cannot be longer than 64 characters.'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "accepted": {
+              "statement": "A Name of 64 characters was accepted and returned as sent.",
+              "tests": ["T10"]
+            },
+            "refused": {
+              "statement": "A Name of 65 characters was refused with InvalidArgument.",
+              "tests": ["T11"]
+            }
           }
         },
         {
@@ -163,19 +151,15 @@
             "kind": "invalid input",
             "message": "The parameter Name must contain only alphanumeric characters and/or the following: +=,.@_-."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
-                "name": "a Name of 64 characters of a-z, A-Z, 0-9 and + = , . @ _ - is accepted, and returned as sent",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
-                "name": "a Name with a space, / or * is refused with InvalidArgument that names the allowed characters",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "accepted": {
+              "statement": "A Name of letters, digits and + = , . @ _ - was accepted.",
+              "tests": ["T10"]
+            },
+            "refused": {
+              "statement": "A Name with a space, / or * was refused with InvalidArgument.",
+              "tests": ["T12"]
+            }
           }
         },
         {
@@ -186,14 +170,11 @@
             "kind": "invalid input",
             "message": "The parameter Name must be provided."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
-                "name": "an empty Name is refused with InvalidArgument 'The parameter Name must be provided.'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "An empty Name was refused with InvalidArgument 'The parameter Name must be provided.'",
+              "tests": ["T13"]
+            }
           }
         }
       ],
@@ -209,14 +190,11 @@
         {
           "behaviour": "UpdateRealtimeLogConfig can't rename a configuration. With the ARN and another name, it is refused with `InvalidArgument` and the message `Invalid parameter received. Name/ARN`, and nothing changes.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-                "name": "UpdateRealtimeLogConfig with the ARN and another Name is refused with InvalidArgument 'Invalid parameter received. Name/ARN', and the name and ARN stay the same",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "rename": {
+              "statement": "UpdateRealtimeLogConfig with the ARN and another Name was refused with InvalidArgument 'Invalid parameter received. Name/ARN', and the Name and ARN stayed the same.",
+              "tests": ["T14"]
+            }
           }
         }
       ]
@@ -228,19 +206,15 @@
       "role": "output",
       "immutable": {
         "note": "UpdateRealtimeLogConfig changing SamplingRate, Fields and EndPoints keeps it. Deleting a configuration and creating one of the same name gives the same ARN.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
-              "name": "UpdateRealtimeLogConfig changes SamplingRate, Fields and EndPoints, answers with the new configuration, and GetRealtimeLogConfig returns it at once",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/delete.test.ts",
-              "name": "DeleteRealtimeLogConfig by Name or by ARN deletes the configuration at once, and its name can be used again at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "updated": {
+            "statement": "UpdateRealtimeLogConfig of SamplingRate, Fields and EndPoints left the ARN unchanged.",
+            "tests": ["T15"]
+          },
+          "recreated": {
+            "statement": "A configuration created again with a deleted configuration's Name had the same ARN.",
+            "tests": ["T2"]
+          }
         }
       },
       "rejectedInputs": [
@@ -252,14 +226,11 @@
             "kind": "invalid input",
             "message": "The parameter ARN must be a realtime log config ARN."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-                "name": "GetRealtimeLogConfig with the ARN of another resource type is refused with InvalidArgument 'The parameter ARN must be a realtime log config ARN.', and one that isn't an ARN with 'ARNs must start with 'arn:''",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "otherType": {
+              "statement": "GetRealtimeLogConfig with the ARN of another resource type was refused with InvalidArgument.",
+              "tests": ["T16"]
+            }
           }
         },
         {
@@ -270,14 +241,11 @@
             "kind": "invalid input",
             "message": "ARNs must start with 'arn:'"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-                "name": "GetRealtimeLogConfig with the ARN of another resource type is refused with InvalidArgument 'The parameter ARN must be a realtime log config ARN.', and one that isn't an ARN with 'ARNs must start with 'arn:''",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "notArn": {
+              "statement": "GetRealtimeLogConfig with a value that isn't an ARN was refused with InvalidArgument \"ARNs must start with 'arn:'\".",
+              "tests": ["T16"]
+            }
           }
         }
       ],
@@ -303,14 +271,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'samplingRate' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-                "name": "CreateRealtimeLogConfig without Name, SamplingRate, Fields or EndPoints is sent by the SDK and refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateRealtimeLogConfig without SamplingRate was refused with MalformedXML.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -323,14 +288,11 @@
             "kind": "invalid input",
             "message": "The parameter SamplingRate must be an integer greater than 0 and less than or equal to 100."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/sampling-rate.test.ts",
-                "name": "SamplingRate 1 and 100 are accepted, and 0 and 101 are refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "range": {
+              "statement": "CreateRealtimeLogConfig refused SamplingRate 0 and 101 with InvalidArgument, and 1 and 100 were accepted.",
+              "tests": ["T17"]
+            }
           }
         },
         {
@@ -341,14 +303,11 @@
             "kind": "invalid input",
             "message": "Invalid parameter received. SamplingRate"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/sampling-rate.test.ts",
-                "name": "SamplingRate 1 and 100 are accepted, and 0 and 101 are refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "range": {
+              "statement": "UpdateRealtimeLogConfig refused SamplingRate 0 and 101 with InvalidArgument, and 1 and 100 were accepted.",
+              "tests": ["T17"]
+            }
           }
         }
       ],
@@ -449,14 +408,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'fields' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-                "name": "CreateRealtimeLogConfig without Name, SamplingRate, Fields or EndPoints is sent by the SDK and refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateRealtimeLogConfig without Fields was refused with MalformedXML.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -469,14 +425,11 @@
             "kind": "invalid input",
             "message": "The parameter Fields must contain at least one field."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "CreateRealtimeLogConfig with an empty Fields list is refused with InvalidArgument 'The parameter Fields must contain at least one field.'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "CreateRealtimeLogConfig with an empty Fields list was refused with InvalidArgument.",
+              "tests": ["T18"]
+            }
           }
         },
         {
@@ -487,14 +440,11 @@
             "kind": "invalid input",
             "message": "The parameter Fields contains an invalid \"{field}\" field."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "a field name that CloudFront doesn't know, or in another letter case, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "unknown": {
+              "statement": "CreateRealtimeLogConfig refused a field name that CloudFront doesn't know, or one in another letter case, with InvalidArgument.",
+              "tests": ["T19"]
+            }
           }
         },
         {
@@ -505,14 +455,11 @@
             "kind": "invalid input",
             "message": "Invalid parameter received. Fields"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "a field name that CloudFront doesn't know, or in another letter case, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "unknown": {
+              "statement": "UpdateRealtimeLogConfig refused a field name that CloudFront doesn't know, or one in another letter case, with InvalidArgument.",
+              "tests": ["T19"]
+            }
           }
         }
       ],
@@ -529,39 +476,37 @@
           "behaviour": "The answers list the fields in CloudFront's own order, whatever the order of the request, so a read can differ from the list that was sent. The order is the order of the `values`, which is the docs' order except that `viewer-request-log-data` and `viewer-response-log-data` come after `cs-headers-count`. Repeated entries are kept.",
           "appliesTo": "values",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/real-time-logs.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "CreateRealtimeLogConfig accepts all 71 documented fields at once, and every answer, of Create, Get, Update and List, lists them in CloudFront's order, not the request's",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "Fields may repeat a field and have more than 40 entries: 500 entries of one field are accepted and returned",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The developer guide lists the fields that a real-time log record can include.",
+              "provider": ["S2"]
+            },
+            "reordered": {
+              "statement": "Create, get, update and list answers gave the fields in CloudFront's order, not the request's.",
+              "tests": ["T20"]
+            },
+            "repeated": {
+              "statement": "Repeated fields were accepted and returned.",
+              "tests": ["T21"]
+            }
           }
         },
         {
           "behaviour": "The docs say that a log record can have up to 40 fields. The API doesn't enforce that on the configuration: it accepts and reads back a list of all 71 fields, or of 500 entries. The tests don't show what a delivered record holds.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/real-time-logs.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "CreateRealtimeLogConfig accepts all 71 documented fields at once, and every answer, of Create, Get, Update and List, lists them in CloudFront's order, not the request's",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "Fields may repeat a field and have more than 40 entries: 500 entries of one field are accepted and returned",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The developer guide says that each real-time log record can contain up to 40 fields.",
+              "provider": ["S2"]
+            },
+            "all": {
+              "statement": "CreateRealtimeLogConfig accepted all 71 documented fields at once.",
+              "tests": ["T20"]
+            },
+            "many": {
+              "statement": "CreateRealtimeLogConfig accepted 500 entries of one field.",
+              "tests": ["T21"]
+            }
           }
         }
       ]
@@ -580,14 +525,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'endPoints' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-                "name": "CreateRealtimeLogConfig without Name, SamplingRate, Fields or EndPoints is sent by the SDK and refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateRealtimeLogConfig without EndPoints was refused with MalformedXML.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -600,14 +542,11 @@
             "kind": "invalid input",
             "message": "The parameter EndPoints must be provided."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                "name": "two endpoints are refused by CreateRealtimeLogConfig and UpdateRealtimeLogConfig, and none by CreateRealtimeLogConfig, with InvalidArgument",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "none": {
+              "statement": "CreateRealtimeLogConfig with an empty EndPoints list was refused with InvalidArgument.",
+              "tests": ["T22"]
+            }
           }
         },
         {
@@ -618,14 +557,11 @@
             "kind": "invalid input",
             "message": "The parameter EndPoints cannot have more than one endpoint configuration."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                "name": "two endpoints are refused by CreateRealtimeLogConfig and UpdateRealtimeLogConfig, and none by CreateRealtimeLogConfig, with InvalidArgument",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "two": {
+              "statement": "CreateRealtimeLogConfig with two endpoints was refused with InvalidArgument.",
+              "tests": ["T22"]
+            }
           }
         },
         {
@@ -636,14 +572,11 @@
             "kind": "invalid input",
             "message": "The real-time log configuration must include exactly one endpoint. Specify a single endpoint configuration and try again."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                "name": "two endpoints are refused by CreateRealtimeLogConfig and UpdateRealtimeLogConfig, and none by CreateRealtimeLogConfig, with InvalidArgument",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "two": {
+              "statement": "UpdateRealtimeLogConfig with two endpoints was refused with InvalidArgument.",
+              "tests": ["T22"]
+            }
           }
         }
       ],
@@ -671,14 +604,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'endPoints.1.member.streamType' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-                    "name": "an EndPoint without StreamType is refused with MalformedXML 400 by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateRealtimeLogConfig with an EndPoint without StreamType was refused with MalformedXML.",
+                  "tests": ["T23"]
+                }
               }
             },
             {
@@ -688,14 +618,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'endPoints.1.member.streamType' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-                    "name": "an EndPoint without StreamType is refused with MalformedXML 400 by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateRealtimeLogConfig with an EndPoint without StreamType was refused with MalformedXML.",
+                  "tests": ["T23"]
+                }
               }
             }
           ],
@@ -708,14 +635,11 @@
                 "kind": "invalid input",
                 "message": "The parameter EndPoint {StreamType} is not a supported stream type."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                    "name": "a StreamType other than Kinesis, such as kinesis or Firehose, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "other": {
+                  "statement": "CreateRealtimeLogConfig refused a StreamType other than Kinesis with InvalidArgument.",
+                  "tests": ["T24"]
+                }
               }
             },
             {
@@ -726,14 +650,11 @@
                 "kind": "invalid input",
                 "message": "Invalid parameter received. EndPoint"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                    "name": "a StreamType other than Kinesis, such as kinesis or Firehose, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "other": {
+                  "statement": "UpdateRealtimeLogConfig refused a StreamType other than Kinesis with InvalidArgument.",
+                  "tests": ["T24"]
+                }
               }
             }
           ],
@@ -760,14 +681,11 @@
                 "kind": "invalid input",
                 "message": "Your request is missing the KinesisStreamConfig. Add the KinesisStreamConfig, and try again."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                    "name": "an EndPoint without KinesisStreamConfig, RoleARN or StreamARN is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateRealtimeLogConfig with an EndPoint without KinesisStreamConfig was refused with InvalidArgument.",
+                  "tests": ["T25"]
+                }
               }
             },
             {
@@ -777,14 +695,11 @@
                 "kind": "invalid input",
                 "message": "Your request is missing the KinesisStreamConfig. Add the KinesisStreamConfig, and try again."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                    "name": "an EndPoint without KinesisStreamConfig, RoleARN or StreamARN is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateRealtimeLogConfig with an EndPoint without KinesisStreamConfig was refused with InvalidArgument.",
+                  "tests": ["T25"]
+                }
               }
             }
           ],
@@ -810,24 +725,18 @@
                 "whenMissing": {
                   "result": "accepted",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                          "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accept a role and a stream that don't exist, a role with a path, and a stream in another region",
-                          "verifiedAt": "2026-12-13"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig each accepted a missing role.",
+                        "tests": ["T26"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accept a role and a stream that don't exist, a role with a path, and a stream in another region",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "accepted": {
+                      "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accepted the ARN of a role that doesn't exist.",
+                      "tests": ["T26"]
+                    }
                   }
                 }
               },
@@ -839,14 +748,11 @@
                     "kind": "invalid input",
                     "message": "The IAM role ARN is missing. Add the ARN, and try again."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "an EndPoint without KinesisStreamConfig, RoleARN or StreamARN is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "CreateRealtimeLogConfig with an EndPoint without RoleARN was refused with InvalidArgument.",
+                      "tests": ["T25"]
+                    }
                   }
                 },
                 {
@@ -856,14 +762,11 @@
                     "kind": "invalid input",
                     "message": "The IAM role ARN is missing. Add the ARN, and try again."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "an EndPoint without KinesisStreamConfig, RoleARN or StreamARN is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "UpdateRealtimeLogConfig with an EndPoint without RoleARN was refused with InvalidArgument.",
+                      "tests": ["T25"]
+                    }
                   }
                 }
               ],
@@ -876,24 +779,18 @@
                     "message": "The specified IAM role ARN isn't valid. Verify that the ARN is in the format arn:aws:iam::account-id:role/role-name."
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                          "name": "a RoleARN that isn't an ARN, or is the ARN of a user, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                          "verifiedAt": "2026-12-13"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig each refused a RoleARN that isn't an ARN.",
+                        "tests": ["T27"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "a RoleARN that isn't an ARN, or is the ARN of a user, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "notArn": {
+                      "statement": "A RoleARN that isn't an ARN was refused with InvalidArgument.",
+                      "tests": ["T27"]
+                    }
                   }
                 },
                 {
@@ -904,14 +801,11 @@
                     "kind": "invalid input",
                     "message": "The parameter EndPoint {RoleARN} is not a valid IAM role ARN."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "a RoleARN that isn't an ARN, or is the ARN of a user, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "user": {
+                      "statement": "CreateRealtimeLogConfig refused a user's ARN as RoleARN with InvalidArgument.",
+                      "tests": ["T27"]
+                    }
                   }
                 },
                 {
@@ -922,14 +816,11 @@
                     "kind": "invalid input",
                     "message": "Invalid parameter received. EndPoint"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "a RoleARN that isn't an ARN, or is the ARN of a user, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "user": {
+                      "statement": "UpdateRealtimeLogConfig refused a user's ARN as RoleARN with InvalidArgument.",
+                      "tests": ["T27"]
+                    }
                   }
                 },
                 {
@@ -940,24 +831,18 @@
                     "message": "Cross-account pass role is not allowed."
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                          "name": "a RoleARN of another account is refused with AccessDenied 403 'Cross-account pass role is not allowed.' by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                          "verifiedAt": "2026-12-13"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig each refused a RoleARN of another account.",
+                        "tests": ["T28"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "a RoleARN of another account is refused with AccessDenied 403 'Cross-account pass role is not allowed.' by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "otherAccount": {
+                      "statement": "A RoleARN of another account was refused with AccessDenied 'Cross-account pass role is not allowed.'",
+                      "tests": ["T28"]
+                    }
                   }
                 }
               ],
@@ -983,24 +868,18 @@
                 "whenMissing": {
                   "result": "accepted",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                          "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accept a role and a stream that don't exist, a role with a path, and a stream in another region",
-                          "verifiedAt": "2026-12-13"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig each accepted a missing stream.",
+                        "tests": ["T26"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accept a role and a stream that don't exist, a role with a path, and a stream in another region",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "accepted": {
+                      "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accepted the ARN of a stream that doesn't exist.",
+                      "tests": ["T26"]
+                    }
                   }
                 }
               },
@@ -1012,14 +891,11 @@
                     "kind": "invalid input",
                     "message": "The Kinesis data stream ARN is missing. Add the ARN, and try again."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "an EndPoint without KinesisStreamConfig, RoleARN or StreamARN is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "CreateRealtimeLogConfig with an EndPoint without StreamARN was refused with InvalidArgument.",
+                      "tests": ["T25"]
+                    }
                   }
                 },
                 {
@@ -1029,14 +905,11 @@
                     "kind": "invalid input",
                     "message": "The Kinesis data stream ARN is missing. Add the ARN, and try again."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "an EndPoint without KinesisStreamConfig, RoleARN or StreamARN is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "UpdateRealtimeLogConfig with an EndPoint without StreamARN was refused with InvalidArgument.",
+                      "tests": ["T25"]
+                    }
                   }
                 }
               ],
@@ -1049,24 +922,18 @@
                     "message": "The specified Kinesis data stream ARN isn't valid. Verify that the ARN is in the format arn:aws:kinesis:region:account-id:stream/stream-name."
                   },
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                          "name": "a StreamARN that isn't an ARN, isn't a Kinesis stream's, or is of another account is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                          "verifiedAt": "2026-12-13"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig each refused a StreamARN that isn't an ARN.",
+                        "tests": ["T29"]
+                      }
                     }
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "a StreamARN that isn't an ARN, isn't a Kinesis stream's, or is of another account is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "notArn": {
+                      "statement": "A StreamARN that isn't an ARN was refused with InvalidArgument.",
+                      "tests": ["T29"]
+                    }
                   }
                 },
                 {
@@ -1077,14 +944,11 @@
                     "kind": "invalid input",
                     "message": "The parameter EndPoint {StreamARN} is not a valid stream ARN."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "a StreamARN that isn't an ARN, isn't a Kinesis stream's, or is of another account is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "otherService": {
+                      "statement": "CreateRealtimeLogConfig refused the ARN of a resource that isn't a Kinesis data stream with InvalidArgument.",
+                      "tests": ["T29"]
+                    }
                   }
                 },
                 {
@@ -1095,14 +959,11 @@
                     "kind": "invalid input",
                     "message": "The parameter EndPoint {StreamARN} is not valid because it is in a different AWS account."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "a StreamARN that isn't an ARN, isn't a Kinesis stream's, or is of another account is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "otherAccount": {
+                      "statement": "CreateRealtimeLogConfig refused the ARN of another account's stream with InvalidArgument.",
+                      "tests": ["T29"]
+                    }
                   }
                 },
                 {
@@ -1113,14 +974,11 @@
                     "kind": "invalid input",
                     "message": "Invalid parameter received. EndPoint"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "a StreamARN that isn't an ARN, isn't a Kinesis stream's, or is of another account is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "refused": {
+                      "statement": "UpdateRealtimeLogConfig refused a StreamARN that isn't a Kinesis stream's, or is of another account, with InvalidArgument.",
+                      "tests": ["T29"]
+                    }
                   }
                 }
               ],
@@ -1183,25 +1041,23 @@
         }
       ],
       "permission": "cloudfront:CreateRealtimeLogConfig; iam:PassRole on the endpoint's RoleARN",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/create-read.test.ts",
-            "name": "CreateRealtimeLogConfig answers 201 with the configuration and its ARN, built from the account and the name, and GetRealtimeLogConfig by Name or by ARN and ListRealtimeLogConfigs return the same at once",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig need iam:PassRole on the endpoint's role",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "answer": {
+          "statement": "CreateRealtimeLogConfig answered 201 with the configuration and its ARN.",
+          "tests": ["T1"]
+        },
+        "noPermission": {
+          "statement": "CreateRealtimeLogConfig without CloudFront permissions was refused with AccessDenied.",
+          "tests": ["T30"]
+        },
+        "passRole": {
+          "statement": "CreateRealtimeLogConfig needed iam:PassRole on the endpoint's role.",
+          "tests": ["T31"]
+        },
+        "modelled": {
+          "statement": "The API model defines CreateRealtimeLogConfig.",
+          "provider": ["S3"]
+        }
       }
     },
     {
@@ -1239,40 +1095,35 @@
         }
       ],
       "permission": "cloudfront:GetRealtimeLogConfig",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/create-read.test.ts",
-            "name": "CreateRealtimeLogConfig answers 201 with the configuration and its ARN, built from the account and the name, and GetRealtimeLogConfig by Name or by ARN and ListRealtimeLogConfigs return the same at once",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notFound": {
         "error": {
           "code": "NoSuchRealtimeLogConfig",
           "kind": "not found",
           "message": "The specified real-time log configuration does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/not-found.test.ts",
-              "name": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig of a missing configuration, by Name or by ARN, give NoSuchRealtimeLogConfig 404",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/delete.test.ts",
-              "name": "DeleteRealtimeLogConfig by Name or by ARN deletes the configuration at once, and its name can be used again at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetRealtimeLogConfig of a missing configuration was refused with NoSuchRealtimeLogConfig.",
+            "tests": ["T32"]
+          },
+          "deleted": {
+            "statement": "A deleted configuration was gone at once.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "claims": {
+        "read": {
+          "statement": "GetRealtimeLogConfig by Name or ARN returned a new configuration at once.",
+          "tests": ["T1"]
+        },
+        "noPermission": {
+          "statement": "GetRealtimeLogConfig without CloudFront permissions was refused with AccessDenied.",
+          "tests": ["T30"]
+        },
+        "modelled": {
+          "statement": "The API model defines GetRealtimeLogConfig.",
+          "provider": ["S4"]
         }
       }
     },
@@ -1323,31 +1174,6 @@
         }
       ],
       "permission": "cloudfront:UpdateRealtimeLogConfig; iam:PassRole on the endpoint's RoleARN when the request has EndPoints",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
-            "name": "UpdateRealtimeLogConfig changes SamplingRate, Fields and EndPoints, answers with the new configuration, and GetRealtimeLogConfig returns it at once",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
-            "name": "UpdateRealtimeLogConfig keeps SamplingRate, Fields and EndPoints when it leaves them out or sends them as empty lists",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig need iam:PassRole on the endpoint's role",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "onOmittedFields": "kept",
       "notFound": {
         "error": {
@@ -1355,32 +1181,57 @@
           "kind": "not found",
           "message": "The specified real-time log configuration does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/not-found.test.ts",
-              "name": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig of a missing configuration, by Name or by ARN, give NoSuchRealtimeLogConfig 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "UpdateRealtimeLogConfig of a missing configuration was refused with NoSuchRealtimeLogConfig.",
+            "tests": ["T32"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The API reference says that the call sets every parameter to the request's value, so that a caller must send the whole configuration. It keeps the values that the request leaves out (see `onOmittedFields`), and also keeps Fields and EndPoints when the request sends them as empty lists.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
-                "name": "UpdateRealtimeLogConfig keeps SamplingRate, Fields and EndPoints when it leaves them out or sends them as empty lists",
-                "verifiedAt": "2026-12-13"
-              }
-            ],
-            "contradicts": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateRealtimeLogConfig.html"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that UpdateRealtimeLogConfig updates all parameters with the values in the request, so a caller must provide the entire configuration.",
+              "provider": ["S6"]
+            },
+            "kept": {
+              "statement": "UpdateRealtimeLogConfig kept SamplingRate, Fields and EndPoints when it left them out or sent empty lists.",
+              "tests": ["T33"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "kept"],
+              "reason": "The reference says that all parameters are replaced with the request's values. Omitted and empty ones were kept."
+            }
+          ]
         }
-      ]
+      ],
+      "claims": {
+        "changed": {
+          "statement": "UpdateRealtimeLogConfig changed SamplingRate, Fields and EndPoints.",
+          "tests": ["T15"]
+        },
+        "kept": {
+          "statement": "UpdateRealtimeLogConfig kept the values that it left out.",
+          "tests": ["T33"]
+        },
+        "noPermission": {
+          "statement": "UpdateRealtimeLogConfig without CloudFront permissions was refused with AccessDenied.",
+          "tests": ["T30"]
+        },
+        "passRole": {
+          "statement": "UpdateRealtimeLogConfig needed iam:PassRole on the endpoint's role.",
+          "tests": ["T31"]
+        },
+        "modelled": {
+          "statement": "The API model defines UpdateRealtimeLogConfig.",
+          "provider": ["S5"]
+        }
+      }
     },
     {
       "name": "DeleteRealtimeLogConfig",
@@ -1396,35 +1247,31 @@
       ],
       "returns": [],
       "permission": "cloudfront:DeleteRealtimeLogConfig",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/delete.test.ts",
-            "name": "DeleteRealtimeLogConfig by Name or by ARN deletes the configuration at once, and its name can be used again at once",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notFound": {
         "error": {
           "code": "NoSuchRealtimeLogConfig",
           "kind": "not found",
           "message": "The specified real-time log configuration does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/not-found.test.ts",
-              "name": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig of a missing configuration, by Name or by ARN, give NoSuchRealtimeLogConfig 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "DeleteRealtimeLogConfig of a missing configuration was refused with NoSuchRealtimeLogConfig.",
+            "tests": ["T32"]
+          }
+        }
+      },
+      "claims": {
+        "deleted": {
+          "statement": "DeleteRealtimeLogConfig by Name or ARN deleted the configuration at once.",
+          "tests": ["T2"]
+        },
+        "noPermission": {
+          "statement": "DeleteRealtimeLogConfig without CloudFront permissions was refused with AccessDenied.",
+          "tests": ["T30"]
+        },
+        "modelled": {
+          "statement": "The API model defines DeleteRealtimeLogConfig.",
+          "provider": ["S7"]
         }
       }
     },
@@ -1486,43 +1333,38 @@
         }
       ],
       "permission": "cloudfront:ListRealtimeLogConfigs",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/list.test.ts",
-            "name": "ListRealtimeLogConfigs pages with MaxItems and Marker: each page but the last has IsTruncated and a NextMarker, the name of its last configuration",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/create-read.test.ts",
-            "name": "CreateRealtimeLogConfig answers 201 with the configuration and its ARN, built from the account and the name, and GetRealtimeLogConfig by Name or by ARN and ListRealtimeLogConfigs return the same at once",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "pageParameter": "Marker",
       "notes": [
         {
           "behaviour": "A Marker that isn't the name of a configuration is refused with `InvalidArgument` and the message `The request contains an invalid real-time log marker.`",
           "appliesTo": "sends",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/list.test.ts",
-                "name": "ListRealtimeLogConfigs with an unknown Marker is refused with InvalidArgument 'The request contains an invalid real-time log marker.'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "marker": {
+              "statement": "ListRealtimeLogConfigs with an unknown Marker was refused with InvalidArgument 'The request contains an invalid real-time log marker.'",
+              "tests": ["T35"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "pages": {
+          "statement": "ListRealtimeLogConfigs paged with MaxItems and Marker: each page but the last had IsTruncated and a NextMarker.",
+          "tests": ["T34"]
+        },
+        "listed": {
+          "statement": "ListRealtimeLogConfigs listed a new configuration at once.",
+          "tests": ["T1"]
+        },
+        "noPermission": {
+          "statement": "ListRealtimeLogConfigs without CloudFront permissions was refused with AccessDenied.",
+          "tests": ["T30"]
+        },
+        "modelled": {
+          "statement": "The API model defines ListRealtimeLogConfigs.",
+          "provider": ["S8"]
+        }
+      }
     }
   ],
   "operations": [
@@ -1541,26 +1383,20 @@
           "kind": "already exists",
           "message": "A real-time log configuration with this name already exists."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-              "name": "CreateRealtimeLogConfig with an existing name, with the same or another configuration, is refused with RealtimeLogConfigAlreadyExists 409, and the configuration is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "CreateRealtimeLogConfig with an existing Name was refused with RealtimeLogConfigAlreadyExists, with the same or another configuration, and the configuration was unchanged.",
+            "tests": ["T4"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/create-read.test.ts",
-              "name": "CreateRealtimeLogConfig answers 201 with the configuration and its ARN, built from the account and the name, and GetRealtimeLogConfig by Name or by ARN and ListRealtimeLogConfigs return the same at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetRealtimeLogConfig and ListRealtimeLogConfigs returned a new configuration at once.",
+            "tests": ["T1"]
+          }
         }
       },
       "notes": []
@@ -1583,14 +1419,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
-              "name": "UpdateRealtimeLogConfig changes SamplingRate, Fields and EndPoints, answers with the new configuration, and GetRealtimeLogConfig returns it at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetRealtimeLogConfig returned an update at once.",
+            "tests": ["T15"]
+          }
         }
       },
       "notes": []
@@ -1604,14 +1437,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/delete.test.ts",
-              "name": "DeleteRealtimeLogConfig by Name or by ARN deletes the configuration at once, and its name can be used again at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "DeleteRealtimeLogConfig removed the configuration at once.",
+            "tests": ["T2"]
+          }
         }
       },
       "notes": []
@@ -1632,30 +1462,26 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-              "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "listed": {
+            "statement": "The API model lists AccessDenied for the real-time log configuration operations.",
+            "provider": ["S9"]
+          },
+          "observed": {
+            "statement": "Each real-time log configuration call without permission was refused with AccessDenied that named its action.",
+            "tests": ["T30"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
-            "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig need iam:PassRole on the endpoint's role",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "noPermission": {
+          "statement": "A user without CloudFront permissions was refused each call with AccessDenied 403.",
+          "tests": ["T30"]
+        },
+        "passRole": {
+          "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig without iam:PassRole on the endpoint's role were refused.",
+          "tests": ["T31"]
+        }
       }
     },
     {
@@ -1664,14 +1490,11 @@
       "status": 403,
       "message": "Cross-account pass role is not allowed.",
       "calls": ["CreateRealtimeLogConfig", "UpdateRealtimeLogConfig"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-            "name": "a RoleARN of another account is refused with AccessDenied 403 'Cross-account pass role is not allowed.' by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "otherAccount": {
+          "statement": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig refused a RoleARN of another account with AccessDenied 403.",
+          "tests": ["T28"]
+        }
       }
     },
     {
@@ -1679,93 +1502,78 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "claims": {
+          "listed": {
+            "statement": "The API model lists InvalidArgument for the real-time log configuration operations.",
+            "provider": ["S10"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-            "name": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig without Name and ARN are refused with InvalidArgument",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-            "name": "GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations, or a Name that no configuration has, are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', UpdateRealtimeLogConfig with 'Invalid parameter received. Name/ARN', and nothing changes",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-            "name": "GetRealtimeLogConfig with the ARN of another resource type is refused with InvalidArgument 'The parameter ARN must be a realtime log config ARN.', and one that isn't an ARN with 'ARNs must start with 'arn:''",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-            "name": "UpdateRealtimeLogConfig with the ARN and another Name is refused with InvalidArgument 'Invalid parameter received. Name/ARN', and the name and ARN stay the same",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-            "name": "a field name that CloudFront doesn't know, or in another letter case, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-            "name": "CreateRealtimeLogConfig with an empty Fields list is refused with InvalidArgument 'The parameter Fields must contain at least one field.'",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
-            "name": "a Name of 65 characters is refused with InvalidArgument 'The parameter Name cannot be longer than 64 characters.'",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
-            "name": "a Name with a space, / or * is refused with InvalidArgument that names the allowed characters",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
-            "name": "an empty Name is refused with InvalidArgument 'The parameter Name must be provided.'",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/sampling-rate.test.ts",
-            "name": "SamplingRate 1 and 100 are accepted, and 0 and 101 are refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-            "name": "two endpoints are refused by CreateRealtimeLogConfig and UpdateRealtimeLogConfig, and none by CreateRealtimeLogConfig, with InvalidArgument",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-            "name": "a StreamType other than Kinesis, such as kinesis or Firehose, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-            "name": "an EndPoint without KinesisStreamConfig, RoleARN or StreamARN is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-            "name": "a RoleARN that isn't an ARN, or is the ARN of a user, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-            "name": "a StreamARN that isn't an ARN, isn't a Kinesis stream's, or is of another account is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/list.test.ts",
-            "name": "ListRealtimeLogConfigs with an unknown Marker is refused with InvalidArgument 'The request contains an invalid real-time log marker.'",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "identifiers": {
+          "statement": "A request without Name and ARN was refused with InvalidArgument.",
+          "tests": ["T5"]
+        },
+        "different": {
+          "statement": "A Name and ARN of different configurations were refused with InvalidArgument.",
+          "tests": ["T6"]
+        },
+        "arn": {
+          "statement": "A malformed ARN or one of another resource type was refused with InvalidArgument.",
+          "tests": ["T16"]
+        },
+        "rename": {
+          "statement": "A rename by ARN was refused with InvalidArgument.",
+          "tests": ["T14"]
+        },
+        "fields": {
+          "statement": "An unknown field was refused with InvalidArgument.",
+          "tests": ["T19"]
+        },
+        "empty": {
+          "statement": "An empty Fields list was refused with InvalidArgument.",
+          "tests": ["T18"]
+        },
+        "long": {
+          "statement": "A Name of 65 characters was refused with InvalidArgument.",
+          "tests": ["T11"]
+        },
+        "characters": {
+          "statement": "A Name with a disallowed character was refused with InvalidArgument.",
+          "tests": ["T12"]
+        },
+        "name": {
+          "statement": "An empty Name was refused with InvalidArgument.",
+          "tests": ["T13"]
+        },
+        "rate": {
+          "statement": "A SamplingRate of 0 or 101 was refused with InvalidArgument.",
+          "tests": ["T17"]
+        },
+        "endpoints": {
+          "statement": "Zero or two endpoints were refused with InvalidArgument.",
+          "tests": ["T22"]
+        },
+        "stream": {
+          "statement": "A StreamType other than Kinesis was refused with InvalidArgument.",
+          "tests": ["T24"]
+        },
+        "config": {
+          "statement": "An EndPoint without KinesisStreamConfig, RoleARN or StreamARN was refused with InvalidArgument.",
+          "tests": ["T25"]
+        },
+        "role": {
+          "statement": "A RoleARN that isn't a role's ARN was refused with InvalidArgument.",
+          "tests": ["T27"]
+        },
+        "streamArn": {
+          "statement": "A StreamARN that isn't a Kinesis stream's of the account was refused with InvalidArgument.",
+          "tests": ["T29"]
+        },
+        "marker": {
+          "statement": "An unknown Marker was refused with InvalidArgument.",
+          "tests": ["T35"]
+        }
       }
     },
     {
@@ -1774,19 +1582,15 @@
       "status": 400,
       "calls": ["CreateRealtimeLogConfig", "UpdateRealtimeLogConfig"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-            "name": "CreateRealtimeLogConfig without Name, SamplingRate, Fields or EndPoints is sent by the SDK and refused with MalformedXML 400",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-            "name": "an EndPoint without StreamType is refused with MalformedXML 400 by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "members": {
+          "statement": "A create without Name, SamplingRate, Fields or EndPoints was refused with MalformedXML.",
+          "tests": ["T9"]
+        },
+        "streamType": {
+          "statement": "An EndPoint without StreamType was refused with MalformedXML.",
+          "tests": ["T23"]
+        }
       }
     },
     {
@@ -1799,20 +1603,19 @@
         "DeleteRealtimeLogConfig",
         "ListRealtimeLogConfigs"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/not-found.test.ts",
-            "name": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig of a missing configuration, by Name or by ARN, give NoSuchRealtimeLogConfig 404",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-            "name": "names are case-sensitive: a name in another letter case finds nothing, and can name another configuration",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig of a missing configuration gave NoSuchRealtimeLogConfig 404.",
+          "tests": ["T32"]
+        },
+        "case": {
+          "statement": "A Name in another letter case found nothing.",
+          "tests": ["T3"]
+        },
+        "listed": {
+          "statement": "The API model lists NoSuchRealtimeLogConfig for GetRealtimeLogConfig, UpdateRealtimeLogConfig, DeleteRealtimeLogConfig and ListRealtimeLogConfigs.",
+          "provider": ["S11"]
+        }
       }
     },
     {
@@ -1821,15 +1624,15 @@
       "status": 409,
       "message": "A real-time log configuration with this name already exists.",
       "calls": ["CreateRealtimeLogConfig"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-            "name": "CreateRealtimeLogConfig with an existing name, with the same or another configuration, is refused with RealtimeLogConfigAlreadyExists 409, and the configuration is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateRealtimeLogConfig with an existing name was refused with RealtimeLogConfigAlreadyExists 409.",
+          "tests": ["T4"]
+        },
+        "listed": {
+          "statement": "The API model lists RealtimeLogConfigAlreadyExists for CreateRealtimeLogConfig.",
+          "provider": ["S12"]
+        }
       }
     },
     {
@@ -1837,15 +1640,15 @@
       "kind": "quota",
       "status": 400,
       "calls": ["CreateRealtimeLogConfig"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/account-quota.slow.test.ts",
-            "name": "CreateRealtimeLogConfig is refused with TooManyRealtimeLogConfigs 400 once the account has 150 configurations",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "With 150 configurations in the account, CreateRealtimeLogConfig was refused with TooManyRealtimeLogConfigs.",
+          "tests": ["T36"]
+        },
+        "listed": {
+          "statement": "The API model lists TooManyRealtimeLogConfigs for CreateRealtimeLogConfig.",
+          "provider": ["S13"]
+        }
       }
     },
     {
@@ -1854,31 +1657,28 @@
       "status": 400,
       "reason": "A cache behavior of a distribution uses the configuration.",
       "calls": ["DeleteRealtimeLogConfig"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/in-use.slow.test.ts",
-            "name": "DeleteRealtimeLogConfig of a configuration that a cache behavior uses is refused with RealtimeLogConfigInUse 400, and UpdateRealtimeLogConfig still changes it",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "UpdateRealtimeLogConfig still changes a configuration that a distribution uses.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/in-use.slow.test.ts",
-                "name": "DeleteRealtimeLogConfig of a configuration that a cache behavior uses is refused with RealtimeLogConfigInUse 400, and UpdateRealtimeLogConfig still changes it",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "changed": {
+              "statement": "UpdateRealtimeLogConfig changed a configuration that a distribution used.",
+              "tests": ["T37"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "observed": {
+          "statement": "DeleteRealtimeLogConfig of a configuration that a cache behavior used was refused with RealtimeLogConfigInUse.",
+          "tests": ["T37"]
+        },
+        "listed": {
+          "statement": "The API model lists RealtimeLogConfigInUse for DeleteRealtimeLogConfig.",
+          "provider": ["S14"]
+        }
+      }
     }
   ],
   "limits": [
@@ -1890,16 +1690,250 @@
         "code": "TooManyRealtimeLogConfigs",
         "kind": "quota"
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/realtime-log-config/account-quota.slow.test.ts",
-            "name": "CreateRealtimeLogConfig is refused with TooManyRealtimeLogConfigs 400 once the account has 150 configurations",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The developer guide lists a quota of 150 real-time access log delivery configurations per account.",
+          "provider": ["S15"]
+        },
+        "enforced": {
+          "statement": "CreateRealtimeLogConfig was refused once the account had 150 configurations.",
+          "tests": ["T36"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_GetRealtimeLogConfig.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "API description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/real-time-logs.html",
+      "basis": "specification",
+      "locations": {
+        "S2": "Understand real-time log configurations, fields"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S3": "operations, CreateRealtimeLogConfig",
+        "S4": "operations, GetRealtimeLogConfig",
+        "S5": "operations, UpdateRealtimeLogConfig",
+        "S7": "operations, DeleteRealtimeLogConfig",
+        "S8": "operations, ListRealtimeLogConfigs",
+        "S9": "Real-time log configuration operations, errors, AccessDenied",
+        "S10": "Real-time log configuration operations, errors, InvalidArgument",
+        "S11": "GetRealtimeLogConfig, UpdateRealtimeLogConfig, DeleteRealtimeLogConfig and ListRealtimeLogConfigs, errors, NoSuchRealtimeLogConfig",
+        "S12": "CreateRealtimeLogConfig, errors, RealtimeLogConfigAlreadyExists",
+        "S13": "CreateRealtimeLogConfig, errors, TooManyRealtimeLogConfigs",
+        "S14": "DeleteRealtimeLogConfig, errors, RealtimeLogConfigInUse"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateRealtimeLogConfig.html",
+      "basis": "specification",
+      "locations": {
+        "S6": "API description"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S15": "General quotas, maximum number of real-time access log delivery configurations per AWS account"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/realtime-log-config/create-read.test.ts",
+      "name": "CreateRealtimeLogConfig answers 201 with the configuration and its ARN, built from the account and the name, and GetRealtimeLogConfig by Name or by ARN and ListRealtimeLogConfigs return the same at once",
+      "verifiedAt": "2026-12-13"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/realtime-log-config/delete.test.ts",
+      "name": "DeleteRealtimeLogConfig by Name or by ARN deletes the configuration at once, and its name can be used again at once",
+      "verifiedAt": "2026-12-13"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
+      "name": "names are case-sensitive: a name in another letter case finds nothing, and can name another configuration",
+      "verifiedAt": "2026-12-13"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
+      "name": "CreateRealtimeLogConfig with an existing name, with the same or another configuration, is refused with RealtimeLogConfigAlreadyExists 409, and the configuration is unchanged",
+      "verifiedAt": "2026-12-13"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
+      "name": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig without Name and ARN are refused with InvalidArgument",
+      "verifiedAt": "2026-12-13"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
+      "name": "GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations, or a Name that no configuration has, are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', UpdateRealtimeLogConfig with 'Invalid parameter received. Name/ARN', and nothing changes",
+      "verifiedAt": "2026-12-13"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
+      "name": "UpdateRealtimeLogConfig with the ARN and another Name is refused with InvalidArgument 'Invalid parameter received. Name/ARN', and the name and ARN stay the same",
+      "verifiedAt": "2026-12-14"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/realtime-log-config/tags.test.ts",
+      "name": "TagResource and ListTagsForResource refuse a real-time log configuration's ARN with InvalidArgument 'The parameter resource type: realtime-log-config is invalid.'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
+      "name": "CreateRealtimeLogConfig without Name, SamplingRate, Fields or EndPoints is sent by the SDK and refused with MalformedXML 400",
+      "verifiedAt": "2026-12-13"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
+      "name": "a Name of 64 characters of a-z, A-Z, 0-9 and + = , . @ _ - is accepted, and returned as sent",
+      "verifiedAt": "2026-12-13"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
+      "name": "a Name of 65 characters is refused with InvalidArgument 'The parameter Name cannot be longer than 64 characters.'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
+      "name": "a Name with a space, / or * is refused with InvalidArgument that names the allowed characters",
+      "verifiedAt": "2026-12-13"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/realtime-log-config/name.test.ts",
+      "name": "an empty Name is refused with InvalidArgument 'The parameter Name must be provided.'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
+      "name": "UpdateRealtimeLogConfig with the ARN and another Name is refused with InvalidArgument 'Invalid parameter received. Name/ARN', and the name and ARN stay the same",
+      "verifiedAt": "2026-12-13"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
+      "name": "UpdateRealtimeLogConfig changes SamplingRate, Fields and EndPoints, answers with the new configuration, and GetRealtimeLogConfig returns it at once",
+      "verifiedAt": "2026-12-13"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
+      "name": "GetRealtimeLogConfig with the ARN of another resource type is refused with InvalidArgument 'The parameter ARN must be a realtime log config ARN.', and one that isn't an ARN with 'ARNs must start with 'arn:''",
+      "verifiedAt": "2026-12-13"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/realtime-log-config/sampling-rate.test.ts",
+      "name": "SamplingRate 1 and 100 are accepted, and 0 and 101 are refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
+      "verifiedAt": "2026-12-13"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
+      "name": "CreateRealtimeLogConfig with an empty Fields list is refused with InvalidArgument 'The parameter Fields must contain at least one field.'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
+      "name": "a field name that CloudFront doesn't know, or in another letter case, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
+      "verifiedAt": "2026-12-13"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
+      "name": "CreateRealtimeLogConfig accepts all 71 documented fields at once, and every answer, of Create, Get, Update and List, lists them in CloudFront's order, not the request's",
+      "verifiedAt": "2026-12-13"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
+      "name": "Fields may repeat a field and have more than 40 entries: 500 entries of one field are accepted and returned",
+      "verifiedAt": "2026-12-13"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
+      "name": "two endpoints are refused by CreateRealtimeLogConfig and UpdateRealtimeLogConfig, and none by CreateRealtimeLogConfig, with InvalidArgument",
+      "verifiedAt": "2026-12-13"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
+      "name": "an EndPoint without StreamType is refused with MalformedXML 400 by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
+      "verifiedAt": "2026-12-13"
+    },
+    "T24": {
+      "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
+      "name": "a StreamType other than Kinesis, such as kinesis or Firehose, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
+      "verifiedAt": "2026-12-13"
+    },
+    "T25": {
+      "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
+      "name": "an EndPoint without KinesisStreamConfig, RoleARN or StreamARN is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
+      "verifiedAt": "2026-12-13"
+    },
+    "T26": {
+      "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
+      "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accept a role and a stream that don't exist, a role with a path, and a stream in another region",
+      "verifiedAt": "2026-12-13"
+    },
+    "T27": {
+      "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
+      "name": "a RoleARN that isn't an ARN, or is the ARN of a user, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
+      "verifiedAt": "2026-12-13"
+    },
+    "T28": {
+      "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
+      "name": "a RoleARN of another account is refused with AccessDenied 403 'Cross-account pass role is not allowed.' by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
+      "verifiedAt": "2026-12-13"
+    },
+    "T29": {
+      "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
+      "name": "a StreamARN that isn't an ARN, isn't a Kinesis stream's, or is of another account is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig",
+      "verifiedAt": "2026-12-13"
+    },
+    "T30": {
+      "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
+      "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
+      "verifiedAt": "2026-12-13"
+    },
+    "T31": {
+      "path": "tests/aws/cloudfront/realtime-log-config/permissions.test.ts",
+      "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig need iam:PassRole on the endpoint's role",
+      "verifiedAt": "2026-12-13"
+    },
+    "T32": {
+      "path": "tests/aws/cloudfront/realtime-log-config/not-found.test.ts",
+      "name": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig of a missing configuration, by Name or by ARN, give NoSuchRealtimeLogConfig 404",
+      "verifiedAt": "2026-12-13"
+    },
+    "T33": {
+      "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
+      "name": "UpdateRealtimeLogConfig keeps SamplingRate, Fields and EndPoints when it leaves them out or sends them as empty lists",
+      "verifiedAt": "2026-12-13"
+    },
+    "T34": {
+      "path": "tests/aws/cloudfront/realtime-log-config/list.test.ts",
+      "name": "ListRealtimeLogConfigs pages with MaxItems and Marker: each page but the last has IsTruncated and a NextMarker, the name of its last configuration",
+      "verifiedAt": "2026-12-13"
+    },
+    "T35": {
+      "path": "tests/aws/cloudfront/realtime-log-config/list.test.ts",
+      "name": "ListRealtimeLogConfigs with an unknown Marker is refused with InvalidArgument 'The request contains an invalid real-time log marker.'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T36": {
+      "path": "tests/aws/cloudfront/realtime-log-config/account-quota.slow.test.ts",
+      "name": "CreateRealtimeLogConfig is refused with TooManyRealtimeLogConfigs 400 once the account has 150 configurations",
+      "verifiedAt": "2026-12-13"
+    },
+    "T37": {
+      "path": "tests/aws/cloudfront/realtime-log-config/in-use.slow.test.ts",
+      "name": "DeleteRealtimeLogConfig of a configuration that a cache behavior uses is refused with RealtimeLogConfigInUse 400, and UpdateRealtimeLogConfig still changes it",
+      "verifiedAt": "2026-12-13"
+    }
+  }
 }
