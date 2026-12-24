@@ -1,0 +1,1378 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/bucket-tags",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "BucketTags",
+  "title": "R2 bucket tags",
+  "summary": "The resource tags of an R2 bucket, held by Resource Tagging separately from the bucket.",
+  "identity": {
+    "fields": ["account_id", "bucket_name"],
+    "notes": [
+      {
+        "behaviour": "The tags belong to the bucket name, not to one bucket: they stay when the bucket is deleted.",
+        "status": "verified",
+        "claims": {
+          "kept": {
+            "statement": "Tags are stored separately from the resources.",
+            "provider": ["S10"]
+          },
+          "observed": {
+            "statement": "Tags stayed after a delete and applied to a new bucket with the name.",
+            "tests": ["T11", "T12"]
+          }
+        }
+      }
+    ]
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/tags",
+          "claims": {
+            "path": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S1"]
+            }
+          }
+        },
+        {
+          "call": "PUT /accounts/{account_id}/tags",
+          "claims": {
+            "path": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/tags",
+          "claims": {
+            "path": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/tags/resources",
+          "claims": {
+            "path": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/tags"],
+      "createOnly": true,
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that has the tags, sent as `resource_id` with `resource_type: r2_bucket`.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/tags",
+          "claims": {
+            "required": {
+              "statement": "A PUT without `resource_id` failed with this error.",
+              "tests": ["T5"]
+            }
+          },
+          "error": {
+            "code": "444",
+            "kind": "invalid input",
+            "message": "invalid request"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/tags",
+          "claims": {
+            "required": {
+              "statement": "A call without `resource_id` failed with this error.",
+              "provider": ["S5"],
+              "tests": ["T5"]
+            }
+          },
+          "error": {
+            "code": "1003",
+            "kind": "invalid input",
+            "message": "resource_type and resource_id are required"
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/tags",
+          "claims": {
+            "required": {
+              "statement": "A call without `resource_id` failed with this error.",
+              "provider": ["S5"],
+              "tests": ["T5"]
+            }
+          },
+          "error": {
+            "code": "1003",
+            "kind": "invalid input",
+            "message": "resource_type and resource_id are required"
+          }
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/tags"],
+      "createOnly": true,
+      "returnedBy": [
+        "GET /accounts/{account_id}/tags",
+        "PUT /accounts/{account_id}/tags",
+        "GET /accounts/{account_id}/tags/resources"
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "calls": ["PUT /accounts/{account_id}/tags"],
+          "error": {
+            "code": "1008",
+            "kind": "not found",
+            "message": "Resource not found"
+          },
+          "claims": {
+            "refused": {
+              "statement": "A PUT for a name without a bucket failed with this error. GET and DELETE succeeded.",
+              "tests": ["T10"]
+            }
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "The tags stay. They can be read, listed and deleted but not set, and a new bucket with the name has them.",
+          "status": "verified",
+          "claims": {
+            "kept": {
+              "statement": "A deleted bucket's tags were read and listed for two minutes, a PUT failed with 1008, and a DELETE removed them.",
+              "tests": ["T11"]
+            },
+            "back": {
+              "statement": "A recreated bucket read the deleted bucket's tags.",
+              "tests": ["T12"]
+            }
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A bucket in the `eu` or `us` jurisdiction cannot be tagged.",
+          "status": "verified",
+          "claims": {
+            "eu": {
+              "statement": "A PUT for a name that only an `eu` or a `us` bucket had failed with 1008. With `eu_` before the name of an `eu` bucket it failed with 500 777.",
+              "tests": ["T9"]
+            },
+            "prefix": {
+              "statement": "With `default_` or `eu_` before the name, GET returned no tags and PUT failed with 500 777.",
+              "tests": ["T8"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "tags",
+      "type": "map<string, string>",
+      "role": "input",
+      "description": "Key-value pairs on the bucket.",
+      "constraints": "At most 25 pairs. Keys: 1 to 256 Unicode letters, digits, `_`, `.` or `-`, case-sensitive. Values: 0 to 1024 characters.",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/tags"],
+      "updatedBy": ["PUT /accounts/{account_id}/tags"],
+      "returnedBy": [
+        "GET /accounts/{account_id}/tags",
+        "PUT /accounts/{account_id}/tags",
+        "GET /accounts/{account_id}/tags/resources"
+      ],
+      "onOmittedEntries": {
+        "entries": "removed",
+        "claims": {
+          "replace": {
+            "statement": "`PUT` replaces all tags on a resource.",
+            "provider": ["S6"],
+            "tests": ["T2"]
+          }
+        }
+      },
+      "clearedBy": ["DELETE /accounts/{account_id}/tags"],
+      "clearRequest": {
+        "removes": true,
+        "claims": {
+          "delete": {
+            "statement": "DELETE removes all tags.",
+            "provider": ["S6"],
+            "tests": ["T6"]
+          },
+          "put": {
+            "statement": "A PUT with `tags` empty, null or omitted also removed them.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "readWhenNeverSet": {
+        "value": "{}",
+        "claims": {
+          "empty": {
+            "statement": "An untagged bucket read with empty tags.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "an empty key, or a key with a space or `:`",
+          "calls": ["PUT /accounts/{account_id}/tags"],
+          "error": {
+            "code": "1014",
+            "kind": "invalid input",
+            "message": "Invalid tag key"
+          },
+          "claims": {
+            "refused": {
+              "statement": "Keys may use only letters, digits, `_`, `.` and `-`.",
+              "provider": ["S7"],
+              "tests": ["T3"]
+            },
+            "empty": {
+              "statement": "A PUT with an empty key failed with this error and kept the tags.",
+              "provider": ["S7"],
+              "tests": ["T16"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a value that is not a string",
+          "calls": ["PUT /accounts/{account_id}/tags"],
+          "error": {
+            "code": "1002",
+            "kind": "invalid input",
+            "message": "Invalid set payload"
+          },
+          "claims": {
+            "refused": {
+              "statement": "A numeric value failed with this error.",
+              "tests": ["T3"]
+            }
+          }
+        }
+      ],
+      "notes": [],
+      "claims": {
+        "case": {
+          "statement": "Keys and values are case-sensitive.",
+          "provider": ["S24"],
+          "tests": ["T3"]
+        }
+      }
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "role": "output",
+      "description": "The bucket's name as the tag store holds it. Empty when the bucket has no tags.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/tags",
+        "PUT /accounts/{account_id}/tags",
+        "GET /accounts/{account_id}/tags/resources"
+      ],
+      "claims": {
+        "empty": {
+          "statement": "Untagged answers had an empty `name`, and tagged ones the bucket name.",
+          "tests": ["T1", "T2"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "etag",
+      "type": "string",
+      "role": "output",
+      "description": "A hash of the tags, for conditional writes.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/tags",
+        "PUT /accounts/{account_id}/tags",
+        "GET /accounts/{account_id}/tags/resources"
+      ],
+      "changedBy": [
+        "PUT /accounts/{account_id}/tags",
+        "DELETE /accounts/{account_id}/tags"
+      ],
+      "claims": {
+        "hash": {
+          "statement": "The ETag is derived from the tags map alone.",
+          "provider": ["S8"],
+          "tests": ["T1"]
+        }
+      },
+      "precondition": {
+        "calls": [
+          "PUT /accounts/{account_id}/tags",
+          "DELETE /accounts/{account_id}/tags"
+        ],
+        "error": {
+          "code": "1019",
+          "kind": "refused",
+          "message": "ETag mismatch: resource has been modified"
+        },
+        "claims": {
+          "match": {
+            "statement": "A PUT or DELETE with `If-Match` applies only if the tags still have that ETag. Without the header it is unconditional.",
+            "provider": ["S9"],
+            "tests": ["T7"]
+          },
+          "forms": {
+            "statement": "The ETag was accepted with and without quotes, and `*` was refused.",
+            "tests": ["T7"]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "tags_updated_at",
+      "type": "string",
+      "role": "output",
+      "description": "When the tags were last set.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/tags",
+        "PUT /accounts/{account_id}/tags",
+        "GET /accounts/{account_id}/tags/resources"
+      ],
+      "readWhenNeverSet": {
+        "omitted": true,
+        "claims": {
+          "omitted": {
+            "statement": "An untagged answer had no `tags_updated_at`.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "GET /accounts/{account_id}/tags",
+      "clientFunction": "getBucketTags",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "resource_id",
+          "field": "bucket_name",
+          "in": "query"
+        },
+        {
+          "path": "resource_type",
+          "type": "string",
+          "in": "query",
+          "const": "r2_bucket"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.id",
+          "field": "bucket_name"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.etag",
+          "field": "etag"
+        },
+        {
+          "path": "result.tags_updated_at",
+          "field": "tags_updated_at"
+        },
+        {
+          "path": "result.type",
+          "type": "string",
+          "text": "`r2_bucket`."
+        }
+      ],
+      "permission": "Tag Read or Tag Write",
+      "claims": {
+        "documented": {
+          "statement": "A resource that was never tagged, or does not exist, fails with 500 `resource not found`. This is a beta limitation.",
+          "provider": ["S6", "S11"]
+        },
+        "observed": {
+          "statement": "GET returned 200 with empty tags for an untagged bucket and for a name without a bucket.",
+          "tests": ["T1", "T10"]
+        }
+      },
+      "conflicts": [
+        {
+          "between": ["documented", "observed"],
+          "reason": "The calls succeeded."
+        }
+      ],
+      "notFound": {
+        "succeeds": true,
+        "claims": {
+          "missing": {
+            "statement": "A GET for a name without a bucket succeeded.",
+            "tests": ["T10"]
+          }
+        }
+      }
+    },
+    {
+      "name": "PUT /accounts/{account_id}/tags",
+      "clientFunction": "putBucketTags",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "If-Match",
+          "field": "etag",
+          "in": "header"
+        },
+        {
+          "path": "resource_type",
+          "type": "string",
+          "const": "r2_bucket"
+        },
+        {
+          "path": "resource_id",
+          "field": "bucket_name"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.id",
+          "field": "bucket_name"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.etag",
+          "field": "etag"
+        },
+        {
+          "path": "result.tags_updated_at",
+          "field": "tags_updated_at"
+        },
+        {
+          "path": "result.type",
+          "type": "string",
+          "text": "`r2_bucket`."
+        }
+      ],
+      "permission": "Tag Write",
+      "onOmittedFields": "removed",
+      "claims": {
+        "replaces": {
+          "statement": "Replaces all tags on the resource.",
+          "provider": ["S6"],
+          "tests": ["T2"]
+        },
+        "billed": {
+          "statement": "Saving tags on an R2 bucket records a billed `HeadBucket` operation.",
+          "provider": ["S12"]
+        }
+      }
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/tags",
+      "clientFunction": "deleteBucketTags",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "If-Match",
+          "field": "etag",
+          "in": "header"
+        },
+        {
+          "path": "resource_id",
+          "field": "bucket_name",
+          "in": "query"
+        },
+        {
+          "path": "resource_type",
+          "type": "string",
+          "in": "query",
+          "const": "r2_bucket"
+        }
+      ],
+      "returns": [],
+      "permission": "Tag Write",
+      "claims": {
+        "removes": {
+          "statement": "Removes all tags and answers without a body.",
+          "provider": ["S13"],
+          "tests": ["T6"]
+        },
+        "body": {
+          "statement": "DELETE also takes `resource_type` and `resource_id` in a JSON body, in place of the query.",
+          "provider": ["S22"],
+          "tests": ["T17"]
+        }
+      },
+      "notFound": {
+        "succeeds": true,
+        "claims": {
+          "missing": {
+            "statement": "A DELETE for a name without a bucket succeeded.",
+            "tests": ["T10"]
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/tags/resources",
+      "clientFunction": "listTaggedBuckets",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "type",
+          "type": "string",
+          "in": "query",
+          "const": "r2_bucket"
+        },
+        {
+          "path": "id",
+          "type": "list<string>",
+          "in": "query",
+          "text": "Up to 50."
+        },
+        {
+          "path": "name",
+          "type": "string",
+          "in": "query",
+          "text": "Case-insensitive substring of the name."
+        },
+        {
+          "path": "tag",
+          "type": "list<string>",
+          "in": "query",
+          "text": "Filters `key`, `!key`, `key=value`, `key=a,b` (either value) and `key!=value`. Several filters must all match."
+        },
+        {
+          "path": "case_insensitive",
+          "type": "boolean",
+          "in": "query"
+        },
+        {
+          "path": "include_navigation",
+          "type": "boolean",
+          "in": "query"
+        },
+        {
+          "path": "cursor",
+          "type": "string",
+          "in": "query"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "list<object>"
+        },
+        {
+          "path": "result[].id",
+          "field": "bucket_name"
+        },
+        {
+          "path": "result[].name",
+          "field": "name"
+        },
+        {
+          "path": "result[].tags",
+          "field": "tags"
+        },
+        {
+          "path": "result[].etag",
+          "field": "etag"
+        },
+        {
+          "path": "result[].tags_updated_at",
+          "field": "tags_updated_at"
+        },
+        {
+          "path": "result[].type",
+          "type": "string",
+          "text": "`r2_bucket`."
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.cursor",
+          "type": "string",
+          "nullWhen": "No more pages."
+        }
+      ],
+      "permission": "Tag Read or Tag Write",
+      "pageParameter": "cursor",
+      "claims": {
+        "filters": {
+          "statement": "Filters by type, id, name and tag.",
+          "provider": ["S14"],
+          "tests": ["T13"]
+        },
+        "deleted": {
+          "statement": "A deleted bucket stayed in the list for at least two minutes.",
+          "tests": ["T11"]
+        },
+        "syntax": {
+          "statement": "A filter matches a key, one of several values or their negation, and several filters combine with AND. The separator is `=`.",
+          "provider": ["S23"],
+          "tests": ["T14"]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": ["PUT /accounts/{account_id}/tags"]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "claims": {
+          "replace": {
+            "statement": "A second PUT replaced the tags.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "now": {
+            "statement": "A GET straight after a PUT returned the tags.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A tag change may reach usage records some time after a GET shows it, so usage soon after a change can carry the previous tags or none.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "The API saves tags before they are available for usage attribution. A GET that returns the new tags does not mean new usage has them.",
+              "provider": ["S12"]
+            }
+          }
+        },
+        {
+          "behaviour": "Setting tags needs a token with tag write permission. The documentation also asks for a user with the Super Administrator, Workers Admin or Tag Admin role.",
+          "status": "verified",
+          "claims": {
+            "roles": {
+              "statement": "At least one user has the Super Administrator, Workers Admin or Tag Admin role. These roles can create, update and delete tags.",
+              "provider": ["S27"]
+            }
+          }
+        },
+        {
+          "behaviour": "Resource Tagging is in public beta, and its behaviour may change.",
+          "status": "verified",
+          "claims": {
+            "beta": {
+              "statement": "The API is stable, but behaviour may change.",
+              "provider": ["S28"]
+            }
+          }
+        },
+        {
+          "behaviour": "The account may get an API token named `Cloudflare Resource Tagging System - Read Only`, which Cloudflare manages. Leave it out of the tokens you manage.",
+          "status": "verified",
+          "claims": {
+            "token": {
+              "statement": "Resource Tagging creates this account API token to check whether tagged resources still exist. Cloudflare manages it and does not show its value.",
+              "provider": ["S29"]
+            }
+          }
+        },
+        {
+          "behaviour": "It is unclear which plans have Resource Tagging. The documentation says all of them, and the API model marks the calls as available on Enterprise only. The plan of the test account was not checked.",
+          "status": "assumed",
+          "claims": {
+            "documented": {
+              "statement": "Resource Tagging is available on all plans.",
+              "provider": ["S30"]
+            },
+            "model": {
+              "statement": "The tag calls are available on the Enterprise plan, and not on Free, Pro or Business.",
+              "provider": ["S31"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "model"],
+              "reason": "The documentation and the API model name different plans."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/tags"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": ["PUT /accounts/{account_id}/tags"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": ["DELETE /accounts/{account_id}/tags"]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Delete the tags before deleting the bucket, or a new bucket with the name gets them.",
+          "status": "verified",
+          "claims": {
+            "back": {
+              "statement": "A recreated bucket read the deleted bucket's tags.",
+              "tests": ["T12"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/tags/resources"]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The list has tagged resources only, and may include buckets that no longer exist.",
+          "status": "verified",
+          "claims": {
+            "gone": {
+              "statement": "A deleted bucket stayed listed until its tags were deleted.",
+              "tests": ["T11"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": "1008",
+      "kind": "not found",
+      "status": 404,
+      "calls": ["PUT /accounts/{account_id}/tags"],
+      "claims": {
+        "response": {
+          "statement": "A PUT for a name without a `default` bucket failed with this error.",
+          "tests": ["T10", "T9", "T11"]
+        }
+      },
+      "message": "Resource not found",
+      "missingFromApiModel": true
+    },
+    {
+      "code": "1019",
+      "kind": "refused",
+      "status": 412,
+      "calls": [
+        "PUT /accounts/{account_id}/tags",
+        "DELETE /accounts/{account_id}/tags"
+      ],
+      "claims": {
+        "response": {
+          "statement": "A stale or malformed `If-Match` failed with this error.",
+          "provider": ["S15"],
+          "tests": ["T7"]
+        }
+      },
+      "message": "ETag mismatch: resource has been modified",
+      "missingFromApiModel": true,
+      "reason": "The tags no longer have the ETag sent.",
+      "callMayHaveApplied": {
+        "value": false,
+        "claims": {
+          "unchanged": {
+            "statement": "The tags were unchanged.",
+            "tests": ["T7"]
+          }
+        }
+      }
+    },
+    {
+      "code": "1002",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/tags"],
+      "claims": {
+        "response": {
+          "statement": "A malformed body failed with this error.",
+          "provider": ["S16"],
+          "tests": ["T3"]
+        }
+      },
+      "message": "Invalid set payload",
+      "missingFromApiModel": true
+    },
+    {
+      "code": "1003",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": [
+        "GET /accounts/{account_id}/tags",
+        "DELETE /accounts/{account_id}/tags"
+      ],
+      "claims": {
+        "response": {
+          "statement": "A call without `resource_type` or `resource_id` failed with this error.",
+          "provider": ["S5"],
+          "tests": ["T5"]
+        }
+      },
+      "message": "resource_type and resource_id are required",
+      "missingFromApiModel": true
+    },
+    {
+      "code": "444",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/tags"],
+      "claims": {
+        "response": {
+          "statement": "A PUT without `resource_type` or `resource_id` failed with this error.",
+          "tests": ["T5"]
+        }
+      },
+      "message": "invalid request",
+      "missingFromApiModel": true
+    },
+    {
+      "code": "1011",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/tags"],
+      "claims": {
+        "response": {
+          "statement": "A key of 257 characters failed with this error.",
+          "provider": ["S17", "S18"],
+          "tests": ["T3"]
+        }
+      },
+      "message": "tag key too long (maximum 256 characters)",
+      "missingFromApiModel": true,
+      "callMayHaveApplied": {
+        "value": false,
+        "claims": {
+          "unchanged": {
+            "statement": "The tags were unchanged.",
+            "tests": ["T3"]
+          }
+        }
+      }
+    },
+    {
+      "code": "1012",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/tags"],
+      "claims": {
+        "response": {
+          "statement": "A value of 1025 characters failed with this error.",
+          "provider": ["S19", "S18"],
+          "tests": ["T3"]
+        }
+      },
+      "message": "tag value too long (maximum 1024 characters)",
+      "missingFromApiModel": true
+    },
+    {
+      "code": "1014",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/tags"],
+      "claims": {
+        "response": {
+          "statement": "An invalid key failed with this error.",
+          "provider": ["S20"],
+          "tests": ["T3"]
+        }
+      },
+      "message": "Invalid tag key",
+      "missingFromApiModel": true
+    },
+    {
+      "code": "1023",
+      "kind": "quota",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/tags"],
+      "claims": {
+        "response": {
+          "statement": "26 tags failed with this error.",
+          "tests": ["T4"]
+        }
+      },
+      "message": "too many tags on resource",
+      "missingFromApiModel": true,
+      "callMayHaveApplied": {
+        "value": false,
+        "claims": {
+          "unchanged": {
+            "statement": "The 25 tags remained.",
+            "tests": ["T4"]
+          }
+        }
+      }
+    },
+    {
+      "code": "777",
+      "kind": "unknown",
+      "status": 500,
+      "calls": ["PUT /accounts/{account_id}/tags"],
+      "claims": {
+        "response": {
+          "statement": "A PUT with a jurisdiction prefix in `resource_id` failed with this error.",
+          "tests": ["T8", "T9"]
+        }
+      },
+      "message": "internal service error",
+      "missingFromApiModel": true,
+      "notes": [
+        {
+          "behaviour": "The only known cause is a `resource_id` with a jurisdiction prefix, such as `eu_`.",
+          "status": "verified",
+          "claims": {
+            "prefix": {
+              "statement": "A PUT with `default_` or `eu_` before the bucket name failed with this error.",
+              "tests": ["T8"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "1010",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/tags/resources"],
+      "message": "too many tag filters (maximum 20)",
+      "missingFromApiModel": true,
+      "claims": {
+        "response": {
+          "statement": "A list over the maximum failed with this error.",
+          "provider": ["S25", "S18"],
+          "tests": ["T15"]
+        }
+      }
+    },
+    {
+      "code": "1013",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/tags/resources"],
+      "message": "too many OR values in tag filter (maximum 10)",
+      "missingFromApiModel": true,
+      "claims": {
+        "response": {
+          "statement": "A list over the maximum failed with this error.",
+          "provider": ["S26", "S18"],
+          "tests": ["T15"]
+        }
+      }
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Tags per R2 bucket",
+      "max": "25",
+      "error": {
+        "code": "1023",
+        "kind": "quota",
+        "message": "too many tags on resource"
+      },
+      "claims": {
+        "observed": {
+          "statement": "25 tags were accepted and 26 refused.",
+          "tests": ["T4"]
+        }
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Tag key length",
+      "max": "256 characters",
+      "claims": {
+        "documented": {
+          "statement": "A key has at most 256 characters.",
+          "provider": ["S18"],
+          "tests": ["T3"]
+        }
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Tag value length",
+      "max": "1024 characters",
+      "claims": {
+        "documented": {
+          "statement": "A value has at most 1,024 characters.",
+          "provider": ["S18"],
+          "tests": ["T3"]
+        }
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Tags per account",
+      "max": "10,000 during the beta",
+      "claims": {
+        "beta": {
+          "statement": "During the beta, each account is limited to 10,000 tags in total.",
+          "provider": ["S21"]
+        },
+        "documented": {
+          "statement": "The limits table gives 100,000 tags per account.",
+          "provider": ["S18"]
+        }
+      },
+      "adjustable": true,
+      "conflicts": [
+        {
+          "between": ["beta", "documented"],
+          "reason": "The same page gives two account limits."
+        }
+      ]
+    },
+    {
+      "scope": "call",
+      "measure": "Results per list page",
+      "max": "100",
+      "claims": {
+        "documented": {
+          "statement": "List pages have 100 results.",
+          "provider": ["S18"]
+        }
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Tag filters per list query",
+      "max": "20",
+      "error": {
+        "code": "1010",
+        "kind": "invalid input",
+        "message": "too many tag filters (maximum 20)"
+      },
+      "claims": {
+        "documented": {
+          "statement": "A query takes at most 20 `tag` filters.",
+          "provider": ["S25", "S18"],
+          "tests": ["T15"]
+        }
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Values in one tag filter",
+      "max": "10",
+      "error": {
+        "code": "1013",
+        "kind": "invalid input",
+        "message": "too many OR values in tag filter (maximum 10)"
+      },
+      "claims": {
+        "documented": {
+          "statement": "A filter takes at most 10 comma-separated values.",
+          "provider": ["S26", "S18"],
+          "tests": ["T15"]
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "GET /accounts/{account_id}/tags, account_id",
+        "S2": "PUT /accounts/{account_id}/tags, account_id",
+        "S3": "DELETE /accounts/{account_id}/tags, account_id",
+        "S4": "GET /accounts/{account_id}/tags/resources, account_id",
+        "S8": "resource-tagging_etag, description",
+        "S9": "tags put and delete, If-Match",
+        "S13": "tags delete, 204",
+        "S14": "tags list, parameters",
+        "S15": "tags put and delete, 412",
+        "S31": "tags get, set, delete and list, x-cfPlanAvailability"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/resource-tagging/reference/error-codes/",
+      "basis": "specification",
+      "locations": {
+        "S5": "Error code reference, 1003",
+        "S11": "Resource not found behavior",
+        "S16": "Error code reference, 1002",
+        "S17": "Error code reference, 1011",
+        "S19": "Error code reference, 1012",
+        "S20": "Error code reference, 1014",
+        "S25": "Error code reference, 1010",
+        "S26": "Error code reference, 1013"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/resource-tagging/",
+      "basis": "specification",
+      "locations": {
+        "S6": "Limitations",
+        "S10": "introduction",
+        "S28": "Public beta",
+        "S30": "Available on all plans"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/resource-tagging/reference/limits/",
+      "basis": "specification",
+      "locations": {
+        "S7": "Tag key validation",
+        "S12": "Usage attribution",
+        "S18": "API limits",
+        "S21": "API limits, beta note",
+        "S24": "Case sensitivity",
+        "S29": "Cloudflare-managed API token"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/resource-tagging/how-to/manage-tags/",
+      "basis": "specification",
+      "locations": {
+        "S22": "Delete all tags"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/resource-tagging/how-to/filter-resources/",
+      "basis": "specification",
+      "locations": {
+        "S23": "Filter types and Combining filters"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/resource-tagging/get-started/",
+      "basis": "specification",
+      "locations": {
+        "S27": "Prerequisites"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/bucket-tags/tags.test.ts",
+      "name": "a bucket that was never tagged reads with 200, no tags and an empty name",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/bucket-tags/tags.test.ts",
+      "name": "a PUT replaces all tags, and a PUT with empty, null or no tags removes them",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/bucket-tags/tags.test.ts",
+      "name": "tag keys and values keep case, Unicode and empty values, and invalid ones are refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/bucket-tags/tags.test.ts",
+      "name": "an R2 bucket takes at most 25 tags",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/bucket-tags/tags.test.ts",
+      "name": "calls without resource_type or resource_id are refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/bucket-tags/tags.test.ts",
+      "name": "a DELETE removes the tags and succeeds again on an untagged bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/bucket-tags/etag.test.ts",
+      "name": "PUT and DELETE with a current If-Match, quoted or not, apply, and with any other are refused with 412 1019",
+      "verifiedAt": "2026-12-24"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/bucket-tags/identity.test.ts",
+      "name": "resource_id is the bucket name, and a jurisdiction prefix reads empty and can't be written",
+      "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/bucket-tags/identity.test.ts",
+      "name": "a bucket that only exists in the eu or us jurisdiction can't be tagged",
+      "verifiedAt": "2026-12-24"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/bucket-tags/identity.test.ts",
+      "name": "a PUT for a name with no bucket is refused with 404 1008, and a GET and DELETE of it succeed",
+      "verifiedAt": "2026-12-24"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/bucket-tags/deleted-bucket.test.ts",
+      "name": "a deleted bucket's tags can be read, listed and deleted for at least two minutes, but not set",
+      "verifiedAt": "2026-12-24"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/bucket-tags/deleted-bucket.test.ts",
+      "name": "a new bucket with a deleted bucket's name has its tags",
+      "verifiedAt": "2026-12-24"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/bucket-tags/deleted-bucket.test.ts",
+      "name": "the tagged resource list filters by id, name and tag",
+      "verifiedAt": "2026-12-24"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/bucket-tags/documented.test.ts",
+      "name": "tag filters match a key, any of several values or their negation, and several filters must all match",
+      "verifiedAt": "2026-12-24"
+    },
+    "T15": {
+      "path": "tests/cloudflare/r2/bucket-tags/documented.test.ts",
+      "name": "a list with more than 20 tag filters is refused with 1010, and a filter with more than 10 values with 1013",
+      "verifiedAt": "2026-12-24"
+    },
+    "T16": {
+      "path": "tests/cloudflare/r2/bucket-tags/documented.test.ts",
+      "name": "a PUT with an empty tag key is refused and keeps the tags",
+      "verifiedAt": "2026-12-24"
+    },
+    "T17": {
+      "path": "tests/cloudflare/r2/bucket-tags/documented.test.ts",
+      "name": "a DELETE that names the bucket in a JSON body removes its tags",
+      "verifiedAt": "2026-12-24"
+    }
+  }
+}

@@ -1,0 +1,1257 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/catalog",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "Catalog",
+  "title": "Basin Catalog",
+  "summary": "An Apache Iceberg REST catalog on an R2 bucket.",
+  "identity": {
+    "fields": ["account_id", "bucket_name"],
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/basin-catalog/{bucket_name}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S1"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/disable",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/delete",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that the configuration belongs to.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/basin-catalog/{bucket_name}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S1"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/disable",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/delete",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        }
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "40406",
+            "kind": "not found",
+            "message": "R2 bucket not found: {account_id}/{bucket_name}"
+          },
+          "claims": {
+            "refused": {
+              "statement": "Enable failed with 404 and code 40406 for a bucket that doesn't exist, and for an EU bucket.",
+              "tests": ["T1", "T5"]
+            }
+          },
+          "calls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+          ]
+        },
+        "whenDeleted": {
+          "behaviour": "Deleting the bucket keeps its catalog, which stays listed and active. A bucket recreated under the name has the same catalog.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Deleting the bucket keeps its catalog, which stays listed and active. A bucket recreated under the name has the same catalog.",
+              "tests": ["T8"]
+            }
+          }
+        }
+      },
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "notes": [],
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+      ]
+    },
+    {
+      "name": "id",
+      "type": "string",
+      "role": "output",
+      "description": "The catalog's ID.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "notes": [
+        {
+          "behaviour": "The ID stays through disable and enable, and a catalog enabled after a delete gets a new one.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "The ID stays through disable and enable, and a catalog enabled after a delete gets a new one.",
+              "tests": ["T4", "T6"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "role": "output",
+      "description": "The catalog's name, which is the account ID and the bucket name. Iceberg clients send it as the warehouse.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "notes": []
+    },
+    {
+      "name": "catalog_uri",
+      "type": "string",
+      "role": "output",
+      "description": "The URL of the Iceberg REST catalog.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "notes": []
+    },
+    {
+      "name": "status",
+      "type": "enum",
+      "role": "output",
+      "description": "Whether the catalog serves requests.",
+      "values": ["active", "inactive"],
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+      ],
+      "changedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/disable"
+      ],
+      "notes": []
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the catalog, which must be the bucket's.",
+      "values": ["default", "fedramp"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "createOnly": true,
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+      ],
+      "readWhenNeverSet": {
+        "value": "default",
+        "claims": {
+          "d": {
+            "statement": "A catalog enabled without `jurisdiction` returns `default`.",
+            "provider": ["S5"],
+            "tests": ["T2"]
+          }
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a value other than `default` and `fedramp`, such as `eu`",
+          "calls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+          ],
+          "error": {
+            "code": "40018",
+            "kind": "invalid input",
+            "message": "Invalid request body: {detail}",
+            "claims": {
+              "eu": {
+                "statement": "`eu` was refused with 40018.",
+                "tests": ["T2"]
+              }
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A `fedramp` catalog, and the 409 when the catalog exists in another jurisdiction.",
+          "status": "unverified",
+          "testBlockedBy": "account-lacks-feature",
+          "testBlockReason": "Enable with `fedramp` failed with 40306: the account isn't enabled for FedRAMP."
+        },
+        {
+          "behaviour": "A name has at most one catalog across all jurisdictions, although buckets of that name can exist in several.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A name has at most one catalog across all jurisdictions, although buckets of that name can exist in several.",
+              "provider": ["S9"]
+            }
+          }
+        }
+      ],
+      "claims": {
+        "fixed": {
+          "statement": "The jurisdiction is chosen when the catalog is created and can't be changed. A catalog on an existing bucket uses the bucket's jurisdiction.",
+          "provider": ["S10"]
+        }
+      }
+    },
+    {
+      "name": "credential",
+      "type": "object",
+      "role": "input",
+      "description": "The credential that table maintenance uses.",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "fields": [
+        {
+          "name": "token",
+          "type": "string",
+          "role": "input",
+          "description": "A Cloudflare API token with access to the bucket and the catalog.",
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+          ],
+          "sensitive": true,
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+              "claims": {
+                "member": {
+                  "statement": "A `credential` has a `token`.",
+                  "provider": ["S6"]
+                }
+              }
+            }
+          ],
+          "neverReturned": {
+            "claims": {
+              "secret": {
+                "statement": "The responses of enable, the catalog read and the catalog list don't contain the token.",
+                "tests": ["T3"]
+              }
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a string that isn't a valid token",
+              "calls": [
+                "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+              ],
+              "error": {
+                "code": "30004",
+                "kind": "invalid input",
+                "message": "The provided credential for warehouse={name} is not valid",
+                "claims": {
+                  "invalid": {
+                    "statement": "An invalid token failed with 30004 and enabled nothing.",
+                    "tests": ["T3"]
+                  }
+                }
+              }
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "The token needs read and write permission for both R2 storage and Basin Catalog.",
+              "status": "verified",
+              "claims": {
+                "documented": {
+                  "statement": "The token needs read and write permission for both R2 storage and Basin Catalog.",
+                  "provider": ["S8"]
+                }
+              }
+            }
+          ],
+          "updatedBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+            {
+              "blueprintId": "cloudflare/r2/catalog-maintenance",
+              "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Enable stores the same maintenance credential as the catalog-maintenance credential call, on a new catalog and on an enabled one.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "Enable stores the same maintenance credential as the catalog-maintenance credential call, on a new catalog and on an enabled one.",
+              "provider": ["S5"],
+              "tests": ["T9", "T10"]
+            }
+          }
+        },
+        {
+          "behaviour": "The first enable of a `fedramp` catalog requires `credential`.",
+          "status": "assumed",
+          "claims": {
+            "behaviour": {
+              "statement": "The first enable of a `fedramp` catalog requires `credential`.",
+              "provider": ["S5"]
+            }
+          }
+        }
+      ],
+      "updatedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+        {
+          "blueprintId": "cloudflare/r2/catalog-maintenance",
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+        }
+      ]
+    },
+    {
+      "name": "credential_status",
+      "type": "enum",
+      "role": "output",
+      "description": "Whether a credential is stored.",
+      "values": ["present", "absent"],
+      "returnedBy": ["GET /accounts/{account_id}/basin-catalog/{bucket_name}"],
+      "changedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+        {
+          "blueprintId": "cloudflare/r2/catalog-maintenance",
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "maintenance_config",
+      "type": "object",
+      "role": "output",
+      "description": "The table maintenance settings.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+      ],
+      "changedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/disable",
+        {
+          "blueprintId": "cloudflare/r2/catalog-maintenance",
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+        }
+      ],
+      "subResource": {
+        "blueprintId": "cloudflare/r2/catalog-maintenance",
+        "mappings": [
+          {
+            "parent": "account_id",
+            "child": "account_id"
+          },
+          {
+            "parent": "bucket_name",
+            "child": "bucket_name"
+          },
+          {
+            "parent": "maintenance_config.compaction",
+            "child": "compaction"
+          },
+          {
+            "parent": "maintenance_config.snapshot_expiration",
+            "child": "snapshot_expiration"
+          },
+          {
+            "parent": "maintenance_config.interval",
+            "child": "interval"
+          },
+          {
+            "parent": "credential.token",
+            "child": "token"
+          },
+          {
+            "parent": "credential_status",
+            "child": "credential_status"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "interval",
+          "type": "string",
+          "role": "output",
+          "description": "How often maintenance runs.",
+          "returnedBy": [
+            "GET /accounts/{account_id}/basin-catalog",
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "compaction",
+          "type": "object",
+          "role": "output",
+          "description": "Compaction settings.",
+          "returnedBy": [
+            "GET /accounts/{account_id}/basin-catalog",
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+          ],
+          "fields": [
+            {
+              "name": "state",
+              "type": "string",
+              "role": "output",
+              "description": "On or off.",
+              "returnedBy": [
+                "GET /accounts/{account_id}/basin-catalog",
+                "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+              ],
+              "notes": []
+            },
+            {
+              "name": "target_size_mb",
+              "type": "string",
+              "role": "output",
+              "description": "The target file size.",
+              "returnedBy": [
+                "GET /accounts/{account_id}/basin-catalog",
+                "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "snapshot_expiration",
+          "type": "object",
+          "role": "output",
+          "description": "Snapshot expiration settings.",
+          "returnedBy": [
+            "GET /accounts/{account_id}/basin-catalog",
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+          ],
+          "fields": [
+            {
+              "name": "state",
+              "type": "string",
+              "role": "output",
+              "description": "On or off.",
+              "returnedBy": [
+                "GET /accounts/{account_id}/basin-catalog",
+                "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+              ],
+              "notes": []
+            },
+            {
+              "name": "min_snapshots_to_keep",
+              "type": "integer",
+              "role": "output",
+              "description": "Snapshots that are always kept.",
+              "returnedBy": [
+                "GET /accounts/{account_id}/basin-catalog",
+                "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+              ],
+              "notes": []
+            },
+            {
+              "name": "max_snapshot_age",
+              "type": "string",
+              "role": "output",
+              "description": "The age at which snapshots expire.",
+              "returnedBy": [
+                "GET /accounts/{account_id}/basin-catalog",
+                "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "GET /accounts/{account_id}/basin-catalog",
+      "clientFunction": "listCatalogs",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.warehouses[].bucket",
+          "field": "bucket_name"
+        },
+        {
+          "path": "result.warehouses[].id",
+          "field": "id"
+        },
+        {
+          "path": "result.warehouses[].name",
+          "field": "name"
+        },
+        {
+          "path": "result.warehouses[].catalog_uri",
+          "field": "catalog_uri"
+        },
+        {
+          "path": "result.warehouses[].status",
+          "field": "status"
+        },
+        {
+          "path": "result.warehouses[].jurisdiction",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "result.warehouses[].maintenance_config.interval",
+          "field": "maintenance_config.interval"
+        },
+        {
+          "path": "result.warehouses[].maintenance_config.compaction.state",
+          "field": "maintenance_config.compaction.state"
+        },
+        {
+          "path": "result.warehouses[].maintenance_config.compaction.target_size_mb",
+          "field": "maintenance_config.compaction.target_size_mb"
+        },
+        {
+          "path": "result.warehouses[].maintenance_config.snapshot_expiration.state",
+          "field": "maintenance_config.snapshot_expiration.state"
+        },
+        {
+          "path": "result.warehouses[].maintenance_config.snapshot_expiration.min_snapshots_to_keep",
+          "field": "maintenance_config.snapshot_expiration.min_snapshots_to_keep"
+        },
+        {
+          "path": "result.warehouses[].maintenance_config.snapshot_expiration.max_snapshot_age",
+          "field": "maintenance_config.snapshot_expiration.max_snapshot_age"
+        }
+      ],
+      "permission": "Workers R2 SQL Read, Workers R2 Data Catalog Write or Workers R2 Data Catalog Read on the account."
+    },
+    {
+      "name": "GET /accounts/{account_id}/basin-catalog/{bucket_name}",
+      "clientFunction": "getCatalog",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.bucket",
+          "field": "bucket_name"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.catalog_uri",
+          "field": "catalog_uri"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.jurisdiction",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "result.maintenance_config.interval",
+          "field": "maintenance_config.interval"
+        },
+        {
+          "path": "result.maintenance_config.compaction.state",
+          "field": "maintenance_config.compaction.state"
+        },
+        {
+          "path": "result.maintenance_config.compaction.target_size_mb",
+          "field": "maintenance_config.compaction.target_size_mb"
+        },
+        {
+          "path": "result.maintenance_config.snapshot_expiration.state",
+          "field": "maintenance_config.snapshot_expiration.state"
+        },
+        {
+          "path": "result.maintenance_config.snapshot_expiration.min_snapshots_to_keep",
+          "field": "maintenance_config.snapshot_expiration.min_snapshots_to_keep"
+        },
+        {
+          "path": "result.maintenance_config.snapshot_expiration.max_snapshot_age",
+          "field": "maintenance_config.snapshot_expiration.max_snapshot_age"
+        },
+        {
+          "path": "result.credential_status",
+          "field": "credential_status"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "40401",
+          "kind": "not found",
+          "message": "Warehouse not found"
+        },
+        "claims": {
+          "none": {
+            "statement": "The call failed with 404 and code 40401 for a bucket without a catalog.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "permission": "Workers R2 SQL Read, Workers R2 Data Catalog Write or Workers R2 Data Catalog Read on the account."
+    },
+    {
+      "name": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+      "clientFunction": "enableCatalog",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "jurisdiction",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "credential.token",
+          "field": "credential.token"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.catalog_uri",
+          "field": "catalog_uri"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "40406",
+          "kind": "not found",
+          "message": "R2 bucket not found: {account_id}/{bucket_name}"
+        },
+        "claims": {
+          "bucket": {
+            "statement": "Enable failed with 404 and code 40406 for a missing bucket.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "permission": "Workers R2 Data Catalog Write on the account."
+    },
+    {
+      "name": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/disable",
+      "clientFunction": "disableCatalog",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        }
+      ],
+      "returns": [],
+      "notFound": {
+        "error": {
+          "code": "40401",
+          "kind": "not found",
+          "message": "Warehouse not found"
+        },
+        "claims": {
+          "none": {
+            "statement": "The call failed with 404 and code 40401 for a bucket without a catalog.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "permission": "Workers R2 Data Catalog Write on the account."
+    },
+    {
+      "name": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/delete",
+      "clientFunction": "deleteCatalog",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "force",
+          "type": "boolean",
+          "in": "query"
+        }
+      ],
+      "returns": [],
+      "notFound": {
+        "error": {
+          "code": "40401",
+          "kind": "not found",
+          "message": "Warehouse not found"
+        },
+        "claims": {
+          "none": {
+            "statement": "The call failed with 404 and code 40401 for a bucket without a catalog.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "permission": "Workers R2 Data Catalog Write on the account."
+    }
+  ],
+  "errors": [
+    {
+      "code": "40401",
+      "kind": "not found",
+      "message": "Warehouse not found",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/disable",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/delete"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Each call failed this way for a bucket without a catalog.",
+          "tests": ["T1"]
+        }
+      }
+    },
+    {
+      "code": "40406",
+      "kind": "not found",
+      "message": "R2 bucket not found: {account_id}/{bucket_name}",
+      "status": 404,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Enable failed this way for a missing bucket.",
+          "tests": ["T1"]
+        }
+      }
+    },
+    {
+      "code": "30004",
+      "kind": "invalid input",
+      "message": "The provided credential for warehouse={name} is not valid",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Enable with an invalid token failed this way.",
+          "tests": ["T3"]
+        }
+      }
+    },
+    {
+      "code": "40018",
+      "kind": "invalid input",
+      "message": "Invalid request body: {detail}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "An unknown jurisdiction was refused this way.",
+          "tests": ["T2"]
+        }
+      }
+    },
+    {
+      "code": "40306",
+      "kind": "permission",
+      "message": "Jurisdiction fedramp is not enabled for this account",
+      "status": 403,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Enable with `fedramp` failed this way.",
+          "tests": ["T2"]
+        }
+      }
+    },
+    {
+      "code": "10409",
+      "kind": "refused",
+      "message": "WarehouseNotEmpty: Warehouse is not empty",
+      "status": 409,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/delete"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Delete without `force` of a catalog with a namespace failed this way.",
+          "tests": ["T7"]
+        }
+      },
+      "reason": "The catalog has namespaces or tables."
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+          ]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "claims": {
+          "again": {
+            "statement": "Enabling an enabled catalog returned the same ID and changed nothing.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after enable returned the catalog.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A new catalog has compaction on with a 128 MB target and snapshot expiration off, keeping 100 snapshots and a maximum age of 7 days.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "A new catalog has compaction on with a 128 MB target and snapshot expiration off, keeping 100 snapshots and a maximum age of 7 days.",
+              "tests": ["T2"]
+            }
+          }
+        },
+        {
+          "behaviour": "Basin Catalog needs an active R2 subscription and a payment card on the account. Catalog operations and compaction are billed beyond the included amounts, and a new catalog has compaction on.",
+          "status": "verified",
+          "claims": {
+            "billing": {
+              "statement": "Basin Catalog requires an active R2 subscription and a linked payment card, and bills catalog operations and compaction beyond the monthly included amounts.",
+              "provider": ["S11"]
+            },
+            "on": {
+              "statement": "A new catalog has compaction enabled.",
+              "tests": ["T2"]
+            }
+          }
+        },
+        {
+          "behaviour": "Change or delete the catalog's tables only through the catalog. Changing or deleting their files in the bucket directly can corrupt the catalog.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Change or delete the catalog's tables only through the catalog. Changing or deleting their files in the bucket directly can corrupt the catalog.",
+              "provider": ["S12"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/disable"
+          ],
+          "when": "the catalog is turned off"
+        },
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable"
+          ],
+          "when": "the catalog is turned on or a credential is stored"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Disable keeps the catalog and its settings' values but turns compaction and snapshot expiration off, and enable doesn't turn them on again.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Disable preserves existing metadata.",
+              "provider": ["S3"]
+            },
+            "observed": {
+              "statement": "After disable and enable, both maintenance states were `disabled`.",
+              "tests": ["T4"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "The maintenance states aren't preserved."
+            }
+          ]
+        },
+        {
+          "behaviour": "A disabled catalog stops serving its Iceberg REST API at once, so its tables can't be reached until it is enabled again.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A disabled catalog stops serving its Iceberg REST API at once, so its tables can't be reached until it is enabled again.",
+              "provider": ["S7"]
+            },
+            "observed": {
+              "statement": "A disabled catalog stops serving its Iceberg REST API at once, so its tables can't be reached until it is enabled again.",
+              "tests": ["T11"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/delete"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Delete removes the catalog, whether it is enabled or disabled, and keeps the bucket's objects.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Delete removes the catalog, whether it is enabled or disabled, and keeps the bucket's objects.",
+              "provider": ["S4"],
+              "tests": ["T6"]
+            }
+          }
+        },
+        {
+          "behaviour": "A catalog with a namespace is deleted only with `force=true`.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "A catalog with a namespace is deleted only with `force=true`.",
+              "provider": ["S4"],
+              "tests": ["T7"]
+            }
+          }
+        },
+        {
+          "behaviour": "The largest catalog that `force` can delete.",
+          "status": "unverified",
+          "testBlockedBy": "unstated-limit",
+          "testBlockReason": "The API model mentions a limit on the object count but doesn't state it."
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/basin-catalog"]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "GET /accounts/{account_id}/basin-catalog/{bucket_name}",
+        "S2": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable",
+        "S3": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/disable",
+        "S4": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/delete",
+        "S5": "r2-data-catalog_catalog-activation-request",
+        "S6": "r2-data-catalog_catalog-credential-request"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/manage-catalogs/",
+      "locations": {
+        "S7": "Disable Basin Catalog on a bucket",
+        "S8": "Enable compaction: API token permission requirements"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/platform/limits/",
+      "locations": {
+        "S9": "Catalog names across jurisdictions"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/platform/data-location/",
+      "locations": {
+        "S10": "Jurisdictional restrictions"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/platform/pricing/",
+      "locations": {
+        "S11": "Note; Basin Catalog pricing"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/deleting-data/",
+      "locations": {
+        "S12": "Deleting data; About Apache Iceberg metadata"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "a bucket without a catalog answers the read, disable and delete with 404, and only a bucket that exists can be enabled",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "an enabled catalog is active with default maintenance settings, and enabling it again changes nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "enable stores a valid credential, and an invalid one enables nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "disable keeps the ID and the settings' values but turns maintenance off, and enable doesn't turn it on again",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "an eu bucket has no catalog, and a name in two jurisdictions enables the default one",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/catalog/delete.test.ts",
+      "name": "delete removes a catalog, enabled or disabled, and keeps the bucket's objects, and a new enable gives a new ID",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/catalog/delete.test.ts",
+      "name": "a catalog with a namespace is deleted only with force",
+      "verifiedAt": "2026-12-24"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/catalog/delete.test.ts",
+      "name": "deleting an empty bucket leaves its catalog, which a bucket recreated under the name gets",
+      "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/config.test.ts",
+      "name": "an update changes only the settings that it sends",
+      "verifiedAt": "2026-12-24"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "enable with a credential stores it on a catalog that is already enabled",
+      "verifiedAt": "2026-12-24"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/catalog/serving.test.ts",
+      "name": "a disabled catalog stops serving its Iceberg REST API, and serves its namespaces again once enabled",
+      "verifiedAt": "2026-12-24"
+    }
+  }
+}

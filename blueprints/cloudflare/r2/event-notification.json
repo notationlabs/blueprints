@@ -5,10 +5,10 @@
   "provider": "Cloudflare",
   "service": "R2",
   "name": "EventNotification",
-  "title": "R2 event notification rules",
-  "summary": "The rules that send a message to one queue when objects in a bucket change.",
+  "title": "R2 event notification",
+  "summary": "The rules by which a bucket sends a message to a queue when its objects change.",
   "identity": {
-    "fields": ["account_id", "jurisdiction", "bucket_name", "queue_id"],
+    "fields": ["account_id", "bucket_name", "jurisdiction", "queue_id"],
     "notes": []
   },
   "referencedResources": [
@@ -24,58 +24,93 @@
   "fields": [
     {
       "name": "account_id",
-      "description": "The account that owns the bucket and the queue. It is a path parameter of every call.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": [
-        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-      ],
-      "createOnly": true,
+      "description": "The account that owns the bucket.",
       "requiredBy": [
         {
-          "call": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          "call": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S5"]
+            }
+          }
         }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
       ],
       "notes": []
     },
     {
-      "name": "jurisdiction",
-      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
-      "type": "enum",
-      "role": "input",
-      "setOnCreateBy": [
-        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-      ],
-      "createOnly": true,
-      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
-      "notes": [
-        {
-          "behaviour": "A call without the header addresses the default jurisdiction. For a bucket in another jurisdiction it fails with code 10085.",
-          "status": "verified",
-          "claims": {
-            "observed": {
-              "statement": "A PUT and a GET without the header failed with 10085 for an `eu` bucket.",
-              "tests": ["T11"]
-            }
-          }
-        }
-      ]
-    },
-    {
       "name": "bucket_name",
-      "description": "The bucket that the rules watch.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": [
-        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-      ],
-      "createOnly": true,
-      "returnedBy": [
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-      ],
+      "description": "The bucket that the configuration belongs to.",
       "requiredBy": [
         {
-          "call": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          "call": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S5"]
+            }
+          }
         }
       ],
       "references": {
@@ -83,60 +118,105 @@
         "field": "name",
         "whenMissing": {
           "result": "refused",
-          "calls": [
-            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-          ],
           "error": {
             "code": "10085",
-            "kind": "not found"
+            "kind": "not found",
+            "message": "R2 bucket '{bucket_name}' not found. Verify the bucket exists in your account and that the bucket_name in your configuration is correct."
           },
           "claims": {
-            "observed": {
-              "statement": "A PUT for a missing bucket failed with 10085.",
-              "tests": ["T9"]
+            "refused": {
+              "statement": "Every call failed with 400 and code 10085 for a missing bucket.",
+              "tests": ["T1"]
             }
           }
         },
         "whenDeleted": {
-          "behaviour": "A bucket with notification rules can't be deleted. Remove the rules for every queue first.",
+          "behaviour": "The bucket can't be deleted while it has rules.",
           "status": "verified",
           "claims": {
-            "observed": {
-              "statement": "Deleting a bucket with rules failed with 10034. It succeeded after the rules were removed.",
-              "tests": ["T7"]
+            "documented": {
+              "statement": "Deleting a bucket removes its event notifications.",
+              "provider": ["S1"]
             },
-            "guide": {
-              "statement": "Cloudflare says that event notifications are removed when the bucket is deleted.",
-              "provider": ["S8"]
+            "observed": {
+              "statement": "DELETE of an empty bucket with a rule failed with 409 and code 10034, and the rules stayed.",
+              "tests": ["T11"]
             }
           },
           "conflicts": [
             {
-              "between": ["guide", "observed"],
-              "reason": "The guide says that deleting the bucket removes its rules. The API refuses the delete while the bucket has rules."
+              "between": ["documented", "observed"],
+              "reason": "The documented removal doesn't happen because the delete is refused."
             }
           ]
         }
       },
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
+      "notes": [],
+      "returnedBy": [
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
+      ]
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
+      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "claims": {
+        "addresses": {
+          "statement": "The header selects the bucket: without it, the calls on an EU bucket failed with 10085.",
+          "provider": ["S2"],
+          "tests": ["T1"]
+        }
+      },
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
       "notes": []
     },
     {
       "name": "queue_id",
-      "description": "The queue that receives the messages.",
       "type": "string",
       "role": "input",
+      "description": "The queue that receives the messages.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `queue_id` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `queue_id` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+          "claims": {
+            "required": {
+              "statement": "The call requires `queue_id` in the path.",
+              "provider": ["S5"]
+            }
+          }
+        }
+      ],
       "setOnCreateBy": [
         "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
       ],
-      "createOnly": true,
-      "requiredBy": [
-        {
-          "call": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-        }
-      ],
       "returnedBy": [
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
       ],
       "references": {
         "resource": "cloudflare/queues/queue",
@@ -148,34 +228,35 @@
           ],
           "error": {
             "code": "11000",
-            "kind": "not found"
+            "kind": "not found",
+            "message": "Queue '{queue_id}' not found. Please verify it exists and try again."
           },
           "claims": {
-            "observed": {
-              "statement": "A PUT for a missing queue failed with 11000.",
-              "tests": ["T9"]
+            "unknown": {
+              "statement": "PUT with an unknown queue ID failed with 11000.",
+              "tests": ["T10"]
             }
           }
         },
         "whenDeleted": {
-          "behaviour": "A queue that a rule sends to can't be deleted. The delete fails with HTTP 400 and code 11017 until the rules are removed.",
+          "behaviour": "A queue with rules can't be deleted. The queue's delete fails with 400 and code 11017.",
           "status": "verified",
           "claims": {
             "observed": {
-              "statement": "Deleting the queue failed with 11017 while a bucket had rules for it. It succeeded after the rules were removed.",
-              "tests": ["T8"]
+              "statement": "A queue with rules can't be deleted. The queue's delete fails with 400 and code 11017.",
+              "tests": ["T11"]
             }
           }
         }
       },
       "notes": [
         {
-          "behaviour": "The Queues API gives the ID as 32 hexadecimal characters. Reads of the rules give the same ID with hyphens. The calls accept both forms. Remove the hyphens before comparing IDs.",
+          "behaviour": "The reads return the queue ID with hyphens, while the Queues calls return it without them. These calls accept both forms.",
           "status": "verified",
           "claims": {
             "observed": {
-              "statement": "Reads returned the ID with hyphens, and every call accepted both forms.",
-              "tests": ["T10", "T1"]
+              "statement": "The reads return the queue ID with hyphens, while the Queues calls return it without them. These calls accept both forms.",
+              "tests": ["T3"]
             }
           }
         }
@@ -183,195 +264,30 @@
     },
     {
       "name": "queueName",
-      "description": "The name of the queue.",
       "type": "string",
       "role": "output",
+      "description": "The queue's name.",
       "returnedBy": [
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
       ],
       "notes": []
     },
     {
       "name": "rules",
-      "description": "The rules for this bucket and queue.",
       "type": "list<object>",
-      "fields": [
-        {
-          "name": "ruleId",
-          "description": "The ID that Cloudflare gives the rule. A delete uses it to select the rule.",
-          "type": "string",
-          "role": "output",
-          "returnedBy": [
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-          ],
-          "readWhenNeverSet": {
-            "assigned": true,
-            "claims": {
-              "observed": {
-                "statement": "Cloudflare gave each rule an ID.",
-                "tests": ["T1"]
-              }
-            }
-          },
-          "notes": []
-        },
-        {
-          "name": "createdAt",
-          "description": "When the rule was created.",
-          "type": "string",
-          "role": "output",
-          "returnedBy": [
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-          ],
-          "readWhenNeverSet": {
-            "assigned": true,
-            "claims": {
-              "observed": {
-                "statement": "Each rule had a creation time.",
-                "tests": ["T1"]
-              }
-            }
-          },
-          "notes": []
-        },
-        {
-          "name": "actions",
-          "description": "The object operations that send a notification.",
-          "type": "list<enum>",
-          "values": [
-            "PutObject",
-            "CopyObject",
-            "DeleteObject",
-            "CompleteMultipartUpload",
-            "AbortMultipartUpload",
-            "LifecycleDeletion"
-          ],
-          "constraints": "At least one action, without duplicates.",
-          "role": "input",
-          "setOnCreateBy": [
-            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-          ],
-          "requiredBy": [
-            {
-              "call": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-              "error": {
-                "code": "11014",
-                "kind": "invalid input"
-              },
-              "claims": {
-                "required": {
-                  "statement": "A rule without `actions` was refused with 11014.",
-                  "tests": ["T5"]
-                }
-              }
-            }
-          ],
-          "returnedBy": [
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-          ],
-          "rejectedInputs": [
-            {
-              "valueOrPattern": "an empty list, a repeated action or an unknown action such as `GetObject`",
-              "calls": [
-                "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-              ],
-              "error": {
-                "code": "11014",
-                "kind": "invalid input",
-                "message": "Invalid R2 event notification config for bucket '{bucket_name}': {reason}"
-              },
-              "claims": {
-                "observed": {
-                  "statement": "Each of these values was refused with 11014.",
-                  "tests": ["T5"]
-                }
-              }
-            }
-          ],
-          "notes": []
-        },
-        {
-          "name": "prefix",
-          "description": "Limits the rule to keys that start with this value.",
-          "type": "string",
-          "role": "input",
-          "setOnCreateBy": [
-            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-          ],
-          "returnedBy": [
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-          ],
-          "readWhenNeverSet": {
-            "value": "\"\"",
-            "claims": {
-              "observed": {
-                "statement": "A read returned an empty string for a rule sent without `prefix`.",
-                "tests": ["T1"]
-              }
-            }
-          },
-          "notes": []
-        },
-        {
-          "name": "suffix",
-          "description": "Limits the rule to keys that end with this value.",
-          "type": "string",
-          "role": "input",
-          "setOnCreateBy": [
-            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-          ],
-          "returnedBy": [
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-          ],
-          "readWhenNeverSet": {
-            "value": "\"\"",
-            "claims": {
-              "observed": {
-                "statement": "A read returned an empty string for a rule sent without `suffix`.",
-                "tests": ["T1"]
-              }
-            }
-          },
-          "notes": []
-        },
-        {
-          "name": "description",
-          "description": "Text that helps a person identify the rule.",
-          "type": "string",
-          "role": "input",
-          "setOnCreateBy": [
-            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-          ],
-          "returnedBy": [
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-          ],
-          "readWhenNeverSet": {
-            "omitted": true,
-            "claims": {
-              "observed": {
-                "statement": "A read left out `description` for a rule sent without it.",
-                "tests": ["T1"]
-              }
-            }
-          },
-          "notes": []
-        }
-      ],
       "role": "input",
-      "constraints": "At least one rule in each PUT.",
+      "description": "The rules of this queue for this bucket.",
       "setOnCreateBy": [
         "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
       ],
       "updatedBy": [
         "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
         "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
       ],
       "requiredBy": [
         {
@@ -382,126 +298,523 @@
           },
           "claims": {
             "required": {
-              "statement": "A PUT without `rules` was refused with 11014.",
-              "tests": ["T5"]
+              "statement": "PUT needs at least one rule.",
+              "provider": ["S4"],
+              "tests": ["T6"]
             }
           }
+        }
+      ],
+      "fields": [
+        {
+          "name": "actions",
+          "type": "list<string>",
+          "role": "input",
+          "description": "The object actions that send a message.",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+              "error": {
+                "code": "11014",
+                "kind": "invalid input"
+              },
+              "claims": {
+                "required": {
+                  "statement": "Each rule needs at least one action.",
+                  "provider": ["S4"],
+                  "tests": ["T6"]
+                }
+              }
+            }
+          ],
+          "constraints": "At least one of `PutObject`, `CopyObject`, `DeleteObject`, `CompleteMultipartUpload`, `AbortMultipartUpload`, `LifecycleDeletion`, without duplicates.",
+          "notes": [
+            {
+              "behaviour": "`AbortMultipartUpload` is accepted as an action although the API model doesn't list it.",
+              "status": "verified",
+              "claims": {
+                "documented": {
+                  "statement": "An action is one of PutObject, CopyObject, DeleteObject, CompleteMultipartUpload or LifecycleDeletion.",
+                  "provider": ["S6"]
+                },
+                "observed": {
+                  "statement": "A rule with AbortMultipartUpload was stored.",
+                  "tests": ["T7"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["documented", "observed"],
+                  "reason": "The API accepts a value outside the model's list."
+                }
+              ]
+            },
+            {
+              "behaviour": "Which events a `LifecycleDeletion` or `AbortMultipartUpload` rule delivers.",
+              "status": "unverified",
+              "testBlockedBy": "needs-long-wait",
+              "testBlockReason": "A lifecycle deletion needs at least a day. The tests only deliver `PutObject`."
+            },
+            {
+              "behaviour": "`PutObject`, `CopyObject` and `CompleteMultipartUpload` match objects that are created or overwritten. `DeleteObject` and `LifecycleDeletion` match objects that are removed.",
+              "status": "verified",
+              "claims": {
+                "documented": {
+                  "statement": "The object-create actions are PutObject, CopyObject and CompleteMultipartUpload, for new and overwritten objects. The object-delete actions are DeleteObject, for explicit removal, and LifecycleDeletion.",
+                  "provider": ["S10"]
+                },
+                "observed": {
+                  "statement": "An upload, an overwrite, a copy, a multipart completion and a delete each sent a message with its own action.",
+                  "tests": ["T14"]
+                }
+              }
+            },
+            {
+              "behaviour": "A message for a delete has no object size or ETag, and a message for a copy names the source object.",
+              "status": "verified",
+              "claims": {
+                "documented": {
+                  "statement": "A message for a delete has no object size or ETag, and a message for a copy names the source object.",
+                  "provider": ["S13"]
+                },
+                "observed": {
+                  "statement": "A message for a delete has no object size or ETag, and a message for a copy names the source object.",
+                  "tests": ["T14"]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "prefix",
+          "type": "string",
+          "role": "input",
+          "description": "Only keys with this prefix send a message.",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "readWhenNeverSet": {
+            "value": "",
+            "claims": {
+              "empty": {
+                "statement": "A rule without `prefix` is returned with an empty string.",
+                "tests": ["T5"]
+              }
+            }
+          },
+          "notes": [],
+          "claims": {
+            "unfiltered": {
+              "statement": "A rule without a prefix or suffix applies to all objects in the bucket.",
+              "provider": ["S14"],
+              "tests": ["T14"]
+            }
+          }
+        },
+        {
+          "name": "suffix",
+          "type": "string",
+          "role": "input",
+          "description": "Only keys with this suffix send a message.",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "readWhenNeverSet": {
+            "value": "",
+            "claims": {
+              "empty": {
+                "statement": "A rule without `suffix` is returned with an empty string.",
+                "tests": ["T3"]
+              }
+            }
+          },
+          "notes": [],
+          "claims": {
+            "unfiltered": {
+              "statement": "A rule without a prefix or suffix applies to all objects in the bucket.",
+              "provider": ["S14"],
+              "tests": ["T14"]
+            }
+          }
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "role": "input",
+          "description": "A label for the rule.",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "readWhenNeverSet": {
+            "omitted": true,
+            "claims": {
+              "empty": {
+                "statement": "A rule with an empty or no description is returned without one.",
+                "tests": ["T3"]
+              }
+            }
+          },
+          "notes": []
+        },
+        {
+          "name": "ruleId",
+          "type": "string",
+          "role": "output",
+          "description": "The rule's ID.",
+          "returnedBy": [
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "createdAt",
+          "type": "string",
+          "role": "output",
+          "description": "When the rule was added.",
+          "returnedBy": [
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+            "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+          ],
+          "notes": []
         }
       ],
       "onOmittedEntries": {
         "entries": "kept",
         "claims": {
-          "observed": {
-            "statement": "A PUT with one new rule kept the rule that was already there.",
-            "tests": ["T1"]
-          },
-          "documented": {
-            "statement": "Cloudflare says that new rules are added to any existing rules for the queue.",
-            "provider": ["S5"]
+          "adds": {
+            "statement": "PUT adds its rules to the queue's rules.",
+            "provider": ["S7"],
+            "tests": ["T4"]
           }
         }
       },
-      "returnedBy": [
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-      ],
       "clearedBy": [
         "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
       ],
       "clearRequest": {
         "removes": true,
         "claims": {
-          "observed": {
-            "statement": "A DELETE without `ruleIds` removed every rule.",
-            "tests": ["T2"]
+          "all": {
+            "statement": "DELETE without a body removes every rule of the queue.",
+            "provider": ["S5"],
+            "tests": ["T8"]
           }
         }
       },
-      "rejectedInputs": [
-        {
-          "valueOrPattern": "an empty list",
-          "calls": [
-            "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-          ],
-          "error": {
-            "code": "11014",
-            "kind": "invalid input",
-            "message": "Invalid R2 event notification config for bucket '{bucket_name}': {reason}"
-          },
-          "claims": {
-            "observed": {
-              "statement": "A PUT with an empty list was refused with 11014.",
-              "tests": ["T5"]
-            }
-          }
-        }
-      ],
       "notes": [
         {
-          "behaviour": "A call can't change a rule. To change a rule, delete it by its `ruleId` and send the new one. Send them in that order if the rules overlap.",
+          "behaviour": "A rule can't be changed in place. PUT of the same filters with another description is refused as an overlap, so delete the rule and then add the new one.",
           "status": "verified",
           "claims": {
-            "model": {
-              "statement": "The API model has calls to add rules and to delete rules, and none to change a rule.",
-              "provider": ["S5", "S6"]
-            },
-            "overlap": {
-              "statement": "A PUT of a rule that overlaps an existing rule was refused.",
+            "observed": {
+              "statement": "A rule can't be changed in place. PUT of the same filters with another description is refused as an overlap, so delete the rule and then add the new one.",
               "tests": ["T4"]
             }
           }
         },
         {
-          "behaviour": "Two rules overlap when an object key and an action could match both. A PUT is refused if any of its rules overlaps another rule for the same queue, and none of its rules are stored. The same rule can be set for two queues of a bucket.",
+          "behaviour": "PUT refuses a rule that can match the same event as another rule of the same queue, and then adds none of the request's rules.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "PUT refuses a rule that can match the same event as another rule of the same queue, and then adds none of the request's rules.",
+              "provider": ["S8"],
+              "tests": ["T4", "T6"]
+            }
+          }
+        },
+        {
+          "behaviour": "Rules on different queues can match the same events.",
           "status": "verified",
           "claims": {
             "documented": {
-              "statement": "Cloudflare doesn't allow overlapping rules that could trigger several notifications for the same event.",
-              "provider": ["S9"]
+              "statement": "Overlapping rules that could trigger multiple notifications for the same event are not allowed.",
+              "provider": ["S8"]
             },
-            "sameQueue": {
-              "statement": "Overlapping rules for the same queue were refused, and the stored rules stayed the same.",
-              "tests": ["T4"]
-            },
-            "otherQueue": {
-              "statement": "Cloudflare accepted the same rule for a second queue of the bucket.",
-              "tests": ["T4"]
+            "observed": {
+              "statement": "Two queues each accepted a rule without filters for PutObject.",
+              "tests": ["T5"]
             }
           },
           "conflicts": [
             {
-              "between": ["documented", "otherQueue"],
-              "reason": "The guide states the restriction without limiting it to a queue. The API applies it to the rules of each queue separately."
+              "between": ["documented", "observed"],
+              "reason": "The documented rule doesn't limit itself to one queue."
             }
           ]
+        },
+        {
+          "behaviour": "`ruleId` and `createdAt` in a PUT rule are ignored.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "`ruleId` and `createdAt` in a PUT rule are ignored.",
+              "tests": ["T7"]
+            }
+          }
         }
       ]
     }
   ],
   "calls": [
     {
-      "name": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-      "clientFunction": "addEventNotificationRules",
+      "name": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+      "clientFunction": "listEventNotifications",
       "sends": [
         {
           "path": "account_id",
-          "in": "path",
-          "field": "account_id"
+          "field": "account_id",
+          "in": "path"
         },
         {
           "path": "bucket_name",
-          "in": "path",
-          "field": "bucket_name"
+          "field": "bucket_name",
+          "in": "path"
         },
         {
           "path": "cf-r2-jurisdiction",
-          "in": "header",
-          "field": "jurisdiction"
+          "field": "jurisdiction",
+          "in": "header"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.bucketName",
+          "field": "bucket_name"
+        },
+        {
+          "path": "result.queues[].queueId",
+          "field": "queue_id"
+        },
+        {
+          "path": "result.queues[].queueName",
+          "field": "queueName"
+        },
+        {
+          "path": "result.queues[].rules[].actions",
+          "field": "rules[].actions"
+        },
+        {
+          "path": "result.queues[].rules[].prefix",
+          "field": "rules[].prefix"
+        },
+        {
+          "path": "result.queues[].rules[].suffix",
+          "field": "rules[].suffix"
+        },
+        {
+          "path": "result.queues[].rules[].description",
+          "field": "rules[].description"
+        },
+        {
+          "path": "result.queues[].rules[].ruleId",
+          "field": "rules[].ruleId"
+        },
+        {
+          "path": "result.queues[].rules[].createdAt",
+          "field": "rules[].createdAt"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "11015",
+          "kind": "not found"
+        },
+        "claims": {
+          "none": {
+            "statement": "The list failed with 404 and code 11015 for a bucket without rules.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "permission": "Workers R2 Storage Metadata Read, AI Search Index Engine, Auto Rag Write Run Engine, Workers R2 Storage Write or Workers R2 Storage Read on the account."
+    },
+    {
+      "name": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+      "clientFunction": "getEventNotification",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "field": "jurisdiction",
+          "in": "header"
         },
         {
           "path": "queue_id",
-          "in": "path",
+          "field": "queue_id",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.queueId",
           "field": "queue_id"
+        },
+        {
+          "path": "result.queueName",
+          "field": "queueName"
+        },
+        {
+          "path": "result.rules[].actions",
+          "field": "rules[].actions"
+        },
+        {
+          "path": "result.rules[].prefix",
+          "field": "rules[].prefix"
+        },
+        {
+          "path": "result.rules[].suffix",
+          "field": "rules[].suffix"
+        },
+        {
+          "path": "result.rules[].description",
+          "field": "rules[].description"
+        },
+        {
+          "path": "result.rules[].ruleId",
+          "field": "rules[].ruleId"
+        },
+        {
+          "path": "result.rules[].createdAt",
+          "field": "rules[].createdAt"
+        },
+        {
+          "path": "result.queue",
+          "type": "string",
+          "text": "The queue ID again."
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "11015",
+          "kind": "not found",
+          "message": "No event notification config found for bucket '{bucket_name}': no configurations found for bucket."
+        },
+        "claims": {
+          "none": {
+            "statement": "GET of a queue failed with 404 and code 11015 when the bucket had no rules, also after its last rules were removed.",
+            "tests": ["T2", "T8"]
+          }
+        }
+      },
+      "permission": "Workers R2 Storage Metadata Read, AI Search Index Engine, Auto Rag Write Run Engine, Workers R2 Storage Write or Workers R2 Storage Read on the account.",
+      "notes": [
+        {
+          "behaviour": "While another queue of the bucket has rules, GET of a queue without rules fails with 11011 instead.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "While another queue of the bucket has rules, GET of a queue without rules fails with 11011 instead.",
+              "tests": ["T2", "T8"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+      "clientFunction": "createEventNotification",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "field": "jurisdiction",
+          "in": "header"
+        },
+        {
+          "path": "queue_id",
+          "field": "queue_id",
+          "in": "path"
         },
         {
           "path": "rules[].actions",
@@ -540,306 +853,37 @@
         {
           "path": "messages",
           "type": "list<object>"
-        },
-        {
-          "path": "messages[].code",
-          "type": "integer"
-        },
-        {
-          "path": "messages[].message",
-          "type": "string"
-        },
-        {
-          "path": "result",
-          "type": "object",
-          "nullWhen": "The call succeeds."
         }
       ],
-      "onOmittedFields": "kept",
-      "permission": "Auto Rag Write Run Engine or Workers R2 Storage Write",
-      "claims": {
-        "endpoint": {
-          "statement": "The API model defines `PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}`.",
-          "provider": ["S5"]
-        },
-        "permission": {
-          "statement": "Cloudflare lists Auto Rag Write Run Engine or Workers R2 Storage Write for `addEventNotificationRules`.",
-          "provider": ["S10"]
-        }
-      }
-    },
-    {
-      "name": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-      "clientFunction": "getEventNotificationRules",
-      "sends": [
-        {
-          "path": "account_id",
-          "in": "path",
-          "field": "account_id"
-        },
-        {
-          "path": "bucket_name",
-          "in": "path",
-          "field": "bucket_name"
-        },
-        {
-          "path": "cf-r2-jurisdiction",
-          "in": "header",
-          "field": "jurisdiction"
-        },
-        {
-          "path": "queue_id",
-          "in": "path",
-          "field": "queue_id"
-        }
-      ],
-      "returns": [
-        {
-          "path": "success",
-          "type": "boolean"
-        },
-        {
-          "path": "errors",
-          "type": "list<object>"
-        },
-        {
-          "path": "errors[].code",
-          "type": "integer"
-        },
-        {
-          "path": "errors[].message",
-          "type": "string"
-        },
-        {
-          "path": "messages",
-          "type": "list<object>"
-        },
-        {
-          "path": "messages[].code",
-          "type": "integer"
-        },
-        {
-          "path": "messages[].message",
-          "type": "string"
-        },
-        {
-          "path": "result.queue",
-          "type": "string",
-          "text": "The same value as `result.queueId`."
-        },
-        {
-          "path": "result.queueId",
-          "field": "queue_id",
-          "text": "The queue ID with hyphens."
-        },
-        {
-          "path": "result.queueName",
-          "field": "queueName"
-        },
-        {
-          "path": "result.rules[].ruleId",
-          "field": "rules[].ruleId"
-        },
-        {
-          "path": "result.rules[].createdAt",
-          "field": "rules[].createdAt"
-        },
-        {
-          "path": "result.rules[].actions",
-          "field": "rules[].actions"
-        },
-        {
-          "path": "result.rules[].prefix",
-          "field": "rules[].prefix"
-        },
-        {
-          "path": "result.rules[].suffix",
-          "field": "rules[].suffix"
-        },
-        {
-          "path": "result.rules[].description",
-          "field": "rules[].description"
-        }
-      ],
-      "notFound": {
-        "error": {
-          "code": "11015",
-          "kind": "not found"
-        },
-        "claims": {
-          "missing": {
-            "statement": "A read failed with 11015 when the bucket had no rules for any queue.",
-            "tests": ["T2", "T5"]
-          }
-        }
-      },
-      "notes": [
-        {
-          "behaviour": "A read fails with code 11011 if only other queues have rules for the bucket, and with 11015 if no queue has.",
-          "status": "verified",
-          "claims": {
-            "observed": {
-              "statement": "The code changed from 11011 to 11015 after the last rule of the bucket was removed.",
-              "tests": ["T2"]
-            }
-          }
-        }
-      ],
-      "permission": "Workers R2 Storage Metadata Read or AI Search Index Engine or Auto Rag Write Run Engine or Workers R2 Storage Write or Workers R2 Storage Read",
-      "claims": {
-        "endpoint": {
-          "statement": "The API model defines `GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}`.",
-          "provider": ["S3"]
-        },
-        "permission": {
-          "statement": "Cloudflare lists Workers R2 Storage Metadata Read or AI Search Index Engine or Auto Rag Write Run Engine or Workers R2 Storage Write or Workers R2 Storage Read for `getEventNotificationRules`.",
-          "provider": ["S4"]
-        }
-      }
-    },
-    {
-      "name": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
-      "clientFunction": "listEventNotificationRules",
-      "sends": [
-        {
-          "path": "account_id",
-          "in": "path",
-          "field": "account_id"
-        },
-        {
-          "path": "bucket_name",
-          "in": "path",
-          "field": "bucket_name"
-        },
-        {
-          "path": "cf-r2-jurisdiction",
-          "in": "header",
-          "field": "jurisdiction"
-        }
-      ],
-      "returns": [
-        {
-          "path": "success",
-          "type": "boolean"
-        },
-        {
-          "path": "errors",
-          "type": "list<object>"
-        },
-        {
-          "path": "errors[].code",
-          "type": "integer"
-        },
-        {
-          "path": "errors[].message",
-          "type": "string"
-        },
-        {
-          "path": "messages",
-          "type": "list<object>"
-        },
-        {
-          "path": "messages[].code",
-          "type": "integer"
-        },
-        {
-          "path": "messages[].message",
-          "type": "string"
-        },
-        {
-          "path": "result.bucketName",
-          "field": "bucket_name"
-        },
-        {
-          "path": "result.queues",
-          "type": "list<object>"
-        },
-        {
-          "path": "result.queues[].queueId",
-          "field": "queue_id",
-          "text": "The queue ID with hyphens."
-        },
-        {
-          "path": "result.queues[].queueName",
-          "field": "queueName"
-        },
-        {
-          "path": "result.queues[].rules[].ruleId",
-          "field": "rules[].ruleId"
-        },
-        {
-          "path": "result.queues[].rules[].createdAt",
-          "field": "rules[].createdAt"
-        },
-        {
-          "path": "result.queues[].rules[].actions",
-          "field": "rules[].actions"
-        },
-        {
-          "path": "result.queues[].rules[].prefix",
-          "field": "rules[].prefix"
-        },
-        {
-          "path": "result.queues[].rules[].suffix",
-          "field": "rules[].suffix"
-        },
-        {
-          "path": "result.queues[].rules[].description",
-          "field": "rules[].description"
-        }
-      ],
-      "notFound": {
-        "error": {
-          "code": "11015",
-          "kind": "not found"
-        },
-        "claims": {
-          "missing": {
-            "statement": "A read failed with 11015 when the bucket had no rules for any queue.",
-            "tests": ["T2", "T5"]
-          }
-        }
-      },
-      "permission": "Workers R2 Storage Metadata Read or AI Search Index Engine or Auto Rag Write Run Engine or Workers R2 Storage Write or Workers R2 Storage Read",
-      "claims": {
-        "endpoint": {
-          "statement": "The API model defines `GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration`.",
-          "provider": ["S1"]
-        },
-        "permission": {
-          "statement": "Cloudflare lists Workers R2 Storage Metadata Read or AI Search Index Engine or Auto Rag Write Run Engine or Workers R2 Storage Write or Workers R2 Storage Read for `listEventNotificationRules`.",
-          "provider": ["S2"]
-        }
-      }
+      "permission": "Auto Rag Write Run Engine or Workers R2 Storage Write on the account."
     },
     {
       "name": "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-      "clientFunction": "deleteEventNotificationRules",
+      "clientFunction": "deleteEventNotification",
       "sends": [
         {
           "path": "account_id",
-          "in": "path",
-          "field": "account_id"
+          "field": "account_id",
+          "in": "path"
         },
         {
           "path": "bucket_name",
-          "in": "path",
-          "field": "bucket_name"
+          "field": "bucket_name",
+          "in": "path"
         },
         {
           "path": "cf-r2-jurisdiction",
-          "in": "header",
-          "field": "jurisdiction"
+          "field": "jurisdiction",
+          "in": "header"
         },
         {
           "path": "queue_id",
-          "in": "path",
-          "field": "queue_id"
+          "field": "queue_id",
+          "in": "path"
         },
         {
-          "path": "ruleIds",
-          "type": "list<string>",
-          "text": "The rules to delete. Leave it out to delete every rule for the bucket and queue."
+          "path": "ruleIds[]",
+          "field": "rules[].ruleId"
         }
       ],
       "returns": [
@@ -862,51 +906,140 @@
         {
           "path": "messages",
           "type": "list<object>"
-        },
-        {
-          "path": "messages[].code",
-          "type": "integer"
-        },
-        {
-          "path": "messages[].message",
-          "type": "string"
-        },
-        {
-          "path": "result",
-          "type": "object",
-          "nullWhen": "The call succeeds."
         }
       ],
       "notFound": {
         "succeeds": true,
         "claims": {
-          "observed": {
-            "statement": "A DELETE succeeded when the queue had no rules for the bucket.",
-            "tests": ["T2"]
+          "none": {
+            "statement": "DELETE succeeded for a queue without rules.",
+            "tests": ["T2", "T8"]
           }
         }
       },
       "notes": [
         {
-          "behaviour": "A DELETE that names an unknown rule succeeds and removes nothing.",
+          "behaviour": "DELETE ignores unknown rule IDs and the IDs of another queue's rules.",
           "status": "verified",
           "claims": {
             "observed": {
-              "statement": "A DELETE with an unknown rule ID returned HTTP 200 and kept both rules.",
-              "tests": ["T2"]
+              "statement": "DELETE ignores unknown rule IDs and the IDs of another queue's rules.",
+              "tests": ["T8"]
             }
           }
         }
       ],
-      "permission": "Auto Rag Write Run Engine or Workers R2 Storage Write",
+      "permission": "Auto Rag Write Run Engine or Workers R2 Storage Write on the account."
+    }
+  ],
+  "errors": [
+    {
+      "code": "10085",
+      "kind": "not found",
+      "message": "R2 bucket '{bucket_name}' not found. Verify the bucket exists in your account and that the bucket_name in your configuration is correct.",
+      "status": 400,
+      "calls": [
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+        "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
       "claims": {
-        "endpoint": {
-          "statement": "The API model defines `DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}`.",
-          "provider": ["S6"]
-        },
-        "permission": {
-          "statement": "Cloudflare lists Auto Rag Write Run Engine or Workers R2 Storage Write for `deleteEventNotificationRules`.",
-          "provider": ["S7"]
+        "observed": {
+          "statement": "Each call failed this way for a missing bucket.",
+          "tests": ["T1"]
+        }
+      }
+    },
+    {
+      "code": "11015",
+      "kind": "not found",
+      "message": "No event notification config found for bucket '{bucket_name}': no configurations found for bucket.",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "The reads failed this way for a bucket without rules.",
+          "tests": ["T2"]
+        }
+      }
+    },
+    {
+      "code": "11011",
+      "kind": "not found",
+      "message": "Event notification config not found for the bucket '{bucket_name}' and queue '{queue_id}': configuration not found for bucket and queue.",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "GET failed this way for a queue without rules when another queue had rules.",
+          "tests": ["T2"]
+        }
+      }
+    },
+    {
+      "code": "11000",
+      "kind": "not found",
+      "message": "Queue '{queue_id}' not found. Please verify it exists and try again.",
+      "status": 404,
+      "calls": [
+        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "PUT with an unknown queue failed this way.",
+          "tests": ["T10"]
+        }
+      }
+    },
+    {
+      "code": "11020",
+      "kind": "refused",
+      "message": "Event notification R2 rule conflict on bucket '{bucket_name}': The notification configuration is invalid: {detail}",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Overlapping rules and more than 100 rules were refused with this code.",
+          "tests": ["T4", "T9"]
+        }
+      },
+      "reason": "The request's rules overlap, or the bucket would have more than 100 rules."
+    },
+    {
+      "code": "11014",
+      "kind": "invalid input",
+      "message": "Invalid R2 event notification config for bucket '{bucket_name}': {detail}",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "No rules, no actions, an unknown action and a duplicate action were refused this way.",
+          "tests": ["T6"]
+        }
+      }
+    },
+    {
+      "code": "11021",
+      "kind": "invalid input",
+      "message": "Invalid R2 event notification delete body.",
+      "status": 400,
+      "calls": [
+        "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "A body of `{}` or `{\"ruleIds\": []}` was refused this way.",
+          "tests": ["T8"]
         }
       }
     }
@@ -921,34 +1054,64 @@
           ]
         }
       ],
-      "readLag": {
-        "seconds": 0,
-        "claims": {
-          "readLag": {
-            "statement": "The next read showed the new rule.",
-            "tests": ["T1"]
-          }
-        }
-      },
       "onCreateIfExists": {
         "sameInput": "refused",
-        "differentInput": "changed",
         "error": {
           "code": "11020",
           "kind": "refused"
         },
         "claims": {
           "same": {
-            "statement": "Sending the same rule again was refused with 11020.",
+            "statement": "Adding the same rule again was refused.",
             "tests": ["T4"]
-          },
-          "different": {
-            "statement": "A PUT with a rule that does not overlap added it to the existing rules.",
-            "tests": ["T1"]
           }
         }
       },
-      "notes": []
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after PUT returned the rules.",
+            "tests": ["T3"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A queue received a message for an upload that a rule matched.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "A queue received a message for an upload that a rule matched.",
+              "tests": ["T12"]
+            }
+          }
+        },
+        {
+          "behaviour": "The queue lists the bucket in its `producers` while it has rules.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "The queue lists the bucket in its `producers` while it has rules.",
+              "tests": ["T11"]
+            }
+          }
+        },
+        {
+          "behaviour": "Messages are only processed if the queue has a consumer, either a Worker or an HTTP pull consumer. A rule can be added to a queue that has none.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Using event notifications needs a consumer Worker or HTTP pull enabled on the queue.",
+              "provider": ["S11"]
+            },
+            "observed": {
+              "statement": "A rule was added to a queue without a consumer.",
+              "tests": ["T3"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "read",
@@ -974,7 +1137,18 @@
           "oneOfCalls": [
             "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
           ],
-          "when": "rules are added or changed"
+          "when": "rules are added or changed",
+          "dependsOn": {
+            "calls": [
+              "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
+            ],
+            "claims": {
+              "overlap": {
+                "statement": "A changed rule overlaps the old one, so PUT refused it until the old rule was deleted, and then accepted it.",
+                "tests": ["T13"]
+              }
+            }
+          }
         }
       ],
       "notes": []
@@ -988,16 +1162,18 @@
           ]
         }
       ],
-      "readLag": {
-        "seconds": 0,
-        "claims": {
-          "readLag": {
-            "statement": "The next read failed with a not found error.",
-            "tests": ["T2"]
+      "notes": [
+        {
+          "behaviour": "After the rule was deleted, an upload sent no message within 30 seconds.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "After the rule was deleted, an upload sent no message within 30 seconds.",
+              "tests": ["T12"]
+            }
           }
         }
-      },
-      "notes": []
+      ]
     },
     {
       "name": "list",
@@ -1011,248 +1187,136 @@
       "notes": []
     }
   ],
-  "errors": [
-    {
-      "code": "10085",
-      "kind": "not found",
-      "status": 400,
-      "message": "R2 bucket '{bucket_name}' not found. Verify the bucket exists in your account and that the bucket_name in your configuration is correct.",
-      "everyCall": {
-        "claims": {
-          "observed": {
-            "statement": "Each call failed with HTTP 400 and code 10085 for a missing bucket.",
-            "tests": ["T9"]
-          }
-        }
-      }
-    },
-    {
-      "code": "11000",
-      "kind": "not found",
-      "status": 404,
-      "message": "Queue '{queue_id}' not found. Please verify it exists and try again.",
-      "calls": [
-        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-        "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-      ],
-      "claims": {
-        "observed": {
-          "statement": "A PUT and a DELETE failed with HTTP 404 and code 11000 for a missing queue.",
-          "tests": ["T9"]
-        }
-      }
-    },
-    {
-      "code": "11011",
-      "kind": "not found",
-      "status": 404,
-      "message": "Event notification config not found for the bucket '{bucket_name}' and queue '{queue_id}': configuration not found for bucket and queue.",
-      "calls": [
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-      ],
-      "claims": {
-        "observed": {
-          "statement": "A GET failed with 11011 when only another queue had rules.",
-          "tests": ["T2"]
-        }
-      }
-    },
-    {
-      "code": "11015",
-      "kind": "not found",
-      "status": 404,
-      "message": "No event notification config found for bucket '{bucket_name}': no configurations found for bucket.",
-      "calls": [
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-        "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration"
-      ],
-      "claims": {
-        "observed": {
-          "statement": "Both reads failed with 11015 when the bucket had no rules.",
-          "tests": ["T2"]
-        }
-      }
-    },
-    {
-      "code": "11014",
-      "kind": "invalid input",
-      "status": 400,
-      "message": "Invalid R2 event notification config for bucket '{bucket_name}': {reason}",
-      "calls": [
-        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-      ],
-      "callMayHaveApplied": {
-        "value": false,
-        "claims": {
-          "unchanged": {
-            "statement": "No rules were stored.",
-            "tests": ["T5"]
-          }
-        }
-      },
-      "claims": {
-        "observed": {
-          "statement": "Invalid rules were refused with HTTP 400 and code 11014.",
-          "tests": ["T5"]
-        }
-      }
-    },
-    {
-      "code": "11020",
-      "kind": "refused",
-      "status": 400,
-      "reason": "A rule overlaps another rule for the same queue, or the bucket would have more than 100 rules.",
-      "message": "Event notification R2 rule conflict on bucket '{bucket_name}': {reason}",
-      "calls": [
-        "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-      ],
-      "callMayHaveApplied": {
-        "value": false,
-        "claims": {
-          "unchanged": {
-            "statement": "The stored rules stayed the same, even when the PUT also had a valid rule.",
-            "tests": ["T4"]
-          }
-        }
-      },
-      "claims": {
-        "observed": {
-          "statement": "Overlapping rules and a 101st rule were refused with HTTP 400 and code 11020.",
-          "tests": ["T4", "T6"]
-        }
-      }
-    },
-    {
-      "code": "11021",
-      "kind": "invalid input",
-      "status": 400,
-      "message": "Invalid R2 event notification delete body.",
-      "calls": [
-        "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}"
-      ],
-      "callMayHaveApplied": {
-        "value": false,
-        "claims": {
-          "unchanged": {
-            "statement": "The rules stayed the same.",
-            "tests": ["T3"]
-          }
-        }
-      },
-      "claims": {
-        "observed": {
-          "statement": "A DELETE with an empty `ruleIds` was refused with HTTP 400 and code 11021.",
-          "tests": ["T3"]
-        }
-      }
-    }
-  ],
   "limits": [
     {
       "scope": "resource",
-      "measure": "event notification rules per bucket",
+      "measure": "Event notification rules per bucket, across all queues",
       "max": "100",
       "error": {
         "code": "11020",
         "kind": "refused"
       },
       "claims": {
-        "limit": {
-          "statement": "Cloudflare allows up to 100 rules per bucket.",
-          "provider": ["S11"]
-        },
-        "observed": {
-          "statement": "Cloudflare accepted 100 rules across two queues and refused another with 11020.",
-          "tests": ["T6"]
+        "documented": {
+          "statement": "A bucket can have at most 100 event notification rules.",
+          "provider": ["S9"],
+          "tests": ["T9"]
+        }
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Messages per second that one queue accepts. Split rules across queues to send more.",
+      "max": "5,000",
+      "claims": {
+        "documented": {
+          "statement": "The throughput of each queue is 5,000 messages per second.",
+          "provider": ["S12"]
         }
       }
     }
   ],
   "sources": [
     {
-      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
-      "basis": "specification",
+      "url": "https://developers.cloudflare.com/r2/buckets/delete-buckets/",
       "locations": {
-        "S1": "r2-get-event-notification-configs",
-        "S2": "r2-get-event-notification-configs.x-api-token-group",
-        "S3": "r2-get-event-notification-config",
-        "S4": "r2-get-event-notification-config.x-api-token-group",
-        "S5": "r2-put-event-notification-config",
-        "S10": "r2-put-event-notification-config.x-api-token-group",
-        "S6": "r2-event-notification-delete-config",
-        "S7": "r2-event-notification-delete-config.x-api-token-group"
+        "S1": "Delete an empty bucket; Important considerations"
       }
     },
     {
-      "url": "https://developers.cloudflare.com/r2/buckets/delete-buckets/",
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
       "basis": "specification",
       "locations": {
-        "S8": "Behavior"
+        "S2": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+        "S3": "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+        "S4": "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+        "S5": "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+        "S6": "r2_r2-action"
       }
     },
     {
       "url": "https://developers.cloudflare.com/r2/buckets/event-notifications/",
-      "basis": "specification",
       "locations": {
-        "S9": "Notes",
-        "S11": "Event notification rules"
+        "S7": "Enable event notifications via CLI",
+        "S8": "Notes",
+        "S9": "Event notification rules",
+        "S10": "Event types",
+        "S11": "Get started with event notifications: Prerequisites",
+        "S12": "Notes: throughput",
+        "S13": "Message format: Properties",
+        "S14": "Notes: rules without prefix or suffix"
       }
     }
   ],
   "tests": {
     "T1": {
       "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
-      "name": "a PUT adds rules to the queue's rules, and a DELETE removes only the rules it names",
+      "name": "a missing bucket is refused with code 10085, and an eu bucket is reached only with the eu header",
       "verifiedAt": "2026-12-24"
     },
     "T2": {
       "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
-      "name": "a DELETE without ruleIds removes every rule, and repeating it succeeds",
+      "name": "a bucket without rules answers the reads with 404 and the delete with success",
       "verifiedAt": "2026-12-24"
     },
     "T3": {
       "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
-      "name": "a DELETE with an empty ruleIds is refused and keeps the rules",
+      "name": "the reads return each rule with an ID and a creation time, and empty strings for omitted filters",
       "verifiedAt": "2026-12-24"
     },
     "T4": {
       "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
-      "name": "rules of the same queue that match the same key and action are refused, and rules of another queue aren't",
+      "name": "an added rule that can match an event of another rule of the queue is refused",
       "verifiedAt": "2026-12-24"
     },
     "T5": {
       "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
-      "name": "invalid rules are refused and none are stored",
+      "name": "rules on two queues can match the same events",
       "verifiedAt": "2026-12-24"
     },
     "T6": {
       "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
-      "name": "a bucket accepts 100 rules across its queues and refuses 101",
+      "name": "a request with a refused rule adds none of its rules",
       "verifiedAt": "2026-12-24"
     },
     "T7": {
-      "path": "tests/cloudflare/r2/event-notification/related.test.ts",
-      "name": "a bucket with notification rules can't be deleted or emptied until the rules are removed",
+      "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
+      "name": "the six actions are accepted, and ruleId and createdAt in a rule are ignored",
       "verifiedAt": "2026-12-24"
     },
     "T8": {
-      "path": "tests/cloudflare/r2/event-notification/related.test.ts",
-      "name": "a queue that receives notifications can't be deleted until the rules are removed",
+      "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
+      "name": "a delete removes the listed rules of its queue, or all of them without a body",
       "verifiedAt": "2026-12-24"
     },
     "T9": {
-      "path": "tests/cloudflare/r2/event-notification/related.test.ts",
-      "name": "a missing queue is refused with 404, and a missing bucket with 400",
+      "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
+      "name": "a bucket has at most 100 rules across its queues",
       "verifiedAt": "2026-12-24"
     },
     "T10": {
-      "path": "tests/cloudflare/r2/event-notification/related.test.ts",
-      "name": "the calls accept the queue ID with or without hyphens",
+      "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
+      "name": "an unknown queue can't get rules",
       "verifiedAt": "2026-12-24"
     },
     "T11": {
-      "path": "tests/cloudflare/r2/event-notification/related.test.ts",
-      "name": "the rules of an eu bucket need the eu header",
+      "path": "tests/cloudflare/r2/event-notification/queue.test.ts",
+      "name": "a queue with rules lists the bucket as a producer and can't be deleted, and the bucket can't be deleted",
+      "verifiedAt": "2026-12-24"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/event-notification/queue.test.ts",
+      "name": "a queue receives a message for an upload while a rule matches it, and none after the rule is deleted",
+      "verifiedAt": "2026-12-24"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/event-notification/rules.test.ts",
+      "name": "a rule is changed by deleting it and then adding the new one",
+      "verifiedAt": "2026-12-24"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/event-notification/delivery.test.ts",
+      "name": "uploads, overwrites, copies, multipart completions and deletes each send their own message",
       "verifiedAt": "2026-12-24"
     }
   }

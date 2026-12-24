@@ -50,7 +50,7 @@ type BlueprintJson = {
 // Versions of a resource, which a removal reads just before it needs them.
 const VERSION = "ETag";
 // A delete call takes these, but doesn't need them.
-const OPTIONAL = new Set(["RevisionId", "Qualifier"]);
+const OPTIONAL = new Set(["RevisionId", "Qualifier", "etag"]);
 
 const isAws = (provider: string) => provider === "aws";
 

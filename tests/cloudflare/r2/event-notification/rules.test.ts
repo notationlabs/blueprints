@@ -1,278 +1,265 @@
-import { afterAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { failure } from "../helpers.ts";
 import {
-  CloudflareInvalidInputError,
-  CloudflareNotFoundError,
-  CloudflarePreconditionError,
-} from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  accountId,
+  add,
   cleanUp,
-  expectError,
-  failure,
-  hyphenated,
-  makeBucket,
+  dashed,
+  makeNotifyBucket,
   makeQueue,
-  on,
-  r2,
-} from "./helpers.ts";
+  readAll,
+  readQueue,
+  remove,
+  rulesOf,
+} from "./setup.ts";
 
-afterAll(cleanUp);
+let first: string;
+let second: string;
 
-const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-
-const conflict = {
-  kind: "refused",
-  code: "11020",
-  status: 400,
-  callMayHaveApplied: false,
-};
-
-test("a PUT adds rules to the queue's rules, and a DELETE removes only the rules it names", async () => {
-  const [bucket, queue] = [
-    await makeBucket("en-add"),
-    await makeQueue("en-add"),
-  ];
-  const target = on(bucket, queue);
-
-  await r2.addEventNotificationRules({
-    ...target,
-    rules: [
-      {
-        prefix: "a/",
-        suffix: ".txt",
-        actions: ["PutObject", "CopyObject"],
-        description: "first",
-      },
-    ],
-  });
-  const first = await r2.getEventNotificationRules(target);
-  expect(first).toEqual({
-    queue: hyphenated(queue),
-    queueId: hyphenated(queue),
-    queueName: expect.stringMatching(/^bp-en-add-/),
-    rules: [
-      {
-        ruleId: expect.stringMatching(uuid),
-        createdAt: expect.any(String),
-        prefix: "a/",
-        suffix: ".txt",
-        actions: ["PutObject", "CopyObject"],
-        description: "first",
-      },
-    ],
-  });
-
-  await r2.addEventNotificationRules({
-    ...target,
-    rules: [{ actions: ["DeleteObject"] }],
-  });
-  const both = await r2.getEventNotificationRules(target);
-  expect(both.rules).toHaveLength(2);
-  expect(both.rules).toContainEqual(first.rules[0]);
-  const second = both.rules.find(
-    ({ ruleId }) => ruleId !== first.rules[0]!.ruleId,
-  )!;
-  // The rule was sent without a prefix, suffix or description.
-  expect(second).toEqual({
-    ruleId: expect.stringMatching(uuid),
-    createdAt: expect.any(String),
-    prefix: "",
-    suffix: "",
-    actions: ["DeleteObject"],
-  });
-
-  const list = await r2.listEventNotificationRules({
-    account_id: accountId,
-    bucket_name: bucket,
-  });
-  expect(list.bucketName).toBe(bucket);
-  expect(list.queues).toHaveLength(1);
-  expect(list.queues[0]!.queueId).toBe(hyphenated(queue));
-  expect(list.queues[0]!.rules).toHaveLength(2);
-
-  await r2.deleteEventNotificationRules({
-    ...target,
-    ruleIds: [first.rules[0]!.ruleId],
-  });
-  expect((await r2.getEventNotificationRules(target)).rules).toEqual([second]);
+beforeAll(async () => {
+  first = await makeQueue();
+  second = await makeQueue();
 });
+afterAll(cleanUp, 120_000);
 
-test("a DELETE without ruleIds removes every rule, and repeating it succeeds", async () => {
-  const [bucket, queue] = [
-    await makeBucket("en-del"),
-    await makeQueue("en-del"),
-  ];
-  const other = await makeQueue("en-del2");
-  const rules = [
-    { prefix: "a/", actions: ["PutObject" as const] },
-    { prefix: "b/", actions: ["PutObject" as const] },
-  ];
-  await r2.addEventNotificationRules({ ...on(bucket, queue), rules });
-  await r2.addEventNotificationRules({ ...on(bucket, other), rules });
+const actions = ["PutObject"];
+const notFound = (code: string) => ({ status: 404, code });
+const conflict = { status: 400, code: "11020" };
+const invalid = { status: 400, code: "11014" };
 
-  await r2.deleteEventNotificationRules({
-    ...on(bucket, queue),
-    ruleIds: ["00000000-0000-0000-0000-000000000000"],
-  });
-  expect(
-    (await r2.getEventNotificationRules(on(bucket, queue))).rules,
-  ).toHaveLength(2);
-
-  await r2.deleteEventNotificationRules(on(bucket, queue));
-  expectError(
-    await failure(r2.getEventNotificationRules(on(bucket, queue))),
-    CloudflareNotFoundError,
-    { kind: "not found", code: "11011", status: 404 },
+test("a bucket without rules answers the reads with 404 and the delete with success", async () => {
+  const bucket = await makeNotifyBucket();
+  expect(await failure(readAll(bucket))).toMatchObject(notFound("11015"));
+  expect(await failure(readQueue(bucket, first))).toMatchObject(
+    notFound("11015"),
   );
-  expect(
-    (await r2.getEventNotificationRules(on(bucket, other))).rules,
-  ).toHaveLength(2);
-  await r2.deleteEventNotificationRules(on(bucket, queue));
-
-  await r2.deleteEventNotificationRules(on(bucket, other));
-  const none = { kind: "not found", code: "11015", status: 404 };
-  expectError(
-    await failure(r2.getEventNotificationRules(on(bucket, queue))),
-    CloudflareNotFoundError,
-    none,
-  );
-  expectError(
-    await failure(
-      r2.listEventNotificationRules({
-        account_id: accountId,
-        bucket_name: bucket,
-      }),
-    ),
-    CloudflareNotFoundError,
-    none,
+  await remove(bucket, first);
+  await add(bucket, first, [{ actions }]);
+  expect(await failure(readQueue(bucket, second))).toMatchObject(
+    notFound("11011"),
   );
 });
 
-test("a DELETE with an empty ruleIds is refused and keeps the rules", async () => {
-  const [bucket, queue] = [
-    await makeBucket("en-empty"),
-    await makeQueue("en-empty"),
-  ];
-  const target = on(bucket, queue);
-  await r2.addEventNotificationRules({
-    ...target,
-    rules: [{ actions: ["PutObject"] }],
+test("the reads return each rule with an ID and a creation time, and empty strings for omitted filters", async () => {
+  const bucket = await makeNotifyBucket();
+  await add(bucket, first, [{ actions, prefix: "a/", description: "one" }]);
+  await add(bucket, first, [{ actions, prefix: "b/", description: "" }]);
+  await add(bucket, first, [{ actions, prefix: "c/" }]);
+  const got = await readQueue(bucket, first);
+  expect(got.queueId).toBe(dashed(first));
+  expect(got.queueName).toMatch(/^bp-notify-queue-/);
+  expect(got.rules).toEqual([
+    {
+      actions,
+      prefix: "a/",
+      suffix: "",
+      description: "one",
+      ruleId: expect.any(String),
+      createdAt: expect.any(String),
+    },
+    {
+      actions,
+      prefix: "b/",
+      suffix: "",
+      ruleId: expect.any(String),
+      createdAt: expect.any(String),
+    },
+    {
+      actions,
+      prefix: "c/",
+      suffix: "",
+      ruleId: expect.any(String),
+      createdAt: expect.any(String),
+    },
+  ]);
+  const all = await readAll(bucket);
+  expect(all.bucketName).toBe(bucket);
+  expect(all.queues).toMatchObject([{ queueId: dashed(first) }]);
+  expect(all.queues[0]!.rules).toEqual(got.rules);
+  expect(await readQueue(bucket, dashed(first))).toMatchObject({
+    rules: got.rules,
   });
-  const before = await r2.getEventNotificationRules(target);
-  expectError(
-    await failure(r2.deleteEventNotificationRules({ ...target, ruleIds: [] })),
-    CloudflareInvalidInputError,
-    { kind: "invalid input", code: "11021", status: 400 },
+  await add(bucket, dashed(first), [{ actions, prefix: "d/" }]);
+  expect(await rulesOf(bucket, first)).toHaveLength(4);
+  await remove(bucket, dashed(first));
+  expect(await failure(readQueue(bucket, first))).toMatchObject(
+    notFound("11015"),
   );
-  expect(await r2.getEventNotificationRules(target)).toEqual(before);
 });
 
-test("rules of the same queue that match the same key and action are refused, and rules of another queue aren't", async () => {
-  const [bucket, queue] = [
-    await makeBucket("en-over"),
-    await makeQueue("en-over"),
-  ];
-  const other = await makeQueue("en-over2");
-  const target = on(bucket, queue);
-  const rule = {
-    prefix: "a/",
-    suffix: ".txt",
-    actions: ["PutObject" as const],
-  };
-  await r2.addEventNotificationRules({ ...target, rules: [rule] });
-  const before = await r2.getEventNotificationRules(target);
+test("a rule is changed by deleting it and then adding the new one", async () => {
+  const bucket = await makeNotifyBucket();
+  await add(bucket, first, [{ actions, prefix: "a/", description: "one" }]);
+  const changed = { actions, prefix: "a/", description: "two" };
+  expect(await failure(add(bucket, first, [changed]))).toMatchObject(conflict);
+  const [rule] = await rulesOf(bucket, first);
+  await remove(bucket, first, { body: { ruleIds: [rule!.ruleId] } });
+  await add(bucket, first, [changed]);
+  expect(await rulesOf(bucket, first)).toMatchObject([changed]);
+});
 
-  // The first two match keys that `rule` matches. The third has a valid rule
-  // beside the same rule, and the fourth has two that overlap each other.
-  for (const rules of [
-    [rule],
-    [{ prefix: "a/x/", actions: ["PutObject" as const] }],
-    [{ prefix: "new/", actions: ["PutObject" as const] }, rule],
-    [
-      { prefix: "m/", actions: ["PutObject" as const] },
-      { prefix: "m/n/", actions: ["PutObject" as const] },
-    ],
+test("an added rule that can match an event of another rule of the queue is refused", async () => {
+  const bucket = await makeNotifyBucket();
+  await add(bucket, first, [{ actions, prefix: "a/", description: "one" }]);
+  const before = await rulesOf(bucket, first);
+  for (const rule of [
+    { actions, prefix: "a/", description: "one" },
+    { actions, prefix: "a/", description: "two" },
+    { actions: ["PutObject", "CopyObject"], prefix: "a/" },
+    { actions, prefix: "a/x/" },
+    { actions },
+    { actions, suffix: ".jpg" },
   ]) {
-    expectError(
-      await failure(r2.addEventNotificationRules({ ...target, rules })),
-      CloudflarePreconditionError,
+    const refused = add(bucket, first, [rule]);
+    expect(await failure(refused), JSON.stringify(rule)).toMatchObject(
       conflict,
     );
   }
-  expect(await r2.getEventNotificationRules(target)).toEqual(before);
-
-  // Another suffix or another action doesn't match the same event.
-  await r2.addEventNotificationRules({
-    ...target,
-    rules: [{ ...rule, suffix: ".jpg" }],
-  });
-  await r2.addEventNotificationRules({
-    ...target,
-    rules: [{ ...rule, actions: ["DeleteObject"] }],
-  });
-  expect((await r2.getEventNotificationRules(target)).rules).toHaveLength(3);
-
-  await r2.addEventNotificationRules({ ...on(bucket, other), rules: [rule] });
-  expect(
-    (await r2.getEventNotificationRules(on(bucket, other))).rules,
-  ).toMatchObject([rule]);
+  expect(await rulesOf(bucket, first)).toEqual(before);
+  await add(bucket, first, [{ actions: ["DeleteObject"], prefix: "a/" }]);
+  await add(bucket, first, [
+    { actions, prefix: "c/", suffix: ".jpg" },
+    { actions, prefix: "c/", suffix: ".png" },
+  ]);
+  expect(await rulesOf(bucket, first)).toHaveLength(4);
 });
 
-test("invalid rules are refused and none are stored", async () => {
-  const [bucket, queue] = [
-    await makeBucket("en-inv"),
-    await makeQueue("en-inv"),
-  ];
-  const target = on(bucket, queue);
-  for (const body of [
-    {},
-    { rules: [] },
-    { rules: [{ prefix: "a/" }] },
-    { rules: [{ actions: [] }] },
-    { rules: [{ actions: ["PutObject", "PutObject"] }] },
-    { rules: [{ actions: ["GetObject"] }] },
+test("rules on two queues can match the same events", async () => {
+  const bucket = await makeNotifyBucket();
+  await add(bucket, first, [{ actions }]);
+  await add(bucket, second, [{ actions }]);
+  for (const queue of [first, second]) {
+    expect(await rulesOf(bucket, queue)).toMatchObject([
+      { actions, prefix: "", suffix: "" },
+    ]);
+  }
+});
+
+test("a request with a refused rule adds none of its rules", async () => {
+  const bucket = await makeNotifyBucket();
+  await add(bucket, first, [{ actions, prefix: "a/" }]);
+  const before = await rulesOf(bucket, first);
+  for (const rules of [
+    [
+      { actions, prefix: "d/" },
+      { actions, prefix: "a/" },
+    ],
+    [
+      { actions, prefix: "e/" },
+      { actions, prefix: "e/" },
+    ],
   ]) {
-    expectError(
-      await failure(
-        r2.addEventNotificationRules({ ...target, ...body } as never),
-      ),
-      CloudflareInvalidInputError,
-      { kind: "invalid input", code: "11014", status: 400 },
+    expect(await failure(add(bucket, first, rules))).toMatchObject(conflict);
+  }
+  for (const rules of [
+    [],
+    undefined,
+    [{ prefix: "f/" }],
+    [{ actions: [], prefix: "f/" }],
+    [{ actions: ["Nope"], prefix: "f/" }],
+    [{ actions: ["CopyObject", "CopyObject"], prefix: "f/" }],
+  ]) {
+    const refused = add(bucket, first, rules);
+    expect(await failure(refused), JSON.stringify(rules)).toMatchObject(
+      invalid,
     );
   }
-  expectError(
-    await failure(r2.getEventNotificationRules(target)),
-    CloudflareNotFoundError,
-    { kind: "not found", code: "11015", status: 404 },
+  expect(await rulesOf(bucket, first)).toEqual(before);
+});
+
+test("the six actions are accepted, and ruleId and createdAt in a rule are ignored", async () => {
+  const bucket = await makeNotifyBucket();
+  const all = [
+    "PutObject",
+    "CopyObject",
+    "DeleteObject",
+    "CompleteMultipartUpload",
+    "AbortMultipartUpload",
+    "LifecycleDeletion",
+  ];
+  const createdAt = "2000-01-01T00:00:00.000Z";
+  await add(bucket, first, [{ actions: all, ruleId: "mine", createdAt }]);
+  const [rule] = await rulesOf(bucket, first);
+  expect(rule!.actions.toSorted()).toEqual(all.toSorted());
+  expect(rule!.ruleId).not.toBe("mine");
+  expect(rule!.createdAt).not.toBe(createdAt);
+});
+
+test("a delete removes the listed rules of its queue, or all of them without a body", async () => {
+  const bucket = await makeNotifyBucket();
+  await add(bucket, first, [
+    { actions, prefix: "a/" },
+    { actions, prefix: "b/" },
+    { actions, prefix: "c/" },
+  ]);
+  await add(bucket, second, [{ actions, prefix: "z/" }]);
+  const [a, b, c] = await rulesOf(bucket, first);
+  const [other] = await rulesOf(bucket, second);
+  for (const body of [{}, { ruleIds: [] }]) {
+    expect(await failure(remove(bucket, first, { body }))).toMatchObject({
+      status: 400,
+      code: "11021",
+    });
+  }
+  await remove(bucket, first, { body: { ruleIds: ["unknown"] } });
+  await remove(bucket, first, { body: { ruleIds: [other!.ruleId] } });
+  expect(await rulesOf(bucket, first)).toEqual([a, b, c]);
+  expect(await rulesOf(bucket, second)).toEqual([other]);
+  await remove(bucket, first, { body: { ruleIds: [a!.ruleId, "unknown"] } });
+  expect(await rulesOf(bucket, first)).toEqual([b, c]);
+  await remove(bucket, first);
+  expect(await failure(readQueue(bucket, first))).toMatchObject(
+    notFound("11011"),
+  );
+  await remove(bucket, second, { body: { ruleIds: [other!.ruleId] } });
+  expect(await failure(readAll(bucket))).toMatchObject(notFound("11015"));
+  await remove(bucket, first);
+});
+
+test("a bucket has at most 100 rules across its queues", async () => {
+  const bucket = await makeNotifyBucket();
+  const rules = (from: number, count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      actions,
+      prefix: `${String(from + index).padStart(4, "0")}/`,
+    }));
+  expect(await failure(add(bucket, first, rules(0, 101)))).toMatchObject(
+    conflict,
+  );
+  await add(bucket, first, rules(0, 60));
+  expect(await failure(add(bucket, second, rules(100, 41)))).toMatchObject(
+    conflict,
+  );
+  await add(bucket, second, rules(100, 40));
+  const over = await failure(add(bucket, second, rules(200, 1)));
+  expect(over).toMatchObject(conflict);
+  expect(over.message).toContain("more than the 100 of allowed rules");
+  expect(await rulesOf(bucket, second)).toHaveLength(40);
+});
+
+test("an unknown queue can't get rules", async () => {
+  const bucket = await makeNotifyBucket();
+  const unknown = "0".repeat(32);
+  expect(await failure(add(bucket, unknown, [{ actions }]))).toMatchObject(
+    notFound("11000"),
   );
 });
 
-test("a bucket accepts 100 rules across its queues and refuses 101", async () => {
-  const [bucket, queue] = [
-    await makeBucket("en-max"),
-    await makeQueue("en-max"),
-  ];
-  const other = await makeQueue("en-max2");
-  const rule = (n: number) => ({
-    prefix: `p${n}/`,
-    actions: ["PutObject" as const],
-  });
-  await r2.addEventNotificationRules({
-    ...on(bucket, queue),
-    rules: Array.from({ length: 99 }, (_, n) => rule(n)),
-  });
-  await r2.addEventNotificationRules({
-    ...on(bucket, other),
-    rules: [rule(99)],
-  });
-  const error = await failure(
-    r2.addEventNotificationRules({ ...on(bucket, other), rules: [rule(100)] }),
-  );
-  expectError(error, CloudflarePreconditionError, conflict);
-  expect(error.message).toContain(
-    "Bucket has 101 rules, more than the 100 of allowed rules for a bucket.",
-  );
-  expect(
-    (await r2.getEventNotificationRules(on(bucket, other))).rules,
-  ).toHaveLength(1);
+test("a missing bucket is refused with code 10085, and an eu bucket is reached only with the eu header", async () => {
+  const bucket = await makeNotifyBucket("eu");
+  const missing = { status: 400, code: "10085" };
+  const absent = `${bucket}-absent`;
+  for (const call of [
+    () => readAll(absent),
+    () => readQueue(absent, first),
+    () => add(absent, first, [{ actions }]),
+    () => remove(absent, first),
+    () => add(bucket, first, [{ actions }]),
+  ]) {
+    expect(await failure(call())).toMatchObject(missing);
+  }
+  await add(bucket, first, [{ actions }], "eu");
+  expect((await readQueue(bucket, first, "eu")).rules).toHaveLength(1);
+  expect((await readAll(bucket, "eu")).queues).toHaveLength(1);
+  expect(await failure(readAll(bucket))).toMatchObject(missing);
+  await remove(bucket, first, { jurisdiction: "eu" });
 });

@@ -1,0 +1,1369 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/lifecycle",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "LifecycleConfiguration",
+  "title": "R2 object lifecycle rules",
+  "summary": "The rules that delete objects, abort incomplete uploads and move objects to Infrequent Access.",
+  "identity": {
+    "fields": ["account_id", "jurisdiction", "bucket_name"],
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S8"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S9"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that the configuration belongs to.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S10"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S11"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "10006",
+            "kind": "not found",
+            "message": "The specified bucket does not exist."
+          },
+          "claims": {
+            "refused": {
+              "statement": "The calls of this resource failed with this error for a bucket name that didn't exist.",
+              "tests": ["T4"]
+            }
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
+      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "claims": {
+        "addresses": {
+          "statement": "The header selects the bucket: without it, the calls on an EU bucket failed with 10006.",
+          "tests": ["T5"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "rules",
+      "type": "list<object>",
+      "role": "input",
+      "description": "The lifecycle rules.",
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "clearRequest": {
+        "value": "[]",
+        "claims": {
+          "removed": {
+            "statement": "PUT of an empty list removed every rule.",
+            "tests": ["T3"]
+          }
+        }
+      },
+      "onOmittedEntries": {
+        "entries": "removed",
+        "claims": {
+          "replaced": {
+            "statement": "PUT replaces the whole lifecycle configuration.",
+            "provider": ["S5"],
+            "tests": ["T2"]
+          }
+        }
+      },
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+          "claims": {
+            "required": {
+              "statement": "The call requires `rules`.",
+              "tests": ["T3"]
+            }
+          },
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          }
+        }
+      ],
+      "constraints": "At most 1000 rules.",
+      "readWhenNeverSet": {
+        "value": "[{\"id\":\"Default Multipart Abort Rule\",\"enabled\":true,\"conditions\":{},\"abortMultipartUploadsTransition\":{\"condition\":{\"type\":\"Age\",\"maxAge\":604800}}}]",
+        "claims": {
+          "default": {
+            "statement": "Buckets have a default rule that expires multipart uploads seven days after initiation.",
+            "provider": ["S1"],
+            "tests": ["T1"]
+          }
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "More than 1000 rules",
+          "calls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+          ],
+          "error": {
+            "code": "10061",
+            "kind": "quota",
+            "message": "Invalid Lifecycle Configuration: Cannot have more than 1000 rules."
+          },
+          "claims": {
+            "refused": {
+              "statement": "PUT accepted 1000 rules, refused 1001 and kept the 1000.",
+              "tests": ["T13"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "A rule with no transition",
+          "calls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+          ],
+          "error": {
+            "code": "10061",
+            "kind": "invalid input",
+            "message": "Invalid Lifecycle Configuration: Each rule must have a transition specified."
+          },
+          "claims": {
+            "refused": {
+              "statement": "PUT refused a rule without a transition property.",
+              "tests": ["T7"]
+            }
+          }
+        }
+      ],
+      "uniqueBy": [
+        {
+          "fields": ["id"],
+          "error": {
+            "code": "10061",
+            "kind": "already exists",
+            "message": "Invalid Lifecycle Configuration: Rule IDs must be unique."
+          },
+          "claims": {
+            "unique": {
+              "statement": "Rule IDs are unique.",
+              "provider": ["S7"],
+              "tests": ["T12"]
+            }
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "role": "input",
+          "description": "The rule's identifier.",
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+              "claims": {
+                "required": {
+                  "statement": "The call requires `id` in each rule.",
+                  "provider": ["S6"],
+                  "tests": ["T6"]
+                }
+              },
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              }
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "\"\"",
+              "calls": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+              ],
+              "error": {
+                "code": "10001",
+                "kind": "unknown",
+                "message": "We encountered an internal error. Please try again."
+              },
+              "claims": {
+                "refused": {
+                  "statement": "PUT of an empty ID failed with status 500 and kept the rules.",
+                  "tests": ["T12"]
+                }
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "role": "input",
+          "description": "Whether the rule applies.",
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+              "claims": {
+                "required": {
+                  "statement": "The call requires `enabled` in each rule.",
+                  "provider": ["S6"],
+                  "tests": ["T6"]
+                }
+              },
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "conditions",
+          "type": "object",
+          "role": "input",
+          "description": "Which objects the rule covers.",
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+              "claims": {
+                "required": {
+                  "statement": "The call requires `conditions` in each rule.",
+                  "provider": ["S6"],
+                  "tests": ["T6"]
+                }
+              },
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              }
+            }
+          ],
+          "fields": [
+            {
+              "name": "prefix",
+              "type": "string",
+              "role": "input",
+              "description": "Key prefix. An empty or omitted prefix covers every object.",
+              "claims": {
+                "modelRequired": {
+                  "statement": "`prefix` is required.",
+                  "provider": ["S6"]
+                },
+                "optional": {
+                  "statement": "PUT stored a rule whose `conditions` had no `prefix`, and GET returned it without one.",
+                  "tests": ["T6"]
+                },
+                "covers": {
+                  "statement": "An empty or omitted prefix covers every object.",
+                  "provider": ["S6"],
+                  "tests": ["T18"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["modelRequired", "optional"],
+                  "reason": "The API model marks `prefix` as required, but PUT accepts a rule without it."
+                }
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "deleteObjectsTransition",
+          "type": "object",
+          "role": "input",
+          "description": "Deletes matching objects.",
+          "fields": [
+            {
+              "name": "condition",
+              "type": "object",
+              "role": "input",
+              "description": "When the transition applies.",
+              "fields": [
+                {
+                  "name": "type",
+                  "type": "enum",
+                  "role": "input",
+                  "description": "What the condition measures.",
+                  "values": ["Age", "Date"],
+                  "requiredBy": [
+                    {
+                      "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+                      "claims": {
+                        "required": {
+                          "statement": "The call requires `type` in a condition.",
+                          "provider": ["S6"],
+                          "tests": ["T7"]
+                        }
+                      },
+                      "error": {
+                        "code": "10040",
+                        "kind": "invalid input",
+                        "message": "The JSON you provided was not well formed."
+                      }
+                    }
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "maxAge",
+                  "type": "integer",
+                  "role": "input",
+                  "description": "Age in seconds, for an `Age` condition.",
+                  "claims": {
+                    "any": {
+                      "statement": "PUT stored -1, 0, 1 and 1.5 unchanged.",
+                      "tests": ["T8"]
+                    }
+                  },
+                  "notes": [],
+                  "requiredWhen": {
+                    "field": "rules[].deleteObjectsTransition.condition.type",
+                    "is": ["Age"],
+                    "error": {
+                      "code": "10040",
+                      "kind": "invalid input",
+                      "message": "The JSON you provided was not well formed."
+                    },
+                    "claims": {
+                      "needed": {
+                        "statement": "PUT refused an `Age` condition without it.",
+                        "tests": ["T17"]
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "date",
+                  "type": "string",
+                  "role": "input",
+                  "description": "The date, for a `Date` condition.",
+                  "constraints": "A date or date-time. Reads return a UTC timestamp with milliseconds.",
+                  "claims": {
+                    "normalised": {
+                      "statement": "Reads returned `2030-01-02` as `2030-01-02T00:00:00.000Z`, and a past date was accepted.",
+                      "tests": ["T9"]
+                    }
+                  },
+                  "notes": [],
+                  "requiredWhen": {
+                    "field": "rules[].deleteObjectsTransition.condition.type",
+                    "is": ["Date"],
+                    "error": {
+                      "code": "10040",
+                      "kind": "invalid input",
+                      "message": "The JSON you provided was not well formed."
+                    },
+                    "claims": {
+                      "needed": {
+                        "statement": "PUT refused a `Date` condition without it.",
+                        "tests": ["T17"]
+                      }
+                    }
+                  }
+                }
+              ],
+              "requiredBy": [
+                {
+                  "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+                  "claims": {
+                    "required": {
+                      "statement": "The call requires `condition` in a transition.",
+                      "tests": ["T7"]
+                    }
+                  },
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  }
+                }
+              ],
+              "notes": [],
+              "claims": {
+                "modelOptional": {
+                  "statement": "`condition` is optional.",
+                  "provider": ["S6"]
+                },
+                "putRequires": {
+                  "statement": "PUT refused a transition without `condition`.",
+                  "tests": ["T7"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["modelOptional", "putRequires"],
+                  "reason": "The API model marks `condition` as optional, but PUT refuses a transition without it."
+                }
+              ]
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "abortMultipartUploadsTransition",
+          "type": "object",
+          "role": "input",
+          "description": "Aborts incomplete multipart uploads.",
+          "fields": [
+            {
+              "name": "condition",
+              "type": "object",
+              "role": "input",
+              "description": "When the transition applies.",
+              "fields": [
+                {
+                  "name": "type",
+                  "type": "enum",
+                  "role": "input",
+                  "description": "What the condition measures.",
+                  "values": ["Age"],
+                  "requiredBy": [
+                    {
+                      "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+                      "claims": {
+                        "required": {
+                          "statement": "The call requires `type` in a condition.",
+                          "provider": ["S6"],
+                          "tests": ["T7"]
+                        }
+                      },
+                      "error": {
+                        "code": "10040",
+                        "kind": "invalid input",
+                        "message": "The JSON you provided was not well formed."
+                      }
+                    }
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "maxAge",
+                  "type": "integer",
+                  "role": "input",
+                  "description": "Age in seconds, for an `Age` condition.",
+                  "claims": {
+                    "any": {
+                      "statement": "PUT stored -1, 0, 1 and 1.5 unchanged.",
+                      "tests": ["T8"]
+                    }
+                  },
+                  "notes": [],
+                  "requiredWhen": {
+                    "field": "rules[].abortMultipartUploadsTransition.condition.type",
+                    "is": ["Age"],
+                    "error": {
+                      "code": "10040",
+                      "kind": "invalid input",
+                      "message": "The JSON you provided was not well formed."
+                    },
+                    "claims": {
+                      "needed": {
+                        "statement": "PUT refused an `Age` condition without it.",
+                        "tests": ["T17"]
+                      }
+                    }
+                  }
+                }
+              ],
+              "requiredBy": [
+                {
+                  "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+                  "claims": {
+                    "required": {
+                      "statement": "The call requires `condition` in a transition.",
+                      "tests": ["T7"]
+                    }
+                  },
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  }
+                }
+              ],
+              "notes": [],
+              "claims": {
+                "modelOptional": {
+                  "statement": "`condition` is optional.",
+                  "provider": ["S6"]
+                },
+                "putRequires": {
+                  "statement": "PUT refused a transition without `condition`.",
+                  "tests": ["T7"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["modelOptional", "putRequires"],
+                  "reason": "The API model marks `condition` as optional, but PUT refuses a transition without it."
+                }
+              ]
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "A `Date` condition",
+              "calls": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+              ],
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              },
+              "claims": {
+                "refused": {
+                  "statement": "PUT refused a `Date` condition for aborting uploads.",
+                  "tests": ["T9"]
+                }
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "storageClassTransitions",
+          "type": "list<object>",
+          "role": "input",
+          "description": "Moves matching objects to another storage class.",
+          "constraints": "At most one entry.",
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "Two entries",
+              "calls": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+              ],
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              },
+              "claims": {
+                "refused": {
+                  "statement": "PUT refused two transitions to `InfrequentAccess` with different ages.",
+                  "tests": ["T10"]
+                }
+              }
+            }
+          ],
+          "fields": [
+            {
+              "name": "condition",
+              "type": "object",
+              "role": "input",
+              "description": "When the transition applies.",
+              "fields": [
+                {
+                  "name": "type",
+                  "type": "enum",
+                  "role": "input",
+                  "description": "What the condition measures.",
+                  "values": ["Age", "Date"],
+                  "requiredBy": [
+                    {
+                      "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+                      "claims": {
+                        "required": {
+                          "statement": "The call requires `type` in a condition.",
+                          "provider": ["S6"],
+                          "tests": ["T7"]
+                        }
+                      },
+                      "error": {
+                        "code": "10040",
+                        "kind": "invalid input",
+                        "message": "The JSON you provided was not well formed."
+                      }
+                    }
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "maxAge",
+                  "type": "integer",
+                  "role": "input",
+                  "description": "Age in seconds, for an `Age` condition.",
+                  "claims": {
+                    "any": {
+                      "statement": "PUT stored -1, 0, 1 and 1.5 unchanged.",
+                      "tests": ["T8"]
+                    }
+                  },
+                  "notes": [],
+                  "requiredWhen": {
+                    "field": "rules[].storageClassTransitions[].condition.type",
+                    "is": ["Age"],
+                    "error": {
+                      "code": "10040",
+                      "kind": "invalid input",
+                      "message": "The JSON you provided was not well formed."
+                    },
+                    "claims": {
+                      "needed": {
+                        "statement": "PUT refused an `Age` condition without it.",
+                        "tests": ["T17"]
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "date",
+                  "type": "string",
+                  "role": "input",
+                  "description": "The date, for a `Date` condition.",
+                  "constraints": "A date or date-time. Reads return a UTC timestamp with milliseconds.",
+                  "claims": {
+                    "normalised": {
+                      "statement": "Reads returned `2030-01-02` as `2030-01-02T00:00:00.000Z`, and a past date was accepted.",
+                      "tests": ["T9"]
+                    }
+                  },
+                  "notes": [],
+                  "requiredWhen": {
+                    "field": "rules[].storageClassTransitions[].condition.type",
+                    "is": ["Date"],
+                    "error": {
+                      "code": "10040",
+                      "kind": "invalid input",
+                      "message": "The JSON you provided was not well formed."
+                    },
+                    "claims": {
+                      "needed": {
+                        "statement": "PUT refused a `Date` condition without it.",
+                        "tests": ["T17"]
+                      }
+                    }
+                  }
+                }
+              ],
+              "requiredBy": [
+                {
+                  "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+                  "claims": {
+                    "required": {
+                      "statement": "The call requires `condition` in a transition.",
+                      "tests": ["T7"]
+                    }
+                  },
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  }
+                }
+              ],
+              "notes": [],
+              "claims": {
+                "modelOptional": {
+                  "statement": "`condition` is optional.",
+                  "provider": ["S6"]
+                },
+                "putRequires": {
+                  "statement": "PUT refused a transition without `condition`.",
+                  "tests": ["T7"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["modelOptional", "putRequires"],
+                  "reason": "The API model marks `condition` as optional, but PUT refuses a transition without it."
+                }
+              ]
+            },
+            {
+              "name": "storageClass",
+              "type": "enum",
+              "role": "input",
+              "description": "The target storage class.",
+              "values": ["InfrequentAccess"],
+              "requiredBy": [
+                {
+                  "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+                  "claims": {
+                    "required": {
+                      "statement": "The call requires `storageClass` in a transition.",
+                      "provider": ["S6"],
+                      "tests": ["T7"]
+                    }
+                  },
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  }
+                }
+              ],
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "Standard",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+                  ],
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT refused a transition to `Standard`.",
+                      "tests": ["T10"]
+                    }
+                  }
+                }
+              ],
+              "notes": []
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "Objects moved to Infrequent Access are charged for at least 30 days of storage, and reading or copying them has a retrieval fee.",
+              "status": "verified",
+              "claims": {
+                "minimum": {
+                  "statement": "An object in Infrequent Access is charged for a minimum of 30 days, even if it is deleted, moved or replaced earlier.",
+                  "provider": ["S14"]
+                },
+                "retrieval": {
+                  "statement": "Data retrieval fees apply when objects in Infrequent Access are read or copied.",
+                  "provider": ["S15"]
+                }
+              }
+            },
+            {
+              "behaviour": "Each transition of an object is billed as a Class A operation.",
+              "status": "verified",
+              "claims": {
+                "billed": {
+                  "statement": "When an object is transitioned from Standard to Infrequent Access, a Class A operation is incurred.",
+                  "provider": ["S16"]
+                }
+              }
+            },
+            {
+              "behaviour": "A lifecycle rule cannot move an object back from Infrequent Access to Standard.",
+              "status": "verified",
+              "claims": {
+                "oneWay": {
+                  "statement": "Once an object is stored in Infrequent Access, it cannot be transitioned to Standard with lifecycle policies.",
+                  "provider": ["S17"]
+                }
+              }
+            }
+          ],
+          "claims": {
+            "emptyCounts": {
+              "statement": "An empty list counts as a rule's transition: PUT stored a rule that had no other.",
+              "tests": ["T7"]
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "PUT removes the default multipart abort rule unless the request includes it, and it doesn't come back.",
+          "status": "verified",
+          "claims": {
+            "gone": {
+              "statement": "A PUT of other rules, or of an empty list, left no default rule.",
+              "tests": ["T2", "T3"]
+            },
+            "kept": {
+              "statement": "A PUT that sent the default rule with another rule kept both.",
+              "tests": ["T16"]
+            }
+          }
+        },
+        {
+          "behaviour": "Unknown properties in a rule are dropped.",
+          "status": "verified",
+          "claims": {
+            "dropped": {
+              "statement": "GET returned a rule without the unknown property that PUT sent.",
+              "tests": ["T11"]
+            }
+          }
+        },
+        {
+          "behaviour": "Rules can have overlapping or equal prefixes.",
+          "status": "verified",
+          "claims": {
+            "overlap": {
+              "statement": "PUT stored rules with the prefixes `a` and `a/b`, and two with `a/b`.",
+              "tests": ["T12"]
+            }
+          }
+        },
+        {
+          "behaviour": "On a bucket with no earlier delete rule, a newly uploaded object reports the expiry of a matching delete rule at once, in the `x-amz-expiration` header of the S3 API.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "When a configuration that deletes objects is applied, newly uploaded objects' `x-amz-expiration` immediately reflects the new rules. Existing objects may experience a delay.",
+              "provider": ["S2"]
+            },
+            "firstRule": {
+              "statement": "An object uploaded straight after the first delete rule was added reported its expiry.",
+              "tests": ["T14"]
+            }
+          }
+        },
+        {
+          "behaviour": "The S3 API's lifecycle configuration calls read and replace the same rules. An S3 age in days is a REST age in seconds.",
+          "status": "verified",
+          "claims": {
+            "shared": {
+              "statement": "A REST rule read through S3 with `Days`, and an S3 PUT replaced the REST rules.",
+              "tests": ["T15"]
+            }
+          }
+        },
+        {
+          "behaviour": "After a PUT replaces existing delete rules, a new upload can still report the expiry of the previous rule for a short time.",
+          "status": "unverified",
+          "testBlockedBy": "timing-varies",
+          "testBlockReason": "Seen once, in a test run that failed on it. The delay doesn't happen reliably enough for a test to show it. The documentation says that new uploads reflect the new rules immediately."
+        },
+        {
+          "behaviour": "Objects are typically removed within 24 hours of their expiry. Existing objects can take longer to reflect new rules, depending on how many the bucket has, and the old rules can show until then.",
+          "status": "unverified",
+          "testBlockedBy": "needs-long-wait",
+          "testBlockReason": "Deletion and transition by a rule take a day or more."
+        },
+        {
+          "behaviour": "When a delete and a storage class transition fall within 24 hours of each other, the delete applies.",
+          "status": "unverified",
+          "testBlockedBy": "needs-long-wait",
+          "testBlockReason": "Observing which transition applies takes a day or more."
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+      "clientFunction": "putLifecycleRules",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "rules",
+          "field": "rules"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        }
+      ],
+      "onOmittedFields": "removed",
+      "claims": {
+        "replaces": {
+          "statement": "PUT replaces the whole configuration. A transition that a later PUT left out of a rule was removed.",
+          "provider": ["S5"],
+          "tests": ["T2"]
+        },
+        "permission": {
+          "statement": "Managing object lifecycles requires an API token with the `Workers R2 Storage Write` permission group.",
+          "provider": ["S13"]
+        }
+      },
+      "permission": "Workers R2 Storage Write"
+    },
+    {
+      "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+      "clientFunction": "getLifecycleRules",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.rules",
+          "field": "rules"
+        }
+      ],
+      "permission": "Workers R2 Storage Read or Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Read can view bucket configuration.",
+          "provider": ["S12"]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+          ]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "claims": {
+          "replaces": {
+            "statement": "A PUT on a configured bucket replaced the configuration with the values sent.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after the PUT returned the new values.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "No call deletes the configuration. A PUT of an empty rule list removes every rule, the default one included.",
+          "status": "verified",
+          "claims": {
+            "empty": {
+              "statement": "GET returned an empty list after a PUT of one.",
+              "tests": ["T3"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": "10006",
+      "kind": "not found",
+      "message": "The specified bucket does not exist.",
+      "status": 404,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Calls for a bucket that doesn't exist, or that is in another jurisdiction, failed with this error.",
+          "tests": ["T4", "T5"]
+        }
+      }
+    },
+    {
+      "code": "10040",
+      "kind": "invalid input",
+      "message": "The JSON you provided was not well formed.",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "claims": {
+        "response": {
+          "statement": "PUT of a rule with missing or unaccepted values failed with this error.",
+          "tests": ["T6", "T7", "T10"]
+        }
+      }
+    },
+    {
+      "code": "10061",
+      "kind": "invalid input",
+      "message": "Invalid Lifecycle Configuration: Each rule must have a transition specified.",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "claims": {
+        "response": {
+          "statement": "PUT of a rule with no transition failed with this error.",
+          "tests": ["T7"]
+        }
+      }
+    },
+    {
+      "code": "10061",
+      "kind": "already exists",
+      "message": "Invalid Lifecycle Configuration: Rule IDs must be unique.",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "claims": {
+        "response": {
+          "statement": "PUT of two rules with one ID failed with this error.",
+          "tests": ["T12"]
+        }
+      }
+    },
+    {
+      "code": "10061",
+      "kind": "quota",
+      "message": "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "claims": {
+        "response": {
+          "statement": "PUT of 1001 rules failed with this error.",
+          "tests": ["T13"]
+        }
+      }
+    },
+    {
+      "code": "10001",
+      "kind": "unknown",
+      "message": "We encountered an internal error. Please try again.",
+      "status": 500,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle"
+      ],
+      "claims": {
+        "response": {
+          "statement": "PUT of a rule with an empty ID failed with this error.",
+          "tests": ["T12"]
+        }
+      }
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Lifecycle rules of one bucket",
+      "max": "1000",
+      "error": {
+        "code": "10061",
+        "kind": "quota"
+      },
+      "claims": {
+        "maximum": {
+          "statement": "Object lifecycles have a 1000 rule maximum.",
+          "provider": ["S4"],
+          "tests": ["T13"]
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/object-lifecycles/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Behavior: default lifecycle rule",
+        "S2": "Behavior: removal within 24 hours, new and existing objects",
+        "S4": "Configure lifecycle rules: 1000 rule maximum",
+        "S5": "CLI: applying a configuration replaces it",
+        "S13": "Configure lifecycle rules: required permission",
+        "S16": "Behavior: Class A operation per transition"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S6": "components.schemas.r2_lifecycle-rule",
+        "S7": "components.schemas.r2_lifecycle-rule.properties.id",
+        "S8": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle, path parameter account_id",
+        "S9": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle, path parameter account_id",
+        "S10": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle, path parameter bucket_name",
+        "S11": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle, path parameter bucket_name"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/fundamentals/api/reference/permissions/",
+      "basis": "specification",
+      "locations": {
+        "S12": "Account permissions: Workers R2 Storage Read and Write"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/storage-classes/",
+      "basis": "specification",
+      "locations": {
+        "S14": "Infrequent Access storage: minimum storage duration",
+        "S17": "Use object lifecycle rules to transition objects"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/pricing/",
+      "basis": "specification",
+      "locations": {
+        "S15": "Data retrieval"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/lifecycle/rules.test.ts",
+      "name": "a new bucket has one rule that aborts uploads after seven days",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/lifecycle/rules.test.ts",
+      "name": "PUT replaces every rule, the default included",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/lifecycle/rules.test.ts",
+      "name": "an empty rule list removes every rule, and an empty body is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/lifecycle/rules.test.ts",
+      "name": "the calls refuse a bucket that doesn't exist",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/lifecycle/rules.test.ts",
+      "name": "the jurisdiction header addresses the bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "a rule needs an ID, enabled and conditions, but no prefix",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "a rule needs a transition, and a transition needs its parts",
+      "verifiedAt": "2026-12-24"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "ages of zero, fractions and negative numbers are accepted",
+      "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "delete and transition dates are stored as UTC timestamps",
+      "verifiedAt": "2026-12-24"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "only one transition to InfrequentAccess is accepted",
+      "verifiedAt": "2026-12-24"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "unknown rule properties are dropped",
+      "verifiedAt": "2026-12-24"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "IDs are unique and not empty, and prefixes can overlap",
+      "verifiedAt": "2026-12-24"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "a bucket holds 1000 rules, and 1001 are refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/lifecycle/expiry.test.ts",
+      "name": "a new object under the prefix reports its expiry",
+      "verifiedAt": "2026-12-24"
+    },
+    "T15": {
+      "path": "tests/cloudflare/r2/lifecycle/expiry.test.ts",
+      "name": "the REST and S3 APIs read and replace one rule set",
+      "verifiedAt": "2026-12-24"
+    },
+    "T16": {
+      "path": "tests/cloudflare/r2/lifecycle/rules.test.ts",
+      "name": "the default rule stays when the request includes it",
+      "verifiedAt": "2026-12-24"
+    },
+    "T17": {
+      "path": "tests/cloudflare/r2/lifecycle/validation.test.ts",
+      "name": "an age condition needs maxAge, and a date condition needs date",
+      "verifiedAt": "2026-12-24"
+    },
+    "T18": {
+      "path": "tests/cloudflare/r2/lifecycle/expiry.test.ts",
+      "name": "an empty or omitted prefix covers every object",
+      "verifiedAt": "2026-12-24"
+    }
+  }
+}

@@ -1,0 +1,1667 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/sippy",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "Sippy",
+  "title": "R2 Sippy",
+  "summary": "Copies an object into a bucket from another storage provider when the object is first read.",
+  "identity": {
+    "fields": ["account_id", "jurisdiction", "bucket_name"],
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S1"]
+            }
+          }
+        },
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that the configuration belongs to.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S1"]
+            }
+          }
+        },
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        }
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "10006",
+            "kind": "not found",
+            "message": "The specified bucket does not exist."
+          },
+          "claims": {
+            "refused": {
+              "statement": "GET and DELETE, and a PUT with valid source credentials, failed with 404 and code 10006 for a missing bucket.",
+              "tests": ["T6"]
+            },
+            "order": {
+              "statement": "A PUT with a made-up source to a missing bucket failed with 10063 instead.",
+              "tests": ["T6"]
+            }
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "A bucket recreated under the name of a deleted bucket has Sippy off.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "A bucket recreated under the name of a deleted bucket has Sippy off.",
+              "tests": ["T7"]
+            }
+          }
+        }
+      },
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "notes": []
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
+      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "claims": {
+        "addresses": {
+          "statement": "The header selects the bucket: without it, the calls on an EU bucket failed with 10006.",
+          "provider": ["S1"],
+          "tests": ["T6"]
+        }
+      },
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "notes": []
+    },
+    {
+      "name": "enabled",
+      "type": "boolean",
+      "role": "output",
+      "description": "Whether Sippy is on.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "changedBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "readWhenNeverSet": {
+        "value": "false",
+        "claims": {
+          "off": {
+            "statement": "A new bucket returns `enabled: false` and no other property.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "source",
+      "type": "object",
+      "role": "input",
+      "description": "The bucket to copy objects from.",
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "omitted": {
+                "statement": "Omitting the property returned code 10040.",
+                "tests": ["T4"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "PUT needs `source`.",
+              "tests": ["T4"]
+            }
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "provider",
+          "type": "enum",
+          "role": "input",
+          "description": "The kind of source.",
+          "values": ["aws", "gcs", "s3", "azure"],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed.",
+                "claims": {
+                  "omitted": {
+                    "statement": "Omitting the property returned code 10040.",
+                    "tests": ["T4"]
+                  }
+                }
+              },
+              "claims": {
+                "required": {
+                  "statement": "PUT needs `source.provider`.",
+                  "tests": ["T4"]
+                }
+              }
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "Copying from Google Cloud Storage or Azure Blob Storage. The tests only check which properties PUT requires for them.",
+              "status": "unverified",
+              "testBlockedBy": "credentials-lack-permission",
+              "testBlockReason": "No Google Cloud or Azure credentials are configured."
+            }
+          ]
+        },
+        {
+          "name": "bucket",
+          "type": "string",
+          "role": "input",
+          "description": "The name of the bucket (AWS and GCS).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["aws", "gcs"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.bucket` failed with 10040.",
+                "tests": ["T4", "T10"]
+              }
+            }
+          },
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["aws", "gcs"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          }
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "role": "input",
+          "description": "The region of the bucket (AWS).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["aws"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.region` failed with 10040.",
+                "tests": ["T4"]
+              }
+            }
+          },
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["aws"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          }
+        },
+        {
+          "name": "bucketUrl",
+          "type": "string",
+          "role": "input",
+          "description": "The URL of the bucket's S3 API (other S3-compatible providers).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["s3"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a URL that contains `cloudflarestorage.com`",
+              "calls": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+              ],
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed.",
+                "claims": {
+                  "r2": {
+                    "statement": "An R2 URL was refused with 10040.",
+                    "provider": ["S4"],
+                    "tests": ["T5"]
+                  }
+                }
+              }
+            }
+          ],
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["s3"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.bucketUrl` failed with 10040.",
+                "tests": ["T10"]
+              }
+            }
+          }
+        },
+        {
+          "name": "accessKeyId",
+          "type": "string",
+          "role": "input",
+          "description": "The ID of the source access key (AWS and S3-compatible).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["aws", "s3"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.accessKeyId` failed with 10040.",
+                "tests": ["T4", "T10"]
+              }
+            }
+          },
+          "neverReturned": {
+            "claims": {
+              "unreturned": {
+                "statement": "Reads don't contain the source access key ID.",
+                "tests": ["T2"]
+              }
+            }
+          },
+          "notes": [],
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["aws", "s3"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          }
+        },
+        {
+          "name": "secretAccessKey",
+          "type": "string",
+          "role": "input",
+          "description": "The secret of the source access key (AWS and S3-compatible).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "sensitive": true,
+          "neverReturned": {
+            "claims": {
+              "secret": {
+                "statement": "No Sippy response contains `secretAccessKey` or its value.",
+                "tests": ["T2"]
+              }
+            }
+          },
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["aws", "s3"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.secretAccessKey` failed with 10040.",
+                "tests": ["T4", "T10"]
+              }
+            }
+          },
+          "notes": [],
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["aws", "s3"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          }
+        },
+        {
+          "name": "accountName",
+          "type": "string",
+          "role": "input",
+          "description": "The storage account (Azure).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["azure"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          },
+          "notes": [],
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["azure"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.accountName` failed with 10040.",
+                "tests": ["T10"]
+              }
+            }
+          }
+        },
+        {
+          "name": "container",
+          "type": "string",
+          "role": "input",
+          "description": "The container (Azure).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["azure"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          },
+          "notes": [],
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["azure"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.container` failed with 10040.",
+                "tests": ["T10"]
+              }
+            }
+          }
+        },
+        {
+          "name": "accountKey",
+          "type": "string",
+          "role": "input",
+          "description": "The storage account's access key (Azure). Exclusive with `sasToken`.",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "sensitive": true,
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["azure"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          },
+          "notes": [
+            {
+              "behaviour": "An Azure source needs exactly one of `accountKey` and `sasToken`. A PUT with neither or both fails with 10040.",
+              "status": "verified",
+              "claims": {
+                "behaviour": {
+                  "statement": "An Azure source needs exactly one of `accountKey` and `sasToken`. A PUT with neither or both fails with 10040.",
+                  "tests": ["T10", "T5"]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "sasToken",
+          "type": "string",
+          "role": "input",
+          "description": "A shared access signature (Azure). Exclusive with `accountKey`.",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "sensitive": true,
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["azure"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          },
+          "notes": [
+            {
+              "behaviour": "An Azure source needs exactly one of `accountKey` and `sasToken`. A PUT with neither or both fails with 10040.",
+              "status": "verified",
+              "claims": {
+                "behaviour": {
+                  "statement": "An Azure source needs exactly one of `accountKey` and `sasToken`. A PUT with neither or both fails with 10040.",
+                  "tests": ["T10", "T5"]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "clientEmail",
+          "type": "string",
+          "role": "input",
+          "description": "The service account's email (GCS).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["gcs"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          },
+          "notes": [],
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["gcs"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.clientEmail` failed with 10040.",
+                "tests": ["T10"]
+              }
+            }
+          }
+        },
+        {
+          "name": "privateKey",
+          "type": "string",
+          "role": "input",
+          "description": "The service account's private key (GCS).",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "sensitive": true,
+          "acceptedWhen": {
+            "field": "source.provider",
+            "is": ["gcs"],
+            "claims": {
+              "model": {
+                "statement": "The API model gives this property only for these providers.",
+                "provider": ["S2"]
+              }
+            }
+          },
+          "notes": [],
+          "requiredWhen": {
+            "field": "source.provider",
+            "is": ["gcs"],
+            "claims": {
+              "required": {
+                "statement": "A PUT of such a source without `source.privateKey` failed with 10040.",
+                "tests": ["T10"]
+              }
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Sippy checks both credentials when it is enabled and refuses a wrong one, so a refused PUT leaves the old configuration.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Sippy checks both credentials when it is enabled and refuses a wrong one, so a refused PUT leaves the old configuration.",
+              "tests": ["T5"]
+            }
+          }
+        },
+        {
+          "behaviour": "A source key that stops working later isn't shown by reads: they still return `enabled: true`. S3 reads of objects that weren't copied fail with 403.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "A source key that stops working later isn't shown by reads: they still return `enabled: true`. S3 reads of objects that weren't copied fail with 403.",
+              "tests": ["T9"]
+            }
+          }
+        },
+        {
+          "behaviour": "For Amazon S3 the key needs `s3:ListBucket*` and `s3:GetObject*`. PUT checks that it can list, but not that it can read: a key without read permission is accepted and reads of uncopied objects fail with 403.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "An Amazon S3 source needs credentials that allow `s3:ListBucket*` and `s3:GetObject*` on the bucket.",
+              "provider": ["S10"]
+            },
+            "observed": {
+              "statement": "A PUT with a key that could only read was refused with 10063. A PUT with a key that could only list was accepted, and a read of an uncopied object failed with 403.",
+              "tests": ["T13"]
+            }
+          }
+        },
+        {
+          "behaviour": "A Google Cloud Storage source needs a service account with read access, such as the `Storage Object Viewer` role.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A Google Cloud Storage source needs a service account with read access, such as the `Storage Object Viewer` role.",
+              "provider": ["S11"]
+            }
+          }
+        },
+        {
+          "behaviour": "An Azure source key or token needs read and list permission on the container.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "An Azure source key or token needs read and list permission on the container.",
+              "provider": ["S12"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "destination",
+      "type": "object",
+      "role": "input",
+      "description": "The credential with which Sippy writes to the bucket.",
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed.",
+            "claims": {
+              "omitted": {
+                "statement": "Omitting the property returned code 10040.",
+                "tests": ["T4"]
+              }
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "PUT needs `destination`.",
+              "tests": ["T4"]
+            }
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "provider",
+          "type": "enum",
+          "role": "input",
+          "description": "Always `r2`.",
+          "values": ["r2"],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed.",
+                "claims": {
+                  "omitted": {
+                    "statement": "Omitting the property returned code 10040.",
+                    "tests": ["T4"]
+                  }
+                }
+              },
+              "claims": {
+                "required": {
+                  "statement": "PUT needs `destination.provider`.",
+                  "tests": ["T4"]
+                }
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "accessKeyId",
+          "type": "string",
+          "role": "input",
+          "description": "The ID of a Cloudflare API token with write access to the bucket.",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed.",
+                "claims": {
+                  "omitted": {
+                    "statement": "Omitting the property returned code 10040.",
+                    "tests": ["T4"]
+                  }
+                }
+              },
+              "claims": {
+                "required": {
+                  "statement": "PUT needs `destination.accessKeyId`.",
+                  "tests": ["T4"]
+                }
+              }
+            }
+          ],
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ]
+        },
+        {
+          "name": "secretAccessKey",
+          "type": "string",
+          "role": "input",
+          "description": "The S3 secret of that token, which is the SHA-256 of its value.",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "sensitive": true,
+          "neverReturned": {
+            "claims": {
+              "secret": {
+                "statement": "No Sippy response contains `secretAccessKey` or its value.",
+                "tests": ["T2"]
+              }
+            }
+          },
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed.",
+                "claims": {
+                  "omitted": {
+                    "statement": "Omitting the property returned code 10040.",
+                    "tests": ["T4"]
+                  }
+                }
+              },
+              "claims": {
+                "required": {
+                  "statement": "PUT needs `destination.secretAccessKey`.",
+                  "tests": ["T4"]
+                }
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "account",
+          "type": "string",
+          "role": "output",
+          "description": "The account.",
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "notes": []
+        },
+        {
+          "name": "bucket",
+          "type": "string",
+          "role": "output",
+          "description": "The bucket that Sippy writes to.",
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ],
+          "notes": []
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "PUT needs both `destination` and `source`, although the API model lists them as optional.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "`destination` and `source` are optional.",
+              "provider": ["S5"]
+            },
+            "observed": {
+              "statement": "A PUT without either failed with 10040.",
+              "tests": ["T4"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "The model allows omission and the API refuses it."
+            }
+          ]
+        },
+        {
+          "behaviour": "The destination R2 access key needs read and write permission.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "The destination R2 access key needs read and write permission.",
+              "provider": ["S13"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+      "clientFunction": "getSippy",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "field": "jurisdiction",
+          "in": "header"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.source.provider",
+          "field": "source.provider"
+        },
+        {
+          "path": "result.source.bucket",
+          "field": "source.bucket"
+        },
+        {
+          "path": "result.source.region",
+          "field": "source.region"
+        },
+        {
+          "path": "result.source.bucketUrl",
+          "field": "source.bucketUrl"
+        },
+        {
+          "path": "result.source.container",
+          "field": "source.container"
+        },
+        {
+          "path": "result.destination.provider",
+          "field": "destination.provider"
+        },
+        {
+          "path": "result.destination.account",
+          "field": "destination.account"
+        },
+        {
+          "path": "result.destination.bucket",
+          "field": "destination.bucket"
+        },
+        {
+          "path": "result.destination.accessKeyId",
+          "field": "destination.accessKeyId"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10006",
+          "kind": "not found",
+          "message": "The specified bucket does not exist."
+        },
+        "claims": {
+          "bucket": {
+            "statement": "The call failed with 404 and code 10006 for a missing bucket.",
+            "tests": ["T6"]
+          }
+        }
+      },
+      "permission": "Workers R2 Storage Read or Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Read grants read access to R2.",
+          "provider": ["S15"]
+        }
+      }
+    },
+    {
+      "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+      "clientFunction": "putSippy",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "field": "jurisdiction",
+          "in": "header"
+        },
+        {
+          "path": "source.provider",
+          "field": "source.provider"
+        },
+        {
+          "path": "source.bucket",
+          "field": "source.bucket"
+        },
+        {
+          "path": "source.region",
+          "field": "source.region"
+        },
+        {
+          "path": "source.bucketUrl",
+          "field": "source.bucketUrl"
+        },
+        {
+          "path": "source.accessKeyId",
+          "field": "source.accessKeyId"
+        },
+        {
+          "path": "source.secretAccessKey",
+          "field": "source.secretAccessKey"
+        },
+        {
+          "path": "source.accountName",
+          "field": "source.accountName"
+        },
+        {
+          "path": "source.container",
+          "field": "source.container"
+        },
+        {
+          "path": "source.accountKey",
+          "field": "source.accountKey"
+        },
+        {
+          "path": "source.sasToken",
+          "field": "source.sasToken"
+        },
+        {
+          "path": "source.clientEmail",
+          "field": "source.clientEmail"
+        },
+        {
+          "path": "source.privateKey",
+          "field": "source.privateKey"
+        },
+        {
+          "path": "destination.provider",
+          "field": "destination.provider"
+        },
+        {
+          "path": "destination.accessKeyId",
+          "field": "destination.accessKeyId"
+        },
+        {
+          "path": "destination.secretAccessKey",
+          "field": "destination.secretAccessKey"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.source.provider",
+          "field": "source.provider"
+        },
+        {
+          "path": "result.source.bucket",
+          "field": "source.bucket"
+        },
+        {
+          "path": "result.source.region",
+          "field": "source.region"
+        },
+        {
+          "path": "result.source.bucketUrl",
+          "field": "source.bucketUrl"
+        },
+        {
+          "path": "result.source.container",
+          "field": "source.container"
+        },
+        {
+          "path": "result.destination.provider",
+          "field": "destination.provider"
+        },
+        {
+          "path": "result.destination.account",
+          "field": "destination.account"
+        },
+        {
+          "path": "result.destination.bucket",
+          "field": "destination.bucket"
+        },
+        {
+          "path": "result.destination.accessKeyId",
+          "field": "destination.accessKeyId"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10006",
+          "kind": "not found",
+          "message": "The specified bucket does not exist."
+        },
+        "claims": {
+          "bucket": {
+            "statement": "A PUT with valid source credentials failed with 404 and code 10006 for a missing bucket.",
+            "tests": ["T6"]
+          }
+        }
+      },
+      "onOmittedFields": "removed",
+      "claims": {
+        "replace": {
+          "statement": "PUT replaces the whole configuration: changing the source from AWS to an S3-compatible URL removed `bucket` and `region`.",
+          "tests": ["T3"]
+        },
+        "permission": {
+          "statement": "Workers R2 Storage Write grants write access to R2.",
+          "provider": ["S15"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "PUT checks the source credentials before the bucket. With a made-up source, a PUT to a missing bucket fails with 10063.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "PUT checks the source credentials before the bucket. With a made-up source, a PUT to a missing bucket fails with 10063.",
+              "tests": ["T6"]
+            }
+          }
+        }
+      ],
+      "permission": "Workers R2 Storage Write"
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+      "clientFunction": "deleteSippy",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "field": "jurisdiction",
+          "in": "header"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10006",
+          "kind": "not found",
+          "message": "The specified bucket does not exist."
+        },
+        "claims": {
+          "bucket": {
+            "statement": "The call failed with 404 and code 10006 for a missing bucket.",
+            "tests": ["T6"]
+          }
+        }
+      },
+      "permission": "Auto Rag Write Run Engine or Workers R2 Storage Write on the account."
+    }
+  ],
+  "errors": [
+    {
+      "code": "10006",
+      "kind": "not found",
+      "message": "The specified bucket does not exist.",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Each call failed this way for a missing bucket.",
+          "tests": ["T6"]
+        }
+      }
+    },
+    {
+      "code": "10040",
+      "kind": "invalid input",
+      "message": "The JSON you provided was not well formed.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"],
+      "claims": {
+        "observed": {
+          "statement": "A missing property, an unknown provider, an R2 source URL and both Azure credentials were refused this way.",
+          "tests": ["T4", "T10", "T5"]
+        }
+      }
+    },
+    {
+      "code": "10063",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"],
+      "claims": {
+        "observed": {
+          "statement": "A source that couldn't be read failed with `Invalid upstream credentials`, and a wrong destination key with `Invalid R2 credentials`.",
+          "tests": ["T5"]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "claims": {
+          "replaces": {
+            "statement": "PUT on a configured bucket replaced the configuration.",
+            "tests": ["T3"]
+          },
+          "same": {
+            "statement": "A second PUT of the same configuration succeeded and left it unchanged.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after PUT returned the configuration.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A GetObject of an object that the bucket lacks returns it from the source and copies it. HeadObject doesn't copy.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "A GetObject of an object that the bucket lacks returns it from the source and copies it. HeadObject doesn't copy.",
+              "provider": ["S6"],
+              "tests": ["T8"]
+            }
+          }
+        },
+        {
+          "behaviour": "An object that is deleted from the bucket is copied again on its next read while the source still has it.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "An object that is deleted from the bucket is copied again on its next read while the source still has it.",
+              "provider": ["S7"],
+              "tests": ["T8"]
+            }
+          }
+        },
+        {
+          "behaviour": "Reads through Workers, the S3 API and public buckets copy missing objects.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "The copy on read applies across Workers, the S3 API and public buckets.",
+              "provider": ["S14"]
+            },
+            "observed": {
+              "statement": "A request through the `r2.dev` URL returned an object from the source and copied it.",
+              "tests": ["T12"]
+            }
+          }
+        },
+        {
+          "behaviour": "A copied object isn't updated when the source object changes.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A copied object isn't updated when the source object changes.",
+              "provider": ["S8"]
+            },
+            "observed": {
+              "statement": "A copied object isn't updated when the source object changes.",
+              "tests": ["T11"]
+            }
+          }
+        },
+        {
+          "behaviour": "A copy keeps the object's `Content-Type`, `Cache-Control`, `Content-Disposition` and `x-amz-meta-` metadata.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Only user-defined metadata prefixed with `x-amz-meta-` is migrated, and other metadata is omitted.",
+              "provider": ["S8"]
+            },
+            "observed": {
+              "statement": "A copy from S3 kept the content type, cache control, content disposition and user metadata.",
+              "tests": ["T11"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "The copy kept HTTP metadata that the page says is omitted."
+            }
+          ]
+        },
+        {
+          "behaviour": "Listing the bucket shows only objects that were uploaded or already copied, so an empty listing doesn't mean that the source is empty.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Listing the bucket shows only objects that were uploaded or already copied, so an empty listing doesn't mean that the source is empty.",
+              "tests": ["T8"]
+            }
+          }
+        },
+        {
+          "behaviour": "An object larger than 199 MiB can need several GET requests before it is fully copied, and concurrent reads of an uncopied object can each fetch it from the source.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "An object larger than 199 MiB can need several GET requests before it is fully copied, and concurrent reads of an uncopied object can each fetch it from the source.",
+              "provider": ["S8"]
+            }
+          }
+        },
+        {
+          "behaviour": "The ETag of a copy can differ from the source object's ETag, because Sippy may upload it in parts.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "The ETag of a copy can differ from the source object's ETag, because Sippy may upload it in parts.",
+              "provider": ["S9"]
+            }
+          }
+        },
+        {
+          "behaviour": "Sippy is free, but its operations on the R2 bucket are charged, and the source provider might charge for the reads.",
+          "status": "verified",
+          "claims": {
+            "docs": {
+              "statement": "You are only charged for the operations Sippy makes to your R2 bucket. An object under 200 MiB is uploaded in one Class A operation and a larger one in several. The source bucket might incur additional charges.",
+              "provider": ["S16"]
+            }
+          }
+        },
+        {
+          "behaviour": "The source credentials must be able to read the source bucket. Cloudflare recommends limiting them to reads.",
+          "status": "verified",
+          "claims": {
+            "docs": {
+              "statement": "The credentials you enter must have permissions to read from this bucket. Cloudflare also recommends scoping your credentials to only allow reads from this bucket.",
+              "provider": ["S17"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Copied objects stay in the bucket, and other objects are no longer fetched.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Copied objects stay in the bucket, and other objects are no longer fetched.",
+              "provider": ["S3"],
+              "tests": ["T8"]
+            }
+          }
+        },
+        {
+          "behaviour": "DELETE succeeds when Sippy is already off.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "DELETE succeeds when Sippy is already off.",
+              "tests": ["T1"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "S2": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "S3": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
+        "S4": "r2_enable_sippy_s3.source.bucketUrl",
+        "S5": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy request body"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/data-migration/sippy/",
+      "locations": {
+        "S6": "How it works; R2 API interactions",
+        "S7": "R2 API interactions",
+        "S8": "R2 API interactions: GetObject",
+        "S9": "Caveats: ETags",
+        "S10": "Create credentials for storage providers: Amazon S3",
+        "S11": "Create credentials for storage providers: Google Cloud Storage",
+        "S12": "Create credentials for storage providers: Azure Blob Storage",
+        "S13": "Get started with Sippy",
+        "S14": "How it works",
+        "S17": "Get started with Sippy: source credentials"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/fundamentals/api/reference/permissions/",
+      "basis": "specification",
+      "locations": {
+        "S15": "Account permissions: Workers R2 Storage Read and Write"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/pricing/",
+      "locations": {
+        "S16": "Data migration pricing: Sippy"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/sippy/config.test.ts",
+      "name": "Sippy is off on a new bucket, and disabling it succeeds any number of times",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/sippy/config.test.ts",
+      "name": "enabling returns the configuration without secrets and without the source access key",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/sippy/config.test.ts",
+      "name": "an S3-compatible source is returned with its URL only, and a second configuration replaces the first",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/sippy/config.test.ts",
+      "name": "enabling needs every property of the source and the destination",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/sippy/config.test.ts",
+      "name": "a refused configuration leaves Sippy as it was",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/sippy/config.test.ts",
+      "name": "a missing bucket, and an eu bucket without the eu header, are not found",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/sippy/config.test.ts",
+      "name": "Sippy is off on a bucket recreated under the name of a deleted bucket that had it",
+      "verifiedAt": "2026-12-24"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/sippy/migration.test.ts",
+      "name": "a read of a missing object copies it from the source, a HEAD doesn't, and a deleted copy is copied again",
+      "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/sippy/migration.test.ts",
+      "name": "when the source key is deactivated, the read still shows Sippy enabled and reads of uncopied objects are denied",
+      "verifiedAt": "2026-12-24"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/sippy/config.test.ts",
+      "name": "an S3-compatible, GCS or Azure source needs each of its properties",
+      "verifiedAt": "2026-12-24"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/sippy/reads.test.ts",
+      "name": "a copy keeps the object's content type and user metadata, and doesn't follow later changes in the source",
+      "verifiedAt": "2026-12-24"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/sippy/reads.test.ts",
+      "name": "a read through the public development URL copies the object",
+      "verifiedAt": "2026-12-24"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/sippy/reads.test.ts",
+      "name": "a source key that can't list the source bucket is refused, and one that can list but not read is accepted and can't copy",
+      "verifiedAt": "2026-12-24"
+    }
+  }
+}

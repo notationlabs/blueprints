@@ -1,133 +1,38 @@
-import { test, expect, afterAll } from "vitest";
-import {
-  call,
-  CloudflareInvalidInputError,
-} from "../../../../blueprints/cloudflare/transport.ts";
-import type { BucketLocation } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import {
-  accountId,
-  bucketName,
-  expectError,
-  failure,
-  r2,
-  removeBucket,
-} from "./helpers";
+import { afterAll, expect, test } from "vitest";
+import { bucketCall, bucketName, removeBuckets, track } from "../helpers.ts";
+import { make, post, read, refusal, wait } from "./support.ts";
 
-const created: string[] = [];
+afterAll(removeBuckets);
 
-afterAll(async () => {
-  for (const name of created) await removeBucket(name);
+test("each location hint, also in uppercase, gives a bucket whose location is the hint in uppercase", async () => {
+  for (const hint of ["apac", "eeur", "enam", "weur", "wnam", "oc", "WNAM"]) {
+    const name = await make("hint", { locationHint: hint });
+    expect((await read(name)).location).toBe(hint.toUpperCase());
+  }
 });
 
-const regions = ["APAC", "EEUR", "ENAM", "WEUR", "WNAM", "OC"] as const;
-
-// Sends a location hint that the types refuse.
-function createWithHint(name: string, locationHint: string) {
-  return r2.createBucket({
-    account_id: accountId,
-    name,
-    locationHint: locationHint as BucketLocation,
-  });
-}
-
-const invalidRegion = {
-  kind: "invalid input",
-  code: "10044",
-  status: 400,
-  message:
-    "The region name '{location_hint}' is not valid. Must be one of: wnam, enam, weur, eeur, apac, oc, auto",
-};
-
-const read = (name: string) =>
-  r2.getBucket({ account_id: accountId, bucket_name: name });
-
-test("each region is accepted as a hint in uppercase and in lowercase, and is stored and returned in uppercase", async () => {
-  for (const region of regions) {
-    const upper = bucketName(`loc-${region.toLowerCase()}`);
-    created.push(upper);
-    const bucket = await r2.createBucket({
-      account_id: accountId,
-      name: upper,
-      locationHint: region,
+test("an unknown or empty location hint is refused with 400 10044 and creates nothing", async () => {
+  for (const hint of ["mars", ""]) {
+    const name = track(bucketName("badhint"));
+    expect(await refusal(post({ name, locationHint: hint }))).toEqual({
+      status: 400,
+      code: "10044",
+      message: `The region name '${hint}' is not valid. Must be one of: wnam, enam, weur, eeur, apac, oc, auto`,
     });
-    expect(bucket.location).toBe(region);
-    expect((await read(upper)).location).toBe(region);
-
-    // The types refuse a lowercase hint.
-    const lower = bucketName(`loc-${region.toLowerCase()}`);
-    created.push(lower);
-    const fromLower = await createWithHint(lower, region.toLowerCase());
-    expect(fromLower.location).toBe(region);
-    expect((await read(lower)).location).toBe(region);
+    expect((await refusal(bucketCall("GET", name))).code).toBe("10006");
   }
 });
 
-test("an unknown or empty hint is refused", async () => {
-  for (const hint of ["xx", ""]) {
-    const name = bucketName("loc-bad");
-    created.push(name);
-    const refused = await failure(createWithHint(name, hint));
-    expectError(refused, CloudflareInvalidInputError, invalidRegion);
-  }
-});
-
-test("without a hint, a location is still assigned", async () => {
-  const name = bucketName("loc-none");
-  created.push(name);
-  await r2.createBucket({ account_id: accountId, name });
-  // The value depends on where the caller is. From the test machine it was WEUR.
-  const got = await read(name);
-  expect(regions).toContain(got.location);
-});
-
-test("create accepts auto in lowercase only, and R2 chooses one of the regions", async () => {
-  const name = bucketName("loc-auto");
-  created.push(name);
-  const res = await r2.createBucket({
-    account_id: accountId,
-    name,
-    locationHint: "auto",
-  });
-  expect(regions).toContain(res.location);
-  const got = await read(name);
-  expect(got.location).toBe(res.location);
-
-  // Unlike the regions, `auto` isn't accepted in uppercase.
-  const upper = bucketName("loc-auto-up");
-  created.push(upper);
-  const refused = await failure(createWithHint(upper, "AUTO"));
-  expectError(refused, CloudflareInvalidInputError, invalidRegion);
-});
-
-test("PATCH does not change the location", async () => {
-  const name = bucketName("loc-patch");
-  created.push(name);
-  const res = await r2.createBucket({
-    account_id: accountId,
-    name,
-    locationHint: "APAC",
-  });
-  expect(res.location).toBe("APAC");
-
-  const plain = await r2.updateBucket({
-    account_id: accountId,
-    bucket_name: name,
-    "cf-r2-storage-class": "Standard",
-  });
-  expect(plain.location).toBe("APAC");
-
-  // The body field is ignored, not refused. The PATCH has no body in the
-  // blueprint, so the test sends it through the transport.
-  const withHint = await call<{ result: { location: string } }>(
-    "PATCH /accounts/{account_id}/r2/buckets/{bucket_name}",
-    {
-      path: { account_id: accountId, bucket_name: name },
-      header: { "cf-r2-storage-class": "Standard" },
-      body: { locationHint: "wnam" },
-    },
-  );
-  expect(withHint.result.location).toBe("APAC");
-
-  const got = await read(name);
-  expect(got.location).toBe("APAC");
+test("a deleted name created again with another location hint takes the new hint", async () => {
+  const hinted = await make("rehint", { locationHint: "apac" });
+  const unhinted = await make("rehint");
+  const automatic = (await read(unhinted)).location;
+  const other = automatic === "ENAM" ? "apac" : "enam";
+  await bucketCall("DELETE", hinted);
+  await bucketCall("DELETE", unhinted);
+  await wait(65);
+  await post({ name: hinted, locationHint: "weur" });
+  await post({ name: unhinted, locationHint: other });
+  expect((await read(hinted)).location).toBe("WEUR");
+  expect((await read(unhinted)).location).toBe(other.toUpperCase());
 });

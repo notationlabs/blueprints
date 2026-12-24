@@ -1,0 +1,1562 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/job",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "Job",
+  "title": "R2 bucket job",
+  "summary": "A background job that deletes objects under a prefix or moves a bucket's objects to another storage class.",
+  "identity": {
+    "fields": ["account_id", "bucket_name", "jurisdiction", "id"],
+    "notes": [
+      {
+        "behaviour": "A job belongs to its bucket. Another bucket does not find it, and neither does a new bucket with the same name.",
+        "status": "verified",
+        "claims": {
+          "scope": {
+            "statement": "GET of the id through another bucket failed with 10078, and after the bucket was recreated, GET failed and the list was empty.",
+            "tests": ["T5"]
+          }
+        }
+      }
+    ]
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+          "claims": {
+            "path": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+          "claims": {
+            "path": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+          "claims": {
+            "path": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "createOnly": true,
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket the job runs on.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+          "claims": {
+            "path": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S5"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+          "claims": {
+            "path": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S6"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+          "claims": {
+            "path": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S7"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "createOnly": true,
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+          ],
+          "error": {
+            "code": "10006",
+            "kind": "not found",
+            "message": "The specified bucket does not exist."
+          },
+          "claims": {
+            "refused": {
+              "statement": "A POST on a missing bucket failed with this error.",
+              "tests": ["T13"]
+            }
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
+      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "createOnly": true,
+      "claims": {
+        "addresses": {
+          "statement": "With the header, a job ran on the `eu` bucket of a name and was listed only there. Without it, calls on an `eu` bucket failed with 10006.",
+          "tests": ["T14", "T15"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "id",
+      "type": "string",
+      "role": "output",
+      "description": "Identifier of the job.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "immutable": {
+        "claims": {
+          "same": {
+            "statement": "GET returned the job under the id of its POST.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+          "claims": {
+            "path": {
+              "statement": "The call requires `job_id` in the path.",
+              "provider": ["S8"]
+            }
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "jobType",
+      "type": "enum",
+      "role": "input",
+      "description": "What the job does.",
+      "values": ["prefixDelete", "storageClassMigration"],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+          "claims": {
+            "required": {
+              "statement": "A POST without `jobType` failed with this error.",
+              "provider": ["S9"],
+              "tests": ["T4"]
+            }
+          },
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "an unknown value",
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+          ],
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          },
+          "claims": {
+            "refused": {
+              "statement": "A POST with `copy` failed with this error.",
+              "tests": ["T4"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "createOnly": true,
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    },
+    {
+      "name": "prefix",
+      "type": "string",
+      "role": "input",
+      "description": "The job deletes every object whose key starts with this. An empty string empties the bucket.",
+      "constraints": "Empty, or ending in `/`.",
+      "requiredWhen": {
+        "field": "jobType",
+        "is": ["prefixDelete"],
+        "error": {
+          "code": "10040",
+          "kind": "invalid input",
+          "message": "The JSON you provided was not well formed."
+        },
+        "claims": {
+          "required": {
+            "statement": "A `prefixDelete` job needs `prefix`.",
+            "provider": ["S10"],
+            "tests": ["T4"]
+          }
+        }
+      },
+      "acceptedWhen": {
+        "field": "jobType",
+        "is": ["prefixDelete"],
+        "claims": {
+          "only": {
+            "statement": "A migration with `prefix` failed with 10040.",
+            "tests": ["T11"]
+          }
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a non-empty value that does not end in `/`",
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+          ],
+          "error": {
+            "code": "10029",
+            "kind": "invalid input",
+            "message": "prefix must end with \"/\" or be empty"
+          },
+          "claims": {
+            "refused": {
+              "statement": "A POST with prefix `a` failed with this error and deleted nothing.",
+              "provider": ["S1"],
+              "tests": ["T1"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "createOnly": true,
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": [
+        {
+          "behaviour": "A job with a prefix deletes only the keys under it.",
+          "status": "verified",
+          "claims": {
+            "under": {
+              "statement": "A job with `a/` deleted `a/1` and `a/2` and kept `ab` and `c`.",
+              "tests": ["T1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "sourceStorageClass",
+      "type": "enum",
+      "role": "input",
+      "description": "The class that objects are migrated from.",
+      "values": ["Standard", "InfrequentAccess"],
+      "claims": {
+        "pair": {
+          "statement": "The two classes are given together and differ. Omitting both migrates from `InfrequentAccess` to `Standard`.",
+          "provider": ["S1"]
+        },
+        "refused": {
+          "statement": "A POST with equal classes, or with only one of them, failed with 10040.",
+          "tests": ["T11"]
+        },
+        "default": {
+          "statement": "A migration without classes reported `InfrequentAccess`.",
+          "tests": ["T10"]
+        }
+      },
+      "acceptedWhen": {
+        "field": "jobType",
+        "is": ["storageClassMigration"],
+        "claims": {
+          "only": {
+            "statement": "A `prefixDelete` job with this property failed with 10040.",
+            "tests": ["T11"]
+          }
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "an unknown value",
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+          ],
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          },
+          "claims": {
+            "refused": {
+              "statement": "A POST with an unknown source class failed with this error.",
+              "tests": ["T11"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "createOnly": true,
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    },
+    {
+      "name": "destinationStorageClass",
+      "type": "enum",
+      "role": "input",
+      "description": "The class that objects are migrated to.",
+      "values": ["Standard", "InfrequentAccess"],
+      "claims": {
+        "pair": {
+          "statement": "The two classes are given together and differ. Omitting both migrates from `InfrequentAccess` to `Standard`.",
+          "provider": ["S1"]
+        },
+        "refused": {
+          "statement": "A POST with equal classes, or with only one of them, failed with 10040.",
+          "tests": ["T11"]
+        },
+        "default": {
+          "statement": "A migration without classes reported `Standard`.",
+          "tests": ["T10"]
+        }
+      },
+      "acceptedWhen": {
+        "field": "jobType",
+        "is": ["storageClassMigration"],
+        "claims": {
+          "only": {
+            "statement": "A `prefixDelete` job with this property failed with 10040.",
+            "tests": ["T11"]
+          }
+        }
+      },
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "createOnly": true,
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    },
+    {
+      "name": "status",
+      "type": "enum",
+      "role": "output",
+      "description": "Where the job is in its life.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "values": ["ENQUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"],
+      "claims": {
+        "small": {
+          "statement": "Small prefix-delete jobs can finish synchronously and return `COMPLETED`.",
+          "provider": ["S1"],
+          "tests": ["T2"]
+        },
+        "large": {
+          "statement": "A job over 1500 objects was returned `ENQUEUED`.",
+          "tests": ["T12"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "startTime",
+      "type": "string",
+      "role": "output",
+      "description": "When the job was created.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    },
+    {
+      "name": "endTime",
+      "type": "string",
+      "role": "output",
+      "description": "When the job finished.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "claims": {
+        "absent": {
+          "statement": "Absent while the job is `ENQUEUED` or `RUNNING`.",
+          "provider": ["S11"],
+          "tests": ["T12"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "deletedObjects",
+      "type": "integer",
+      "role": "output",
+      "description": "Objects the prefix-delete job has deleted.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "claims": {
+        "count": {
+          "statement": "A finished job reported the number of objects it deleted, and did not count locked ones.",
+          "tests": ["T1", "T12", "T9"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "isBucketClear",
+      "type": "boolean",
+      "role": "output",
+      "description": "Whether the job was created to empty the whole bucket.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "claims": {
+        "created": {
+          "statement": "True for an empty prefix and false for another.",
+          "provider": ["S12"],
+          "tests": ["T2", "T1"]
+        },
+        "notResult": {
+          "statement": "It was true also when a locked object remained.",
+          "tests": ["T9"]
+        },
+        "old": {
+          "statement": "The property can be absent on jobs created before empty bucket jobs were tracked.",
+          "provider": ["S12"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "migratedObjects",
+      "type": "integer",
+      "role": "output",
+      "description": "Object versions migrated.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    },
+    {
+      "name": "migratedBytes",
+      "type": "integer",
+      "role": "output",
+      "description": "Payload bytes migrated.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": [],
+      "claims": {
+        "present": {
+          "statement": "Present for Metadata Worker jobs.",
+          "provider": ["S25"]
+        }
+      }
+    },
+    {
+      "name": "migratedMetadataBytes",
+      "type": "integer",
+      "role": "output",
+      "description": "Metadata bytes migrated.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": [],
+      "claims": {
+        "present": {
+          "statement": "Present for Metadata Worker jobs.",
+          "provider": ["S26"]
+        }
+      }
+    },
+    {
+      "name": "skippedObjects",
+      "type": "integer",
+      "role": "output",
+      "description": "Object versions skipped.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    },
+    {
+      "name": "skippedBytes",
+      "type": "integer",
+      "role": "output",
+      "description": "Payload bytes skipped.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    },
+    {
+      "name": "failedObjects",
+      "type": "integer",
+      "role": "output",
+      "description": "Object versions that failed to migrate.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    },
+    {
+      "name": "failedBytes",
+      "type": "integer",
+      "role": "output",
+      "description": "Payload bytes that failed to migrate.",
+      "returnedBy": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+      "clientFunction": "listJobs",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "field": "jurisdiction",
+          "in": "header"
+        },
+        {
+          "path": "jobType",
+          "type": "enum",
+          "in": "query",
+          "values": ["prefixDelete", "storageClassMigration"]
+        },
+        {
+          "path": "status",
+          "type": "enum",
+          "in": "query",
+          "values": ["ENQUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"]
+        },
+        {
+          "path": "maxKeys",
+          "type": "integer",
+          "in": "query",
+          "text": "From 0 to 1000 in the API model. 1001 was also accepted."
+        },
+        {
+          "path": "continuationToken",
+          "type": "string",
+          "in": "query"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.jobs",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.jobs[].id",
+          "field": "id"
+        },
+        {
+          "path": "result.jobs[].jobType",
+          "field": "jobType"
+        },
+        {
+          "path": "result.jobs[].status",
+          "field": "status"
+        },
+        {
+          "path": "result.jobs[].startTime",
+          "field": "startTime"
+        },
+        {
+          "path": "result.jobs[].endTime",
+          "field": "endTime"
+        },
+        {
+          "path": "result.jobs[].prefixDelete",
+          "type": "object",
+          "omittedFromResponseWhen": "The job is a migration."
+        },
+        {
+          "path": "result.jobs[].prefixDelete.prefix",
+          "field": "prefix"
+        },
+        {
+          "path": "result.jobs[].prefixDelete.deletedObjects",
+          "field": "deletedObjects"
+        },
+        {
+          "path": "result.jobs[].prefixDelete.isBucketClear",
+          "field": "isBucketClear"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration",
+          "type": "object",
+          "omittedFromResponseWhen": "The job is a prefix delete."
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.sourceStorageClass",
+          "field": "sourceStorageClass"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.destinationStorageClass",
+          "field": "destinationStorageClass"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.migratedObjects",
+          "field": "migratedObjects"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.migratedBytes",
+          "field": "migratedBytes"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.migratedMetadataBytes",
+          "field": "migratedMetadataBytes"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.skippedObjects",
+          "field": "skippedObjects"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.skippedBytes",
+          "field": "skippedBytes"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.failedObjects",
+          "field": "failedObjects"
+        },
+        {
+          "path": "result.jobs[].storageClassMigration.failedBytes",
+          "field": "failedBytes"
+        },
+        {
+          "path": "result.nextContinuationToken",
+          "type": "string",
+          "omittedFromResponseWhen": "No more pages."
+        }
+      ],
+      "permission": "Workers R2 Storage Read",
+      "pageParameter": "continuationToken",
+      "claims": {
+        "lists": {
+          "statement": "Lists the jobs of every type unless `jobType` is given.",
+          "provider": ["S13"],
+          "tests": ["T3"]
+        },
+        "status": {
+          "statement": "`jobType` is required when `status` is given.",
+          "provider": ["S14"],
+          "tests": ["T3"]
+        },
+        "order": {
+          "statement": "Jobs were listed oldest first, and `maxKeys=0` returned none.",
+          "tests": ["T3"]
+        }
+      }
+    },
+    {
+      "name": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+      "clientFunction": "createJob",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "field": "jurisdiction",
+          "in": "header"
+        },
+        {
+          "path": "cf-r2-data-catalog-check",
+          "type": "string",
+          "in": "header",
+          "text": "For a prefix-delete job, refuses emptying a bucket that has a data catalog."
+        },
+        {
+          "path": "jobType",
+          "field": "jobType"
+        },
+        {
+          "path": "prefix",
+          "field": "prefix"
+        },
+        {
+          "path": "sourceStorageClass",
+          "field": "sourceStorageClass"
+        },
+        {
+          "path": "destinationStorageClass",
+          "field": "destinationStorageClass"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.jobType",
+          "field": "jobType"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.startTime",
+          "field": "startTime"
+        },
+        {
+          "path": "result.endTime",
+          "field": "endTime"
+        },
+        {
+          "path": "result.prefixDelete",
+          "type": "object",
+          "omittedFromResponseWhen": "The job is a migration."
+        },
+        {
+          "path": "result.prefixDelete.prefix",
+          "field": "prefix"
+        },
+        {
+          "path": "result.prefixDelete.deletedObjects",
+          "field": "deletedObjects"
+        },
+        {
+          "path": "result.prefixDelete.isBucketClear",
+          "field": "isBucketClear"
+        },
+        {
+          "path": "result.storageClassMigration",
+          "type": "object",
+          "omittedFromResponseWhen": "The job is a prefix delete."
+        },
+        {
+          "path": "result.storageClassMigration.sourceStorageClass",
+          "field": "sourceStorageClass"
+        },
+        {
+          "path": "result.storageClassMigration.destinationStorageClass",
+          "field": "destinationStorageClass"
+        },
+        {
+          "path": "result.storageClassMigration.migratedObjects",
+          "field": "migratedObjects"
+        },
+        {
+          "path": "result.storageClassMigration.migratedBytes",
+          "field": "migratedBytes"
+        },
+        {
+          "path": "result.storageClassMigration.migratedMetadataBytes",
+          "field": "migratedMetadataBytes"
+        },
+        {
+          "path": "result.storageClassMigration.skippedObjects",
+          "field": "skippedObjects"
+        },
+        {
+          "path": "result.storageClassMigration.skippedBytes",
+          "field": "skippedBytes"
+        },
+        {
+          "path": "result.storageClassMigration.failedObjects",
+          "field": "failedObjects"
+        },
+        {
+          "path": "result.storageClassMigration.failedBytes",
+          "field": "failedBytes"
+        }
+      ],
+      "permission": "Workers R2 Storage Write or Auto Rag Write Run Engine. A prefix delete needs permission to delete objects, and a migration permission to write to the bucket.",
+      "claims": {
+        "alias": {
+          "statement": "`DELETE .../objects?prefix=` is a deprecated alias that creates the same prefix-delete job.",
+          "provider": ["S15"]
+        },
+        "creates": {
+          "statement": "Each request creates a distinct job.",
+          "provider": ["S1"],
+          "tests": ["T3"]
+        },
+        "strict": {
+          "statement": "An unknown body property was refused.",
+          "provider": ["S16"],
+          "tests": ["T4"]
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+      "clientFunction": "getJob",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "field": "jurisdiction",
+          "in": "header"
+        },
+        {
+          "path": "job_id",
+          "field": "id",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.jobType",
+          "field": "jobType"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.startTime",
+          "field": "startTime"
+        },
+        {
+          "path": "result.endTime",
+          "field": "endTime"
+        },
+        {
+          "path": "result.prefixDelete",
+          "type": "object",
+          "omittedFromResponseWhen": "The job is a migration."
+        },
+        {
+          "path": "result.prefixDelete.prefix",
+          "field": "prefix"
+        },
+        {
+          "path": "result.prefixDelete.deletedObjects",
+          "field": "deletedObjects"
+        },
+        {
+          "path": "result.prefixDelete.isBucketClear",
+          "field": "isBucketClear"
+        },
+        {
+          "path": "result.storageClassMigration",
+          "type": "object",
+          "omittedFromResponseWhen": "The job is a prefix delete."
+        },
+        {
+          "path": "result.storageClassMigration.sourceStorageClass",
+          "field": "sourceStorageClass"
+        },
+        {
+          "path": "result.storageClassMigration.destinationStorageClass",
+          "field": "destinationStorageClass"
+        },
+        {
+          "path": "result.storageClassMigration.migratedObjects",
+          "field": "migratedObjects"
+        },
+        {
+          "path": "result.storageClassMigration.migratedBytes",
+          "field": "migratedBytes"
+        },
+        {
+          "path": "result.storageClassMigration.migratedMetadataBytes",
+          "field": "migratedMetadataBytes"
+        },
+        {
+          "path": "result.storageClassMigration.skippedObjects",
+          "field": "skippedObjects"
+        },
+        {
+          "path": "result.storageClassMigration.skippedBytes",
+          "field": "skippedBytes"
+        },
+        {
+          "path": "result.storageClassMigration.failedObjects",
+          "field": "failedObjects"
+        },
+        {
+          "path": "result.storageClassMigration.failedBytes",
+          "field": "failedBytes"
+        }
+      ],
+      "permission": "Workers R2 Storage Read",
+      "claims": {
+        "reads": {
+          "statement": "Returns a job of either type.",
+          "provider": ["S17"],
+          "tests": ["T2", "T10"]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+          ],
+          "poll": {
+            "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}",
+            "field": "status",
+            "succeedsWhen": ["COMPLETED"],
+            "failsWhen": ["FAILED", "CANCELLED"],
+            "claims": {
+              "poll": {
+                "statement": "Poll GET until the status is `COMPLETED`, `FAILED` or `CANCELLED`.",
+                "provider": ["S17"],
+                "tests": ["T10"]
+              }
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A job can be neither changed nor removed through this API.",
+          "status": "verified",
+          "claims": {
+            "model": {
+              "statement": "The jobs routes have only list, create and get.",
+              "provider": ["S18"]
+            }
+          }
+        },
+        {
+          "behaviour": "Objects uploaded after a job starts are not affected by it.",
+          "status": "verified",
+          "claims": {
+            "later": {
+              "statement": "An object uploaded while an emptying job was waiting survived it.",
+              "provider": ["S1"],
+              "tests": ["T12"]
+            }
+          }
+        },
+        {
+          "behaviour": "Before emptying a bucket, stop writes and abort multipart uploads. The documentation says a synchronously completed job leaves uploads in place, but it aborted them.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A synchronously completed job does not abort active multipart uploads.",
+              "provider": ["S1", "S19"]
+            },
+            "observed": {
+              "statement": "After jobs that completed synchronously, with an empty prefix and with `d/`, the uploads under the prefix no longer existed.",
+              "tests": ["T6"]
+            },
+            "writes": {
+              "statement": "While an emptying job is in progress, do not write objects or start multipart uploads.",
+              "provider": ["S1", "S19"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "The uploads were gone after a job that was COMPLETED in the POST answer."
+            }
+          ]
+        },
+        {
+          "behaviour": "Lock rules do not refuse a job. An emptying job reports `COMPLETED` while locked objects remain, so list the bucket before deleting it.",
+          "status": "verified",
+          "claims": {
+            "locked": {
+              "statement": "With an enabled Indefinite rule, emptying deleted the unlocked object, kept the locked one and reported `COMPLETED` and `isBucketClear: true`.",
+              "tests": ["T9"]
+            },
+            "documented": {
+              "statement": "A bucket with lock rules cannot be emptied until the rules are removed.",
+              "provider": ["S20"]
+            }
+          }
+        },
+        {
+          "behaviour": "More jobs are accepted while one is active. The number of active prefix-delete jobs per bucket is limited, to at least 11.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A request over the limit is rejected with HTTP 429.",
+              "provider": ["S1"]
+            },
+            "observed": {
+              "statement": "Ten more prefix-delete jobs were accepted while one was active.",
+              "tests": ["T12"]
+            }
+          }
+        },
+        {
+          "behaviour": "A bucket can be deleted while jobs are still waiting, once it is empty.",
+          "status": "verified",
+          "claims": {
+            "deleted": {
+              "statement": "After the first job emptied the bucket, the bucket was deleted while other jobs were `ENQUEUED`.",
+              "tests": ["T12"]
+            },
+            "wait": {
+              "statement": "Wait for an emptying job to complete successfully before deleting the bucket.",
+              "provider": ["S19"]
+            }
+          }
+        },
+        {
+          "behaviour": "A job over the limit of active prefix-delete jobs is rejected with 429; its code and the limit are unknown.",
+          "status": "unverified",
+          "testBlockedBy": "would-exhaust-shared-rate-limit",
+          "testBlockReason": "The limit is at least 11, and finding it takes many more requests on a shared account."
+        },
+        {
+          "behaviour": "A job may end `FAILED` or `CANCELLED`.",
+          "status": "unverified",
+          "testBlockedBy": "provider-error-not-reproducible",
+          "testBlockReason": "No request made a job fail, and the API has no call to cancel one."
+        },
+        {
+          "behaviour": "Objects that a job deletes cannot be recovered.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Objects removed by emptying a bucket cannot be recovered.",
+              "provider": ["S22"]
+            }
+          }
+        },
+        {
+          "behaviour": "A storage class migration can be billed. Moving objects out of InfrequentAccess is likely to incur the retrieval fee, and the 30 day minimum charge for younger objects.",
+          "status": "assumed",
+          "claims": {
+            "retrieval": {
+              "statement": "Data retrieval fees apply when InfrequentAccess objects are read or copied.",
+              "provider": ["S23"]
+            },
+            "minimum": {
+              "statement": "An InfrequentAccess object is charged for 30 days even if it is moved or replaced sooner.",
+              "provider": ["S24"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "10006",
+      "kind": "not found",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}"
+      ],
+      "claims": {
+        "response": {
+          "statement": "The calls on a missing bucket failed with this error.",
+          "tests": ["T13"]
+        }
+      },
+      "missingFromApiModel": true,
+      "message": "The specified bucket does not exist."
+    },
+    {
+      "code": "10040",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"],
+      "claims": {
+        "response": {
+          "statement": "A body with a missing, unknown or conflicting property failed with this error.",
+          "tests": ["T4", "T11"]
+        }
+      },
+      "missingFromApiModel": true,
+      "message": "The JSON you provided was not well formed."
+    },
+    {
+      "code": "10029",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs",
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"
+      ],
+      "claims": {
+        "response": {
+          "statement": "A bad prefix, and a bad `status` or `jobType` filter, failed with this code, each with its own message.",
+          "tests": ["T1", "T3"]
+        }
+      },
+      "missingFromApiModel": true
+    },
+    {
+      "code": "10023",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"],
+      "claims": {
+        "response": {
+          "statement": "A bad continuation token failed with this error.",
+          "tests": ["T3"]
+        }
+      },
+      "missingFromApiModel": true,
+      "message": "Continuation token is not valid."
+    },
+    {
+      "code": "10078",
+      "kind": "not found",
+      "status": 400,
+      "calls": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}"
+      ],
+      "claims": {
+        "response": {
+          "statement": "GET of an unknown job id failed with this error.",
+          "tests": ["T5"]
+        }
+      },
+      "missingFromApiModel": true,
+      "message": "Invalid Bucket Job Configuration: Job not found with id '{job_id}'"
+    },
+    {
+      "code": "10078",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}"
+      ],
+      "claims": {
+        "response": {
+          "statement": "GET of an id that is not a job id failed with this error.",
+          "tests": ["T5"]
+        }
+      },
+      "missingFromApiModel": true,
+      "message": "Invalid Bucket Job Configuration: Invalid job id '{job_id}'"
+    },
+    {
+      "code": "10078",
+      "kind": "refused",
+      "status": 400,
+      "calls": ["POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"],
+      "claims": {
+        "response": {
+          "statement": "A second migration while one was active failed with this error.",
+          "tests": ["T10"]
+        }
+      },
+      "missingFromApiModel": true,
+      "message": "Invalid Bucket Job Configuration: A storage class migration job is already active for this bucket",
+      "reason": "A migration is already active for the bucket."
+    },
+    {
+      "code": "10083",
+      "kind": "refused",
+      "status": 409,
+      "calls": ["POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"],
+      "claims": {
+        "response": {
+          "statement": "Emptying a bucket with a notification rule failed with this error.",
+          "provider": ["S1", "S19"],
+          "tests": ["T7"]
+        }
+      },
+      "missingFromApiModel": true,
+      "message": "Remove all event notification rules from bucket ({bucket_name}) before emptying it (account {account_id}).",
+      "reason": "The bucket has notification rules and the job would empty it (`prefix: \"\"`). A job with a prefix runs.",
+      "notes": [
+        {
+          "behaviour": "To empty a bucket and keep its notification rules, delete the objects in batches.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "With event notifications configured the background delete job fails. To keep the rules, delete the objects in batches instead.",
+              "provider": ["S19"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "10081",
+      "kind": "refused",
+      "status": 409,
+      "calls": ["POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs"],
+      "claims": {
+        "response": {
+          "statement": "Emptying a bucket with a data catalog, with the check header, failed with this error.",
+          "provider": ["S1"],
+          "tests": ["T8"]
+        }
+      },
+      "missingFromApiModel": true,
+      "message": "Data Catalog is enabled for this bucket. This operation could leave your bucket's Data Catalog in an invalid state.",
+      "reason": "The bucket has a data catalog, the check header was sent and the job would empty it (`prefix: \"\"`). A job with a prefix runs."
+    }
+  ],
+  "limits": [
+    {
+      "scope": "call",
+      "measure": "Jobs in one list page",
+      "max": "1000",
+      "claims": {
+        "documented": {
+          "statement": "`maxKeys` is at most 1000.",
+          "provider": ["S21"]
+        },
+        "observed": {
+          "statement": "A list with `maxKeys=1001` was accepted.",
+          "tests": ["T3"]
+        }
+      },
+      "conflicts": [
+        {
+          "between": ["documented", "observed"],
+          "reason": "A value above the maximum was not refused."
+        }
+      ]
+    },
+    {
+      "scope": "resource",
+      "measure": "Active prefix-delete jobs per bucket",
+      "max": "Not published; at least 11",
+      "claims": {
+        "documented": {
+          "statement": "The number is limited per bucket. A request rejected for it can be retried after an existing job finishes.",
+          "provider": ["S1"]
+        },
+        "observed": {
+          "statement": "11 were active at once.",
+          "tests": ["T12"]
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "create bucket job, description",
+        "S2": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs, account_id",
+        "S3": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs, account_id",
+        "S4": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}, account_id",
+        "S5": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs, bucket_name",
+        "S6": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/jobs, bucket_name",
+        "S7": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}, bucket_name",
+        "S8": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}, job_id",
+        "S9": "create bucket job, required",
+        "S10": "r2_create_prefix_delete_job_request, required",
+        "S11": "r2_prefix_delete_job, endTime",
+        "S12": "r2_prefix_delete_job, isBucketClear",
+        "S13": "list bucket jobs, description",
+        "S14": "list bucket jobs, status",
+        "S15": "delete objects, prefix query parameter",
+        "S16": "r2_create_prefix_delete_job_request, additionalProperties",
+        "S17": "get bucket job, description",
+        "S18": "jobs paths",
+        "S21": "list bucket jobs, maxKeys",
+        "S25": "r2_storage_class_migration_job, migratedBytes",
+        "S26": "r2_storage_class_migration_job, migratedMetadataBytes"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/delete-buckets/",
+      "basis": "specification",
+      "locations": {
+        "S19": "Background delete job",
+        "S20": "Behavior",
+        "S22": "Empty a bucket"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/pricing/",
+      "basis": "specification",
+      "locations": {
+        "S23": "Data retrieval",
+        "S24": "Minimum storage duration"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/job/prefix.test.ts",
+      "name": "a prefixDelete job removes only the keys under a prefix that ends in a slash, and another prefix is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/job/prefix.test.ts",
+      "name": "a small job with an empty prefix is COMPLETED in the POST answer, empties the bucket and lets it be deleted",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/job/prefix.test.ts",
+      "name": "a repeated POST makes a second job, the list filters and pages the jobs, and status needs jobType",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/job/prefix.test.ts",
+      "name": "a POST with a missing or unknown jobType, no prefix, no body or an unknown property is refused with 400 10040 and makes no job",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/job/prefix.test.ts",
+      "name": "an unknown, malformed or other bucket's job id is refused with 400 10078, and a recreated bucket has no jobs",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/job/multipart.test.ts",
+      "name": "a job that is COMPLETED in the POST answer aborts the incomplete multipart uploads under its prefix",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/job/guards.test.ts",
+      "name": "with a notification rule, emptying the bucket is refused with 409 10083, and a job with a prefix runs",
+      "verifiedAt": "2026-12-24"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/job/guards.test.ts",
+      "name": "with a data catalog and the cf-r2-data-catalog-check header, emptying is refused with 409 10081, and without the header it runs",
+      "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/job/guards.test.ts",
+      "name": "lock rules don't refuse a job: emptying is COMPLETED, deletes the unlocked object and keeps the locked one",
+      "verifiedAt": "2026-12-24"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/job/migration.test.ts",
+      "name": "a migration without classes moves InfrequentAccess objects to Standard, keeps the bucket's default, and refuses a second one while active",
+      "verifiedAt": "2026-12-24"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/job/migration.test.ts",
+      "name": "a migration with equal classes, one class, an unknown class or a prefix, and a prefixDelete with a class, are refused with 400 10040",
+      "verifiedAt": "2026-12-24"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/job/active.test.ts",
+      "name": "a job over 1500 objects is ENQUEUED, later uploads survive it, and more jobs are accepted while it is active",
+      "verifiedAt": "2026-12-24"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/bucket/missing-parent.test.ts",
+      "name": "on a bucket that was never created or is deleted, child calls fail with 404 10006, notification calls with 400 10085, and catalog calls with 404 40401 or 40406",
+      "verifiedAt": "2026-12-24"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/bucket/children-jurisdiction.test.ts",
+      "name": "with the eu header, child calls change only the eu bucket of a name, and a catalog is enabled on the default one",
+      "verifiedAt": "2026-12-24"
+    },
+    "T15": {
+      "path": "tests/cloudflare/r2/bucket/children-jurisdiction.test.ts",
+      "name": "without the eu header, child calls don't find an eu bucket, and the catalog calls don't find it at all",
+      "verifiedAt": "2026-12-24"
+    }
+  }
+}
