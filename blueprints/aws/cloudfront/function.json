@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/function",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "Function",
@@ -11,65 +11,54 @@
     "fields": ["Name"],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/create-existing.test.ts",
-            "name": "CreateFunction accepts the Name of a deleted function at once",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "atOnce": {
+          "statement": "CreateFunction accepted the Name of a deleted function at once.",
+          "tests": ["T1"]
+        }
       }
     },
     "notes": [
       {
         "behaviour": "A function has two copies, DEVELOPMENT and LIVE. CreateFunction and UpdateFunction change only the DEVELOPMENT copy, and PublishFunction copies it to LIVE, which is the copy that distributions run. The LIVE copy doesn't exist until the first publish: reads of it are refused with NoSuchFunctionExists. The fields of this blueprint describe the DEVELOPMENT copy, which the reads answer when they're sent no Stage.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/stages.test.ts",
-              "name": "CreateFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an ETag and a Location; DescribeFunction and GetFunction answer that copy without a Stage, and refuse Stage LIVE with NoSuchFunctionExists until the function is published",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/function/stages.test.ts",
-              "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/function/stages.test.ts",
-              "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "unpublished": {
+            "statement": "CreateFunction answered the DEVELOPMENT copy with Status UNPUBLISHED, and reads of Stage LIVE were refused with NoSuchFunctionExists until the function was published.",
+            "tests": ["T2"]
+          },
+          "publish": {
+            "statement": "PublishFunction copied the DEVELOPMENT copy's config and code to the LIVE copy.",
+            "tests": ["T3"]
+          },
+          "update": {
+            "statement": "UpdateFunction changed only the DEVELOPMENT copy, and the LIVE copy kept the published config and code until the next publish.",
+            "tests": ["T4"]
+          }
         }
       },
       {
         "behaviour": "A function's Name is unique in the account.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/create-existing.test.ts",
-              "name": "CreateFunction with the name of an existing function is refused with FunctionAlreadyExists 409, whether or not the request matches the function, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "unique": {
+            "statement": "CreateFunction with the name of an existing function was refused with FunctionAlreadyExists.",
+            "tests": ["T5"]
+          }
         }
       },
       {
         "behaviour": "CloudFront functions are global. A client configured for eu-west-2 reads the same function and ETag as the client configured for us-east-1 that created it.",
         "status": "verified",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/global.test.ts",
-              "name": "DescribeFunction from eu-west-2 reads the function created from us-east-1",
-              "verifiedAt": "2026-12-15"
-            }
-          ]
+        "claims": {
+          "endpoint": {
+            "statement": "The CloudFront API has a single global endpoint, in us-east-1.",
+            "provider": ["S1"]
+          },
+          "otherRegion": {
+            "statement": "DescribeFunction from eu-west-2 read the function created from us-east-1.",
+            "tests": ["T6"]
+          }
         }
       }
     ]
@@ -95,50 +84,65 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/name.test.ts",
-                "name": "CreateFunction without Name is refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateFunction without Name was refused with MalformedXML that the member must not be null.",
+              "tests": ["T7"]
+            }
           }
         },
         {
           "call": "DescribeFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required in DescribeFunction.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "GetFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required in GetFunction.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "UpdateFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required in UpdateFunction.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "PublishFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required in PublishFunction.",
+              "provider": ["S5"]
+            }
           }
         },
         {
           "call": "TestFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required in TestFunction.",
+              "provider": ["S6"]
+            }
           }
         },
         {
           "call": "DeleteFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required in DeleteFunction.",
+              "provider": ["S7"]
+            }
           }
         }
       ],
@@ -146,14 +150,11 @@
         {
           "valueOrPattern": "an empty string, more than 64 characters, or characters other than a-z, A-Z, 0-9, - and _",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/name.test.ts",
-                  "name": "CreateFunction refuses a Name of 65 characters, an empty Name, or a Name with another character, with MalformedXML",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "createRefuses": {
+                "statement": "CreateFunction refused each such Name with MalformedXML.",
+                "tests": ["T9"]
+              }
             }
           },
           "error": {
@@ -161,19 +162,15 @@
             "kind": "invalid input",
             "message": "{count} validation error{s} detected: Value '{value}' at 'name' failed to satisfy constraint: {constraints}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/name.test.ts",
-                "name": "a Name of 64 characters of letters, digits, - and _ is accepted",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/name.test.ts",
-                "name": "CreateFunction refuses a Name of 65 characters, an empty Name, or a Name with another character, with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "accepted": {
+              "statement": "A Name of 64 characters of letters, digits, - and _ was accepted.",
+              "tests": ["T8"]
+            },
+            "refused": {
+              "statement": "CreateFunction refused a Name of 65 characters, an empty Name and a Name with another character with MalformedXML.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -191,8 +188,11 @@
           "behaviour": "UpdateFunction takes the Name only to find the function, and has no member that renames it.",
           "appliesTo": "createOnly",
           "status": "verified",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "noRename": {
+              "statement": "UpdateFunction takes Name to select the function and has no member that gives it a new name.",
+              "provider": ["S8"]
+            }
           }
         }
       ]
@@ -204,14 +204,11 @@
       "role": "output",
       "immutable": {
         "note": "The test reads the ARN after CreateFunction, UpdateFunction and PublishFunction. The ARN is built from the account and the Name, which can't change.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/stages.test.ts",
-              "name": "the DEVELOPMENT copy's Arn and CreatedTime stay the same through UpdateFunction and PublishFunction, and its LastModifiedTime in a read is a few milliseconds later than in the answer of the call that changed it",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "The DEVELOPMENT copy's ARN stayed the same through UpdateFunction and PublishFunction.",
+            "tests": ["T10"]
+          }
         }
       },
       "returnedBy": [
@@ -225,19 +222,15 @@
         {
           "behaviour": "The ARN is `arn:aws:cloudfront::{account}:function/{Name}`, and the LIVE copy has the DEVELOPMENT copy's ARN.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "CreateFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an ETag and a Location; DescribeFunction and GetFunction answer that copy without a Stage, and refuse Stage LIVE with NoSuchFunctionExists until the function is published",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "development": {
+              "statement": "CreateFunction answered the DEVELOPMENT copy, and reads without a Stage answered it.",
+              "tests": ["T2"]
+            },
+            "live": {
+              "statement": "After PublishFunction, the LIVE copy was answered for the same function.",
+              "tests": ["T3"]
+            }
           }
         }
       ]
@@ -261,14 +254,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'functionConfig.comment' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/config.test.ts",
-                    "name": "CreateFunction and UpdateFunction without FunctionConfig, its Comment or its Runtime are refused with MalformedXML that the member must not be null",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateFunction without Comment was refused with MalformedXML that the member must not be null.",
+                  "tests": ["T11"]
+                }
               }
             },
             {
@@ -278,14 +268,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'functionConfig.comment' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/config.test.ts",
-                    "name": "CreateFunction and UpdateFunction without FunctionConfig, its Comment or its Runtime are refused with MalformedXML that the member must not be null",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateFunction without Comment was refused with MalformedXML that the member must not be null.",
+                  "tests": ["T11"]
+                }
               }
             }
           ],
@@ -293,14 +280,11 @@
             {
               "valueOrPattern": "more than 128 characters",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/function/config.test.ts",
-                      "name": "a Comment of 128 characters is accepted, and 129 is refused by CreateFunction and UpdateFunction with InvalidArgument",
-                      "verifiedAt": "2026-12-13"
-                    }
-                  ]
+                "claims": {
+                  "bothRefused": {
+                    "statement": "CreateFunction and UpdateFunction each refused a comment of 129 characters.",
+                    "tests": ["T12"]
+                  }
                 }
               },
               "error": {
@@ -308,14 +292,11 @@
                 "kind": "invalid input",
                 "message": "The parameter Comment is too big."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/config.test.ts",
-                    "name": "a Comment of 128 characters is accepted, and 129 is refused by CreateFunction and UpdateFunction with InvalidArgument",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "long": {
+                  "statement": "A comment of 128 characters was accepted and one of 129 was refused with InvalidArgument.",
+                  "tests": ["T12"]
+                }
               }
             }
           ],
@@ -323,14 +304,11 @@
             {
               "behaviour": "ListFunctions leaves the Comment out of each function's FunctionConfig, although the API model requires it.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/list.test.ts",
-                    "name": "ListFunctions without Stage lists each copy of a published function, with Stage only that copy, and answers each copy's Name, Runtime, ARN, Stage, CreatedTime and LastModifiedTime without its Comment or Status",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "ListFunctions answered each copy without its Comment.",
+                  "tests": ["T13"]
+                }
               }
             }
           ],
@@ -357,14 +335,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'functionConfig.runtime' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/config.test.ts",
-                    "name": "CreateFunction and UpdateFunction without FunctionConfig, its Comment or its Runtime are refused with MalformedXML that the member must not be null",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateFunction without Runtime was refused with MalformedXML that the member must not be null.",
+                  "tests": ["T11"]
+                }
               }
             },
             {
@@ -374,14 +349,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'functionConfig.runtime' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/config.test.ts",
-                    "name": "CreateFunction and UpdateFunction without FunctionConfig, its Comment or its Runtime are refused with MalformedXML that the member must not be null",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateFunction without Runtime was refused with MalformedXML that the member must not be null.",
+                  "tests": ["T11"]
+                }
               }
             }
           ],
@@ -389,14 +361,11 @@
             {
               "valueOrPattern": "a value that isn't in `values`",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/function/config.test.ts",
-                      "name": "CreateFunction and UpdateFunction refuse a Runtime other than cloudfront-js-1.0 and cloudfront-js-2.0 with MalformedXML",
-                      "verifiedAt": "2026-12-13"
-                    }
-                  ]
+                "claims": {
+                  "bothRefused": {
+                    "statement": "CreateFunction and UpdateFunction each refused it.",
+                    "tests": ["T14"]
+                  }
                 }
               },
               "error": {
@@ -404,14 +373,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value '{value}' at 'functionConfig.runtime' failed to satisfy constraint: Member must satisfy enum value set: [cloudfront-js-1.0, cloudfront-js-2.0]"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/config.test.ts",
-                    "name": "CreateFunction and UpdateFunction refuse a Runtime other than cloudfront-js-1.0 and cloudfront-js-2.0 with MalformedXML",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "enum": {
+                  "statement": "A Runtime other than cloudfront-js-1.0 and cloudfront-js-2.0 was refused with MalformedXML.",
+                  "tests": ["T14"]
+                }
               }
             }
           ],
@@ -419,14 +385,11 @@
             {
               "behaviour": "UpdateFunction changes the Runtime from cloudfront-js-2.0 to cloudfront-js-1.0 and back.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/config.test.ts",
-                    "name": "UpdateFunction sets the Comment, including to an empty string, and changes the Runtime both ways",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "bothWays": {
+                  "statement": "UpdateFunction changed the Runtime both ways.",
+                  "tests": ["T15"]
+                }
               }
             }
           ],
@@ -454,14 +417,11 @@
                 {
                   "behaviour": "CreateFunction returned InternalError 500 when KeyValueStoreAssociations contained one item and Quantity was 2 or 0.",
                   "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
-                        "name": "CreateFunction returns InternalError 500 for one key value store with Quantity 2 or 0",
-                        "verifiedAt": "2026-12-16"
-                      }
-                    ]
+                  "claims": {
+                    "internalError": {
+                      "statement": "CreateFunction returned InternalError 500 for one key value store with Quantity 2 or 0.",
+                      "tests": ["T16"]
+                    }
                   }
                 }
               ],
@@ -477,36 +437,36 @@
               "requiredBy": [
                 {
                   "call": "CreateFunction",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/function/required.test.ts",
-                        "name": "CreateFunction and UpdateFunction require Quantity and each association's KeyValueStoreARN",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "MalformedXML",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Quantity as required in KeyValueStoreAssociations.",
+                      "provider": ["S9"]
+                    },
+                    "observed": {
+                      "statement": "CreateFunction without Quantity was refused with MalformedXML.",
+                      "tests": ["T17"]
+                    }
                   }
                 },
                 {
                   "call": "UpdateFunction",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/function/required.test.ts",
-                        "name": "CreateFunction and UpdateFunction require Quantity and each association's KeyValueStoreARN",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "MalformedXML",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Quantity as required in KeyValueStoreAssociations.",
+                      "provider": ["S9"]
+                    },
+                    "observed": {
+                      "statement": "UpdateFunction without Quantity was refused with MalformedXML.",
+                      "tests": ["T17"]
+                    }
                   }
                 }
               ]
@@ -523,18 +483,15 @@
                   "constraints": "Up to 90 characters, `arn:aws:cloudfront::{account}:key-value-store/{Id}`.",
                   "references": {
                     "resource": "aws/cloudfront/key-value-store",
-                    "field": "Arn",
+                    "field": "ARN",
                     "whenMissing": {
                       "result": "refused",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                              "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                              "verifiedAt": "2026-12-13"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateFunction and UpdateFunction each refused it.",
+                            "tests": ["T18"]
+                          }
                         }
                       },
                       "error": {
@@ -542,27 +499,21 @@
                         "kind": "invalid input",
                         "message": "The parameter KeyValueStoreAssociationArn is invalid; {arn} was not found."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                            "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                            "verifiedAt": "2026-12-13"
-                          }
-                        ]
+                      "claims": {
+                        "missing": {
+                          "statement": "CreateFunction and UpdateFunction refused a store that doesn't exist with InvalidArgument.",
+                          "tests": ["T18"]
+                        }
                       }
                     },
                     "whenDeleted": {
                       "behaviour": "The key value store can't be deleted while the function is associated with it: DeleteKeyValueStore is refused with CannotDeleteEntityWhileInUse 409.",
                       "status": "verified",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/key-value-store/in-use.test.ts",
-                            "name": "DeleteKeyValueStore of a store that a function is associated with is refused with CannotDeleteEntityWhileInUse 409, and the store is kept",
-                            "verifiedAt": "2026-12-13"
-                          }
-                        ]
+                      "claims": {
+                        "inUse": {
+                          "statement": "DeleteKeyValueStore of a store that a function was associated with was refused with CannotDeleteEntityWhileInUse 409, and the store was kept.",
+                          "tests": ["T19"]
+                        }
                       }
                     }
                   },
@@ -571,14 +522,11 @@
                     {
                       "valueOrPattern": "a value that isn't the ARN of a key value store, such as `nope`",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                              "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                              "verifiedAt": "2026-12-13"
-                            }
-                          ]
+                        "claims": {
+                          "bothRefused": {
+                            "statement": "CreateFunction and UpdateFunction each refused it.",
+                            "tests": ["T18"]
+                          }
                         }
                       },
                       "error": {
@@ -586,14 +534,11 @@
                         "kind": "invalid input",
                         "message": "1 validation error detected: Value '{value}' at 'functionConfig.keyValueStoreAssociations.items.{n}.member.keyValueStoreARN' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                            "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                            "verifiedAt": "2026-12-13"
-                          }
-                        ]
+                      "claims": {
+                        "notArn": {
+                          "statement": "An ARN that isn't a key value store's was refused with MalformedXML.",
+                          "tests": ["T18"]
+                        }
                       }
                     },
                     {
@@ -604,14 +549,11 @@
                         "kind": "invalid input",
                         "message": "The parameter KeyValueStoreAssociationArn is invalid; {arn} cannot be associated before the resource is provisioned."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/key-value-store/in-use.test.ts",
-                            "name": "a function can't be associated with a store until the store is READY",
-                            "verifiedAt": "2026-12-13"
-                          }
-                        ]
+                      "claims": {
+                        "provisioning": {
+                          "statement": "A function couldn't be associated with a store until the store was READY.",
+                          "tests": ["T20"]
+                        }
                       }
                     }
                   ],
@@ -628,36 +570,36 @@
                   "requiredBy": [
                     {
                       "call": "CreateFunction",
-                      "proof": {
-                        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/function/required.test.ts",
-                            "name": "CreateFunction and UpdateFunction require Quantity and each association's KeyValueStoreARN",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
-                      },
                       "error": {
                         "code": "MalformedXML",
                         "kind": "invalid input"
+                      },
+                      "claims": {
+                        "modelled": {
+                          "statement": "The API model marks KeyValueStoreARN as required in each association.",
+                          "provider": ["S10"]
+                        },
+                        "observed": {
+                          "statement": "CreateFunction with an association without KeyValueStoreARN was refused with MalformedXML.",
+                          "tests": ["T17"]
+                        }
                       }
                     },
                     {
                       "call": "UpdateFunction",
-                      "proof": {
-                        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/function/required.test.ts",
-                            "name": "CreateFunction and UpdateFunction require Quantity and each association's KeyValueStoreARN",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
-                      },
                       "error": {
                         "code": "MalformedXML",
                         "kind": "invalid input"
+                      },
+                      "claims": {
+                        "modelled": {
+                          "statement": "The API model marks KeyValueStoreARN as required in each association.",
+                          "provider": ["S10"]
+                        },
+                        "observed": {
+                          "statement": "UpdateFunction with an association without KeyValueStoreARN was refused with MalformedXML.",
+                          "tests": ["T17"]
+                        }
                       }
                     }
                   ]
@@ -667,14 +609,11 @@
                 {
                   "valueOrPattern": "two different key value stores",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                          "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                          "verifiedAt": "2026-12-13"
-                        }
-                      ]
+                    "claims": {
+                      "bothRefused": {
+                        "statement": "CreateFunction and UpdateFunction each refused them.",
+                        "tests": ["T18"]
+                      }
                     }
                   },
                   "error": {
@@ -682,14 +621,11 @@
                     "kind": "invalid input",
                     "message": "The parameter KeyValueStoreAssociations is invalid; too many KeyValueStore associations per Function."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                        "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "two": {
+                      "statement": "Two different key value stores were refused with InvalidArgument.",
+                      "tests": ["T18"]
+                    }
                   }
                 }
               ],
@@ -698,14 +634,11 @@
                 {
                   "behaviour": "CreateFunction accepts the same key value store twice, with Quantity 2, and keeps one association with Quantity 1.",
                   "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                        "name": "CreateFunction keeps one association of a key value store that is sent twice",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "twice": {
+                      "statement": "CreateFunction kept one association of a key value store that was sent twice.",
+                      "tests": ["T21"]
+                    }
                   }
                 }
               ],
@@ -724,14 +657,11 @@
           "acceptedWhen": {
             "field": "FunctionConfig.Runtime",
             "is": ["cloudfront-js-2.0"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                  "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "runtime": {
+                "statement": "A key value store with Runtime cloudfront-js-1.0 was refused with InvalidArgument.",
+                "tests": ["T18"]
+              }
             }
           },
           "rejectedInputs": [
@@ -740,25 +670,19 @@
               "when": {
                 "field": "FunctionConfig.Runtime",
                 "is": ["cloudfront-js-1.0"],
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                      "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                      "verifiedAt": "2026-12-13"
-                    }
-                  ]
+                "claims": {
+                  "runtime": {
+                    "statement": "The refusal applied to Runtime cloudfront-js-1.0.",
+                    "tests": ["T18"]
+                  }
                 }
               },
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                      "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                      "verifiedAt": "2026-12-13"
-                    }
-                  ]
+                "claims": {
+                  "bothRefused": {
+                    "statement": "CreateFunction and UpdateFunction each refused it.",
+                    "tests": ["T18"]
+                  }
                 }
               },
               "error": {
@@ -766,45 +690,35 @@
                 "kind": "invalid input",
                 "message": "The parameter KeyValueStoreAssociations is invalid; 'cloudfront-js-2.0' runtime and later support KeyValueStore associations."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                    "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "runtime": {
+                  "statement": "A key value store with Runtime cloudfront-js-1.0 was refused with InvalidArgument.",
+                  "tests": ["T18"]
+                }
               }
             }
           ],
           "clearedBy": ["UpdateFunction"],
           "clearRequest": {
             "omit": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                  "name": "CreateFunction and UpdateFunction associate a key value store, which DescribeFunction and ListFunctions answer; UpdateFunction replaces it, and removes it when KeyValueStoreAssociations is omitted or has Quantity 0 and no Items",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "omitted": {
+                "statement": "UpdateFunction without KeyValueStoreAssociations removed the association.",
+                "tests": ["T22"]
+              }
             }
           },
           "readWhenNeverSet": {
             "omitted": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/stages.test.ts",
-                  "name": "CreateFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an ETag and a Location; DescribeFunction and GetFunction answer that copy without a Stage, and refuse Stage LIVE with NoSuchFunctionExists until the function is published",
-                  "verifiedAt": "2026-12-13"
-                },
-                {
-                  "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                  "name": "CreateFunction and UpdateFunction associate a key value store, which DescribeFunction and ListFunctions answer; UpdateFunction replaces it, and removes it when KeyValueStoreAssociations is omitted or has Quantity 0 and no Items",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "created": {
+                "statement": "A new function was answered without KeyValueStoreAssociations.",
+                "tests": ["T2"]
+              },
+              "removed": {
+                "statement": "After the association was removed, DescribeFunction and ListFunctions answered without it.",
+                "tests": ["T22"]
+              }
             }
           },
           "notes": [
@@ -812,14 +726,11 @@
               "behaviour": "UpdateFunction with Quantity 0 and no Items also removes the key value store, and reads then leave KeyValueStoreAssociations out.",
               "appliesTo": "clearRequest",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-                    "name": "CreateFunction and UpdateFunction associate a key value store, which DescribeFunction and ListFunctions answer; UpdateFunction replaces it, and removes it when KeyValueStoreAssociations is omitted or has Quantity 0 and no Items",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "quantityZero": {
+                  "statement": "UpdateFunction with Quantity 0 and no Items removed the key value store.",
+                  "tests": ["T22"]
+                }
               }
             }
           ],
@@ -843,14 +754,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'functionConfig' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/config.test.ts",
-                "name": "CreateFunction and UpdateFunction without FunctionConfig, its Comment or its Runtime are refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateFunction without FunctionConfig was refused with MalformedXML that the member must not be null.",
+              "tests": ["T11"]
+            }
           }
         },
         {
@@ -860,14 +768,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'functionConfig' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/config.test.ts",
-                "name": "CreateFunction and UpdateFunction without FunctionConfig, its Comment or its Runtime are refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateFunction without FunctionConfig was refused with MalformedXML that the member must not be null.",
+              "tests": ["T11"]
+            }
           }
         }
       ],
@@ -895,14 +800,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value at 'functionCode' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/code.test.ts",
-                "name": "CreateFunction and UpdateFunction refuse a missing or empty FunctionCode with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateFunction without FunctionCode was refused with MalformedXML.",
+              "tests": ["T23"]
+            }
           }
         },
         {
@@ -912,14 +814,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value at 'functionCode' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/code.test.ts",
-                "name": "CreateFunction and UpdateFunction refuse a missing or empty FunctionCode with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateFunction without FunctionCode was refused with MalformedXML.",
+              "tests": ["T23"]
+            }
           }
         }
       ],
@@ -927,14 +826,11 @@
         {
           "valueOrPattern": "an empty value",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/code.test.ts",
-                  "name": "CreateFunction and UpdateFunction refuse a missing or empty FunctionCode with MalformedXML",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateFunction and UpdateFunction each refused it.",
+                "tests": ["T23"]
+              }
             }
           },
           "error": {
@@ -942,27 +838,21 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value at 'functionCode' failed to satisfy constraint: Member must have length greater than or equal to 1"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/code.test.ts",
-                "name": "CreateFunction and UpdateFunction refuse a missing or empty FunctionCode with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "An empty FunctionCode was refused with MalformedXML.",
+              "tests": ["T23"]
+            }
           }
         },
         {
           "valueOrPattern": "more than 10,240 and up to 40,960 bytes",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/code.test.ts",
-                  "name": "FunctionCode of 10,240 bytes is accepted; 10,241 bytes is refused with FunctionSizeLimitExceeded 413 by CreateFunction and UpdateFunction, and more than 40,960 with MalformedXML",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateFunction and UpdateFunction each refused 10,241 bytes.",
+                "tests": ["T24"]
+              }
             }
           },
           "error": {
@@ -970,28 +860,31 @@
             "kind": "invalid input",
             "message": "UnknownError"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/code.test.ts",
-                "name": "FunctionCode of 10,240 bytes is accepted; 10,241 bytes is refused with FunctionSizeLimitExceeded 413 by CreateFunction and UpdateFunction, and more than 40,960 with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ],
-            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-          }
+          "claims": {
+            "modelled": {
+              "statement": "The API model allows a FunctionCode of up to 40,960 bytes.",
+              "provider": ["S11"]
+            },
+            "refused": {
+              "statement": "Code of 10,240 bytes was accepted and code of 10,241 bytes was refused with FunctionSizeLimitExceeded 413.",
+              "tests": ["T24"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["modelled", "refused"],
+              "reason": "The model's length limit allows code that the calls refused."
+            }
+          ]
         },
         {
           "valueOrPattern": "more than 40,960 bytes",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/code.test.ts",
-                  "name": "FunctionCode of 10,240 bytes is accepted; 10,241 bytes is refused with FunctionSizeLimitExceeded 413 by CreateFunction and UpdateFunction, and more than 40,960 with MalformedXML",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateFunction and UpdateFunction each refused it.",
+                "tests": ["T24"]
+              }
             }
           },
           "error": {
@@ -999,14 +892,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value at 'functionCode' failed to satisfy constraint: Member must have length less than or equal to 40960"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/code.test.ts",
-                "name": "FunctionCode of 10,240 bytes is accepted; 10,241 bytes is refused with FunctionSizeLimitExceeded 413 by CreateFunction and UpdateFunction, and more than 40,960 with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "tooLong": {
+              "statement": "More than 40,960 bytes was refused with MalformedXML.",
+              "tests": ["T24"]
+            }
           }
         }
       ],
@@ -1017,14 +907,11 @@
         {
           "behaviour": "CreateFunction, UpdateFunction and PublishFunction accept code that doesn't compile, and GetFunction answers it as it was sent. TestFunction answers the SyntaxError in FunctionErrorMessage.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/code.test.ts",
-                "name": "CreateFunction, UpdateFunction and PublishFunction accept code that doesn't compile, and TestFunction answers the SyntaxError in FunctionErrorMessage",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "notCompiled": {
+              "statement": "CreateFunction, UpdateFunction and PublishFunction accepted code that doesn't compile, and TestFunction answered the SyntaxError in FunctionErrorMessage.",
+              "tests": ["T25"]
+            }
           }
         }
       ]
@@ -1054,14 +941,11 @@
                     "kind": "invalid input",
                     "message": "1 validation error detected: Value '{key}' at 'tags.items.{index}.member.key' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/function/tags.test.ts",
-                        "name": "CreateFunction refuses a tag key with a character outside the tag pattern with MalformedXML",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "pattern": {
+                      "statement": "CreateFunction refused a tag key with a character outside the tag pattern with MalformedXML.",
+                      "tests": ["T26"]
+                    }
                   }
                 }
               ],
@@ -1086,19 +970,19 @@
               "requiredBy": [
                 {
                   "call": "CreateFunction",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/function/required.test.ts",
-                        "name": "CreateFunction without a tag Key returns InternalFailure 500 and creates no resource",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "InternalFailure",
                     "kind": "invalid input"
+                  },
+                  "claims": {
+                    "modelled": {
+                      "statement": "The API model marks Key as required in a Tag.",
+                      "provider": ["S12"]
+                    },
+                    "observed": {
+                      "statement": "CreateFunction without a tag Key returned InternalFailure 500 and created no resource.",
+                      "tests": ["T27"]
+                    }
                   }
                 }
               ]
@@ -1124,14 +1008,11 @@
               ],
               "readWhenNeverSet": {
                 "value": "\"\"",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/function/tags.test.ts",
-                      "name": "CreateFunction tags the function with Tags, which ListTagsForResource answers for the function's ARN, a tag without a Value with an empty one; TagResource and UntagResource change them",
-                      "verifiedAt": "2026-12-13"
-                    }
-                  ]
+                "claims": {
+                  "empty": {
+                    "statement": "ListTagsForResource answered a tag sent without a Value with an empty one.",
+                    "tests": ["T28"]
+                  }
                 }
               },
               "notes": []
@@ -1180,14 +1061,11 @@
         {
           "behaviour": "CreateFunction tags the function with Tags, ListTagsForResource answers them for the function's ARN, and TagResource and UntagResource change them.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/tags.test.ts",
-                "name": "CreateFunction tags the function with Tags, which ListTagsForResource answers for the function's ARN, a tag without a Value with an empty one; TagResource and UntagResource change them",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "tags": {
+              "statement": "CreateFunction tagged the function, ListTagsForResource answered the tags for its ARN, and TagResource and UntagResource changed them.",
+              "tests": ["T28"]
+            }
           }
         }
       ]
@@ -1202,45 +1080,35 @@
         {
           "behaviour": "PublishFunction of a function that no distribution uses sets the Status of both copies to `UNASSOCIATED` at once, and UpdateFunction then keeps it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "published": {
+              "statement": "After PublishFunction, both copies had Status UNASSOCIATED.",
+              "tests": ["T3"]
+            },
+            "updated": {
+              "statement": "UpdateFunction then left the Status UNASSOCIATED.",
+              "tests": ["T4"]
+            }
           }
         },
         {
           "behaviour": "When a distribution starts using the published function, both copies change to `IN_PROGRESS`, then `DEPLOYED`. UpdateFunction returned `DEPLOYED` for the associated function. After PublishFunction, both copies went through `IN_PROGRESS` again. The test observed `DEPLOYED` after 161 seconds on association and 47 seconds on republish.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/in-use.slow.test.ts",
-                "name": "once a cache behavior uses the published function, both copies' Status goes from IN_PROGRESS to DEPLOYED, DeleteFunction is refused with FunctionInUse 409, and UpdateFunction and PublishFunction are accepted; DeleteFunction is accepted as soon as UpdateDistribution leaves the function out",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "distribution": {
+              "statement": "Once a cache behavior used the published function, both copies went from IN_PROGRESS to DEPLOYED, and UpdateFunction and PublishFunction were accepted.",
+              "tests": ["T29"]
+            }
           }
         },
         {
           "behaviour": "ListFunctions leaves Status out of each function.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/list.test.ts",
-                "name": "ListFunctions without Stage lists each copy of a published function, with Stage only that copy, and answers each copy's Name, Runtime, ARN, Stage, CreatedTime and LastModifiedTime without its Comment or Status",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "ListFunctions answered each copy without its Status.",
+              "tests": ["T13"]
+            }
           }
         }
       ]
@@ -1252,14 +1120,11 @@
       "role": "output",
       "immutable": {
         "note": "The test reads the CreatedTime after CreateFunction, UpdateFunction and PublishFunction.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/stages.test.ts",
-              "name": "the DEVELOPMENT copy's Arn and CreatedTime stay the same through UpdateFunction and PublishFunction, and its LastModifiedTime in a read is a few milliseconds later than in the answer of the call that changed it",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "The DEVELOPMENT copy's CreatedTime stayed the same through UpdateFunction and PublishFunction.",
+            "tests": ["T10"]
+          }
         }
       },
       "returnedBy": [
@@ -1286,14 +1151,11 @@
         {
           "behaviour": "The LastModifiedTime that CreateFunction and UpdateFunction answer is a few milliseconds earlier than the one that the next read answers, 31 and 34 ms in the test, without another call. PublishFunction keeps the DEVELOPMENT copy's LastModifiedTime.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "the DEVELOPMENT copy's Arn and CreatedTime stay the same through UpdateFunction and PublishFunction, and its LastModifiedTime in a read is a few milliseconds later than in the answer of the call that changed it",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "later": {
+              "statement": "A read's LastModifiedTime was a few milliseconds later than the answer of the call that changed the copy.",
+              "tests": ["T10"]
+            }
           }
         }
       ]
@@ -1311,14 +1173,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateFunction without IfMatch was refused with MalformedXML.",
+              "tests": ["T30"]
+            }
           }
         },
         {
@@ -1328,14 +1187,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "PublishFunction without IfMatch was refused with MalformedXML.",
+              "tests": ["T30"]
+            }
           }
         },
         {
@@ -1345,14 +1201,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "TestFunction without IfMatch was refused with MalformedXML.",
+              "tests": ["T30"]
+            }
           }
         },
         {
@@ -1362,14 +1215,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "DeleteFunction without IfMatch was refused with MalformedXML.",
+              "tests": ["T30"]
+            }
           }
         }
       ],
@@ -1387,14 +1237,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "invalid": {
+              "statement": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction refused a value that isn't an ETag with InvalidIfMatchVersion.",
+              "tests": ["T30"]
+            }
           }
         }
       ],
@@ -1410,19 +1257,15 @@
           "kind": "refused",
           "message": "The request failed because it didn't meet the preconditions in one or more request-header fields."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/etag.test.ts",
-              "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/function/etag.test.ts",
-              "name": "once the copies have different ETags, UpdateFunction, PublishFunction and DeleteFunction refuse the LIVE copy's ETag with PreconditionFailed, and TestFunction takes the ETag of the copy that its Stage names",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "earlier": {
+            "statement": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction refused an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function was unchanged.",
+            "tests": ["T30"]
+          },
+          "live": {
+            "statement": "Once the copies had different ETags, UpdateFunction, PublishFunction and DeleteFunction refused the LIVE copy's ETag, and TestFunction took the ETag of the copy that its Stage named.",
+            "tests": ["T31"]
+          }
         }
       },
       "changedBy": ["UpdateFunction"],
@@ -1436,51 +1279,40 @@
         {
           "behaviour": "ETags count versions and aren't unique to a function: every new function has the same first ETag, and each UpdateFunction gives the next ETag of the sequence, even when it changes nothing.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "an ETag names a version of a copy, not its content: each new function's DEVELOPMENT copy and its first LIVE copy have the same first ETag, each UpdateFunction gives the next ETag even when it changes nothing, and so the DEVELOPMENT copy's ETag is the LIVE copy's when they have had as many versions",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "versions": {
+              "statement": "Each new function's copies had the same first ETag, and each UpdateFunction gave the next ETag even when it changed nothing.",
+              "tests": ["T32"]
+            }
           }
         },
         {
           "behaviour": "PublishFunction keeps the DEVELOPMENT copy's ETag and answers no ETag. The LIVE copy has ETags of its own, which count its publishes in the same sequence, and which DescribeFunction and GetFunction answer with Stage LIVE.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "an ETag names a version of a copy, not its content: each new function's DEVELOPMENT copy and its first LIVE copy have the same first ETag, each UpdateFunction gives the next ETag even when it changes nothing, and so the DEVELOPMENT copy's ETag is the LIVE copy's when they have had as many versions",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "kept": {
+              "statement": "PublishFunction answered the LIVE copy without an ETag, and the DEVELOPMENT copy kept its ETag.",
+              "tests": ["T3"]
+            },
+            "liveEtag": {
+              "statement": "The LIVE copy got a new ETag when a change was published.",
+              "tests": ["T4"]
+            },
+            "sequence": {
+              "statement": "The DEVELOPMENT copy's ETag was the LIVE copy's when the two had had as many versions.",
+              "tests": ["T32"]
+            }
           }
         },
         {
           "behaviour": "TestFunction takes the ETag of the copy that its Stage names: with Stage LIVE, the LIVE copy's ETag. UpdateFunction, PublishFunction and DeleteFunction refuse the LIVE copy's ETag with PreconditionFailed when it differs from the DEVELOPMENT copy's.",
           "appliesTo": "precondition",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "once the copies have different ETags, UpdateFunction, PublishFunction and DeleteFunction refuse the LIVE copy's ETag with PreconditionFailed, and TestFunction takes the ETag of the copy that its Stage names",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "stage": {
+              "statement": "TestFunction took the ETag of the copy that its Stage named, and UpdateFunction, PublishFunction and DeleteFunction refused the LIVE copy's ETag with PreconditionFailed when it differed.",
+              "tests": ["T31"]
+            }
           }
         }
       ]
@@ -1549,25 +1381,23 @@
         }
       ],
       "permission": "cloudfront:CreateFunction; cloudfront:TagResource with Tags",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "CreateFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an ETag and a Location; DescribeFunction and GetFunction answer that copy without a Stage, and refuse Stage LIVE with NoSuchFunctionExists until the function is published",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/tags.test.ts",
-            "name": "CreateFunction tags the function with Tags, which ListTagsForResource answers for the function's ARN, a tag without a Value with an empty one; TagResource and UntagResource change them",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines CreateFunction.",
+          "provider": ["S13"]
+        },
+        "answer": {
+          "statement": "CreateFunction answered the DEVELOPMENT copy with an ETag and a Location.",
+          "tests": ["T2"]
+        },
+        "tags": {
+          "statement": "CreateFunction with Tags tagged the function.",
+          "tests": ["T28"]
+        },
+        "denied": {
+          "statement": "CreateFunction with credentials that CloudFront didn't allow was refused with AccessDenied that named its action.",
+          "tests": ["T33"]
+        }
       }
     },
     {
@@ -1626,36 +1456,31 @@
           "kind": "not found",
           "message": "The specified function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/not-found.test.ts",
-              "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "DescribeFunction of a deleted function was refused with NoSuchFunctionExists 404.",
+            "tests": ["T34"]
+          }
         }
       },
       "permission": "cloudfront:DescribeFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "CreateFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an ETag and a Location; DescribeFunction and GetFunction answer that copy without a Stage, and refuse Stage LIVE with NoSuchFunctionExists until the function is published",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines DescribeFunction.",
+          "provider": ["S14"]
+        },
+        "answer": {
+          "statement": "DescribeFunction answered the DEVELOPMENT copy without a Stage.",
+          "tests": ["T2"]
+        },
+        "stages": {
+          "statement": "Both copies were read after a publish.",
+          "tests": ["T3"]
+        },
+        "denied": {
+          "statement": "DescribeFunction with credentials that CloudFront didn't allow was refused with AccessDenied that named its action.",
+          "tests": ["T33"]
+        }
       }
     },
     {
@@ -1693,36 +1518,31 @@
           "kind": "not found",
           "message": "The specified function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/not-found.test.ts",
-              "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "GetFunction of a deleted function was refused with NoSuchFunctionExists 404.",
+            "tests": ["T34"]
+          }
         }
       },
       "permission": "cloudfront:GetFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "CreateFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an ETag and a Location; DescribeFunction and GetFunction answer that copy without a Stage, and refuse Stage LIVE with NoSuchFunctionExists until the function is published",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines GetFunction.",
+          "provider": ["S15"]
+        },
+        "answer": {
+          "statement": "GetFunction answered the DEVELOPMENT copy without a Stage.",
+          "tests": ["T2"]
+        },
+        "stages": {
+          "statement": "Both copies were read after a publish.",
+          "tests": ["T3"]
+        },
+        "denied": {
+          "statement": "GetFunction with credentials that CloudFront didn't allow was refused with AccessDenied that named its action.",
+          "tests": ["T33"]
+        }
       }
     },
     {
@@ -1788,57 +1608,48 @@
           "kind": "not found",
           "message": "The specified function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/not-found.test.ts",
-              "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "UpdateFunction of a deleted function was refused with NoSuchFunctionExists 404.",
+            "tests": ["T34"]
+          }
         }
       },
       "permission": "cloudfront:UpdateFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/config.test.ts",
-            "name": "UpdateFunction sets the Comment, including to an empty string, and changes the Runtime both ways",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-            "name": "CreateFunction and UpdateFunction associate a key value store, which DescribeFunction and ListFunctions answer; UpdateFunction replaces it, and removes it when KeyValueStoreAssociations is omitted or has Quantity 0 and no Items",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "UpdateFunction changes only the DEVELOPMENT copy. The LIVE copy keeps the published config and code until PublishFunction.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "development": {
+              "statement": "UpdateFunction changed only the DEVELOPMENT copy: the LIVE copy kept the published config and code until PublishFunction.",
+              "tests": ["T4"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines UpdateFunction.",
+          "provider": ["S16"]
+        },
+        "development": {
+          "statement": "UpdateFunction changed only the DEVELOPMENT copy.",
+          "tests": ["T4"]
+        },
+        "replaces": {
+          "statement": "UpdateFunction set the Comment, also to an empty string, and changed the Runtime both ways.",
+          "tests": ["T15"]
+        },
+        "removes": {
+          "statement": "UpdateFunction without KeyValueStoreAssociations removed the association.",
+          "tests": ["T22"]
+        },
+        "denied": {
+          "statement": "UpdateFunction with credentials that CloudFront didn't allow was refused with AccessDenied that named its action.",
+          "tests": ["T33"]
+        }
+      }
     },
     {
       "name": "DeleteFunction",
@@ -1859,47 +1670,40 @@
           "kind": "not found",
           "message": "The specified function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/not-found.test.ts",
-              "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "DeleteFunction of a deleted function was refused with NoSuchFunctionExists 404.",
+            "tests": ["T34"]
+          }
         }
       },
       "permission": "cloudfront:DeleteFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/not-found.test.ts",
-            "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "DeleteFunction deletes both copies of a published function at once.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/not-found.test.ts",
-                "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "both": {
+              "statement": "DeleteFunction deleted both copies of a published function at once.",
+              "tests": ["T34"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines DeleteFunction.",
+          "provider": ["S17"]
+        },
+        "both": {
+          "statement": "DeleteFunction removed both copies of a published function at once.",
+          "tests": ["T34"]
+        },
+        "denied": {
+          "statement": "DeleteFunction with credentials that CloudFront didn't allow was refused with AccessDenied that named its action.",
+          "tests": ["T33"]
+        }
+      }
     },
     {
       "name": "PublishFunction",
@@ -1954,62 +1758,52 @@
           "kind": "not found",
           "message": "The specified function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/not-found.test.ts",
-              "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "PublishFunction of a deleted function was refused with NoSuchFunctionExists 404.",
+            "tests": ["T34"]
+          }
         }
       },
       "permission": "cloudfront:PublishFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/in-use.slow.test.ts",
-            "name": "once a cache behavior uses the published function, both copies' Status goes from IN_PROGRESS to DEPLOYED, DeleteFunction is refused with FunctionInUse 409, and UpdateFunction and PublishFunction are accepted; DeleteFunction is accepted as soon as UpdateDistribution leaves the function out",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy, which is the copy that distributions run, and answers the LIVE copy without an ETag.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/stages.test.ts",
-                "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "copies": {
+              "statement": "PublishFunction copied the DEVELOPMENT copy's config and code to the LIVE copy and answered it without an ETag.",
+              "tests": ["T3"]
+            },
+            "again": {
+              "statement": "A later publish copied a change to the LIVE copy.",
+              "tests": ["T4"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines PublishFunction.",
+          "provider": ["S18"]
+        },
+        "copies": {
+          "statement": "PublishFunction copied the DEVELOPMENT copy to the LIVE copy and answered it without an ETag.",
+          "tests": ["T3"]
+        },
+        "again": {
+          "statement": "A second publish copied a later change to the LIVE copy.",
+          "tests": ["T4"]
+        },
+        "inUse": {
+          "statement": "PublishFunction of a function that a distribution used was accepted.",
+          "tests": ["T29"]
+        },
+        "denied": {
+          "statement": "PublishFunction with credentials that CloudFront didn't allow was refused with AccessDenied that named its action.",
+          "tests": ["T33"]
+        }
+      }
     },
     {
       "name": "TestFunction",
@@ -2128,41 +1922,35 @@
           "kind": "not found",
           "message": "The specified function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/not-found.test.ts",
-              "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "TestFunction of a deleted function was refused with NoSuchFunctionExists 404.",
+            "tests": ["T34"]
+          }
         }
       },
       "permission": "cloudfront:TestFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/test-function.test.ts",
-            "name": "TestFunction runs the DEVELOPMENT copy on the event object and answers the copy's summary, its output as JSON, its log lines, its compute utilization and an empty FunctionErrorMessage",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/test-function.test.ts",
-            "name": "TestFunction answers a function that throws with its error in FunctionErrorMessage and FunctionOutput `{}`, keeping the lines logged before the throw",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/etag.test.ts",
-            "name": "once the copies have different ETags, UpdateFunction, PublishFunction and DeleteFunction refuse the LIVE copy's ETag with PreconditionFailed, and TestFunction takes the ETag of the copy that its Stage names",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines TestFunction.",
+          "provider": ["S19"]
+        },
+        "runs": {
+          "statement": "TestFunction ran the DEVELOPMENT copy and answered its summary, output, log lines, compute utilization and an empty FunctionErrorMessage.",
+          "tests": ["T35"]
+        },
+        "throws": {
+          "statement": "TestFunction answered a function that threw with the error in FunctionErrorMessage.",
+          "tests": ["T36"]
+        },
+        "stage": {
+          "statement": "TestFunction took the ETag of the copy that its Stage named.",
+          "tests": ["T31"]
+        },
+        "denied": {
+          "statement": "TestFunction with credentials that CloudFront didn't allow was refused with AccessDenied that named its action.",
+          "tests": ["T33"]
+        }
       }
     },
     {
@@ -2235,46 +2023,40 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListFunctions",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/list.test.ts",
-            "name": "ListFunctions without Stage lists each copy of a published function, with Stage only that copy, and answers each copy's Name, Runtime, ARN, Stage, CreatedTime and LastModifiedTime without its Comment or Status",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/list.test.ts",
-            "name": "ListFunctions pages with MaxItems and NextMarker, and refuses MaxItems 0 with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-            "name": "CreateFunction and UpdateFunction associate a key value store, which DescribeFunction and ListFunctions answer; UpdateFunction replaces it, and removes it when KeyValueStoreAssociations is omitted or has Quantity 0 and no Items",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "ListFunctions returned InternalError 500 for the marker `garbage`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
-                "name": "ListFunctions returns InternalError 500 for the marker garbage",
-                "verifiedAt": "2026-12-16"
-              }
-            ]
+          "claims": {
+            "garbage": {
+              "statement": "ListFunctions returned InternalError 500 for the marker `garbage`.",
+              "tests": ["T38"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines ListFunctions.",
+          "provider": ["S20"]
+        },
+        "copies": {
+          "statement": "ListFunctions without Stage listed each copy of a published function, and with Stage only that copy.",
+          "tests": ["T13"]
+        },
+        "pages": {
+          "statement": "ListFunctions paged with MaxItems and NextMarker, and refused MaxItems 0.",
+          "tests": ["T37"]
+        },
+        "associations": {
+          "statement": "ListFunctions answered a function's key value store.",
+          "tests": ["T22"]
+        },
+        "denied": {
+          "statement": "ListFunctions with credentials that CloudFront didn't allow was refused with AccessDenied that named its action.",
+          "tests": ["T33"]
+        }
+      }
     }
   ],
   "operations": [
@@ -2289,19 +2071,15 @@
           "when": "the function is to run on distributions",
           "dependsOn": {
             "calls": ["CreateFunction"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/stages.test.ts",
-                  "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
-                  "verifiedAt": "2026-12-13"
-                },
-                {
-                  "path": "tests/aws/cloudfront/function/not-found.test.ts",
-                  "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "publish": {
+                "statement": "A function was published after CreateFunction.",
+                "tests": ["T3"]
+              },
+              "gone": {
+                "statement": "PublishFunction of a function that doesn't exist was refused with NoSuchFunctionExists.",
+                "tests": ["T34"]
+              }
             }
           }
         }
@@ -2314,28 +2092,22 @@
           "kind": "already exists",
           "message": "UnknownError"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/create-existing.test.ts",
-              "name": "CreateFunction with the name of an existing function is refused with FunctionAlreadyExists 409, whether or not the request matches the function, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "CreateFunction with an existing name was refused, whether or not the request matched, and the function was unchanged.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Only a published function can run on a distribution: CreateDistribution refuses a cache behavior that uses a function that was never published with InvalidArgument `The parameter FunctionAssociationArn is invalid; {Name} was not found or is not published.`",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/distribution.test.ts",
-                "name": "CreateDistribution refuses a cache behavior that uses a function that was never published with InvalidArgument",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "unpublished": {
+              "statement": "CreateDistribution refused a cache behavior that used a function that was never published, with InvalidArgument.",
+              "tests": ["T39"]
+            }
           }
         }
       ]
@@ -2352,19 +2124,15 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/stages.test.ts",
-              "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/function/config.test.ts",
-              "name": "UpdateFunction sets the Comment, including to an empty string, and changes the Runtime both ways",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "update": {
+            "statement": "Reads after UpdateFunction and PublishFunction returned the change at once.",
+            "tests": ["T4"]
+          },
+          "config": {
+            "statement": "Reads after UpdateFunction returned the new Comment and Runtime.",
+            "tests": ["T15"]
+          }
         }
       },
       "notes": []
@@ -2380,14 +2148,11 @@
           "when": "the change is to run on distributions",
           "dependsOn": {
             "calls": ["UpdateFunction"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/function/stages.test.ts",
-                  "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "publishAfter": {
+                "statement": "An update reached the LIVE copy only when PublishFunction was called after it.",
+                "tests": ["T4"]
+              }
             }
           }
         }
@@ -2405,14 +2170,11 @@
         {
           "behaviour": "DeleteFunction is refused with FunctionInUse while a cache behavior of a distribution uses the function, and accepted immediately after UpdateDistribution removes the association.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/in-use.slow.test.ts",
-                "name": "once a cache behavior uses the published function, both copies' Status goes from IN_PROGRESS to DEPLOYED, DeleteFunction is refused with FunctionInUse 409, and UpdateFunction and PublishFunction are accepted; DeleteFunction is accepted as soon as UpdateDistribution leaves the function out",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "inUse": {
+              "statement": "DeleteFunction was refused with FunctionInUse while a cache behavior used the function, and accepted as soon as UpdateDistribution left it out.",
+              "tests": ["T29"]
+            }
           }
         }
       ]
@@ -2439,25 +2201,19 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/permission.test.ts",
-              "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "everyCall": {
+            "statement": "Each function call made with those credentials was refused with AccessDenied that named its action.",
+            "tests": ["T33"]
+          }
         }
       },
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/permission.test.ts",
-            "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Calls with credentials that CloudFront didn't allow were refused with AccessDenied 403.",
+          "tests": ["T33"]
+        }
       }
     },
     {
@@ -2468,25 +2224,22 @@
       "calls": ["CreateFunction"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/create-existing.test.ts",
-              "name": "CreateFunction with the name of an existing function is refused with FunctionAlreadyExists 409, whether or not the request matches the function, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The function was unchanged after the refused create.",
+            "tests": ["T5"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/create-existing.test.ts",
-            "name": "CreateFunction with the name of an existing function is refused with FunctionAlreadyExists 409, whether or not the request matches the function, and the function is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists FunctionAlreadyExists for CreateFunction.",
+          "provider": ["S21"]
+        },
+        "observed": {
+          "statement": "CreateFunction with an existing name was refused with FunctionAlreadyExists 409.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -2495,15 +2248,15 @@
       "status": 413,
       "message": "UnknownError",
       "calls": ["CreateFunction", "UpdateFunction"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/code.test.ts",
-            "name": "FunctionCode of 10,240 bytes is accepted; 10,241 bytes is refused with FunctionSizeLimitExceeded 413 by CreateFunction and UpdateFunction, and more than 40,960 with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists FunctionSizeLimitExceeded for CreateFunction and UpdateFunction.",
+          "provider": ["S22"]
+        },
+        "observed": {
+          "statement": "Code of 10,241 bytes was refused with this error and status 413.",
+          "tests": ["T24"]
+        }
       }
     },
     {
@@ -2517,20 +2270,19 @@
         "TestFunction",
         "ListFunctions"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/config.test.ts",
-            "name": "a Comment of 128 characters is accepted, and 129 is refused by CreateFunction and UpdateFunction with InvalidArgument",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
-            "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists InvalidArgument for CreateFunction, UpdateFunction, PublishFunction, TestFunction and ListFunctions.",
+          "provider": ["S23"]
+        },
+        "comment": {
+          "statement": "A comment of 129 characters was refused with InvalidArgument.",
+          "tests": ["T12"]
+        },
+        "store": {
+          "statement": "Invalid key value store associations were refused with InvalidArgument.",
+          "tests": ["T18"]
+        }
       }
     },
     {
@@ -2538,8 +2290,11 @@
       "kind": "quota",
       "status": 400,
       "calls": ["CreateFunction"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists TooManyFunctions for CreateFunction.",
+          "provider": ["S24"]
+        }
       }
     },
     {
@@ -2555,25 +2310,23 @@
         "TestFunction",
         "DeleteFunction"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/not-found.test.ts",
-            "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/stages.test.ts",
-            "name": "CreateFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an ETag and a Location; DescribeFunction and GetFunction answer that copy without a Stage, and refuse Stage LIVE with NoSuchFunctionExists until the function is published",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/test-function.test.ts",
-            "name": "TestFunction refuses an event object that isn't JSON with TestFunctionFailed 500, no event object with MalformedXML, and Stage LIVE of an unpublished function with NoSuchFunctionExists",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists NoSuchFunctionExists for the calls on one function.",
+          "provider": ["S25"]
+        },
+        "deleted": {
+          "statement": "Each call on a deleted function's name was refused with NoSuchFunctionExists 404.",
+          "tests": ["T34"]
+        },
+        "unpublished": {
+          "statement": "Reads of Stage LIVE of an unpublished function were refused with it.",
+          "tests": ["T2"]
+        },
+        "test": {
+          "statement": "So was TestFunction of Stage LIVE.",
+          "tests": ["T40"]
+        }
       }
     },
     {
@@ -2594,59 +2347,46 @@
       "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/etag.test.ts",
-              "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The function was unchanged after the calls without IfMatch.",
+            "tests": ["T30"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/name.test.ts",
-            "name": "CreateFunction refuses a Name of 65 characters, an empty Name, or a Name with another character, with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/not-found.test.ts",
-            "name": "each call on a name that isn't a function's name pattern is refused with MalformedXML before CloudFront looks for the function",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/config.test.ts",
-            "name": "CreateFunction and UpdateFunction without FunctionConfig, its Comment or its Runtime are refused with MalformedXML that the member must not be null",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/code.test.ts",
-            "name": "CreateFunction and UpdateFunction refuse a missing or empty FunctionCode with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/etag.test.ts",
-            "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/test-function.test.ts",
-            "name": "TestFunction refuses an event object that isn't JSON with TestFunctionFailed 500, no event object with MalformedXML, and Stage LIVE of an unpublished function with NoSuchFunctionExists",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/list.test.ts",
-            "name": "ListFunctions pages with MaxItems and NextMarker, and refuses MaxItems 0 with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/required.test.ts",
-            "name": "CreateFunction and UpdateFunction require Quantity and each association's KeyValueStoreARN",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "name": {
+          "statement": "A Name outside the rules was refused with MalformedXML.",
+          "tests": ["T9"]
+        },
+        "pattern": {
+          "statement": "Each call on a name that isn't a function name was refused with MalformedXML before CloudFront looked for the function.",
+          "tests": ["T41"]
+        },
+        "config": {
+          "statement": "A missing FunctionConfig, Comment or Runtime was refused with MalformedXML.",
+          "tests": ["T11"]
+        },
+        "code": {
+          "statement": "So was a missing or empty FunctionCode.",
+          "tests": ["T23"]
+        },
+        "ifMatch": {
+          "statement": "So was a missing IfMatch.",
+          "tests": ["T30"]
+        },
+        "event": {
+          "statement": "So was TestFunction without an event object.",
+          "tests": ["T40"]
+        },
+        "maxItems": {
+          "statement": "ListFunctions refused MaxItems 0 with MalformedXML.",
+          "tests": ["T37"]
+        },
+        "store": {
+          "statement": "So was an association without Quantity or KeyValueStoreARN.",
+          "tests": ["T17"]
+        }
       }
     },
     {
@@ -2662,25 +2402,22 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/etag.test.ts",
-              "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The function was unchanged after the refused calls.",
+            "tests": ["T30"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/etag.test.ts",
-            "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists InvalidIfMatchVersion for UpdateFunction, PublishFunction, TestFunction and DeleteFunction.",
+          "provider": ["S26"]
+        },
+        "observed": {
+          "statement": "A value that isn't an ETag was refused with InvalidIfMatchVersion.",
+          "tests": ["T30"]
+        }
       }
     },
     {
@@ -2697,55 +2434,53 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/etag.test.ts",
-              "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/function/etag.test.ts",
-              "name": "once the copies have different ETags, UpdateFunction, PublishFunction and DeleteFunction refuse the LIVE copy's ETag with PreconditionFailed, and TestFunction takes the ETag of the copy that its Stage names",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
-        }
-      },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/etag.test.ts",
-            "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-            "verifiedAt": "2026-12-13"
+        "claims": {
+          "earlier": {
+            "statement": "The function was unchanged after the refused calls.",
+            "tests": ["T30"]
           },
-          {
-            "path": "tests/aws/cloudfront/function/etag.test.ts",
-            "name": "once the copies have different ETags, UpdateFunction, PublishFunction and DeleteFunction refuse the LIVE copy's ETag with PreconditionFailed, and TestFunction takes the ETag of the copy that its Stage names",
-            "verifiedAt": "2026-12-13"
+          "live": {
+            "statement": "The LIVE copy's ETag was refused.",
+            "tests": ["T31"]
           }
-        ]
+        }
       },
       "notes": [
         {
           "behaviour": "The API model leaves PreconditionFailed out of TestFunction's errors, but the call answers it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/etag.test.ts",
-                "name": "once the copies have different ETags, UpdateFunction, PublishFunction and DeleteFunction refuse the LIVE copy's ETag with PreconditionFailed, and TestFunction takes the ETag of the copy that its Stage names",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
+          "claims": {
+            "earlier": {
+              "statement": "TestFunction answered PreconditionFailed for an earlier ETag.",
+              "tests": ["T30"]
+            },
+            "live": {
+              "statement": "TestFunction took the ETag of the copy that its Stage named.",
+              "tests": ["T31"]
+            },
+            "modelled": {
+              "statement": "The API model lists TestFunction's errors, and PreconditionFailed isn't among them.",
+              "provider": ["S27"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["modelled", "earlier"],
+              "reason": "The model's errors for TestFunction leave out an error that the call answered."
+            }
+          ]
         }
-      ]
+      ],
+      "claims": {
+        "earlier": {
+          "statement": "An earlier ETag was refused with PreconditionFailed 412.",
+          "tests": ["T30"]
+        },
+        "live": {
+          "statement": "So was the LIVE copy's ETag when it differed from the DEVELOPMENT copy's.",
+          "tests": ["T31"]
+        }
+      }
     },
     {
       "code": "FunctionInUse",
@@ -2756,25 +2491,22 @@
       "calls": ["DeleteFunction"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/in-use.slow.test.ts",
-              "name": "once a cache behavior uses the published function, both copies' Status goes from IN_PROGRESS to DEPLOYED, DeleteFunction is refused with FunctionInUse 409, and UpdateFunction and PublishFunction are accepted; DeleteFunction is accepted as soon as UpdateDistribution leaves the function out",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The function was deleted only after the distribution left it out.",
+            "tests": ["T29"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/in-use.slow.test.ts",
-            "name": "once a cache behavior uses the published function, both copies' Status goes from IN_PROGRESS to DEPLOYED, DeleteFunction is refused with FunctionInUse 409, and UpdateFunction and PublishFunction are accepted; DeleteFunction is accepted as soon as UpdateDistribution leaves the function out",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists FunctionInUse for DeleteFunction.",
+          "provider": ["S28"]
+        },
+        "observed": {
+          "statement": "DeleteFunction of a function that a cache behavior used was refused with FunctionInUse 409.",
+          "tests": ["T29"]
+        }
       }
     },
     {
@@ -2783,53 +2515,54 @@
       "status": 500,
       "message": "The test returned an unexpected result.",
       "calls": ["TestFunction"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/test-function.test.ts",
-            "name": "TestFunction refuses an event object that isn't JSON with TestFunctionFailed 500, no event object with MalformedXML, and Stage LIVE of an unpublished function with NoSuchFunctionExists",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "TestFunction answers TestFunctionFailed for an event object that isn't JSON. It answers a function that throws, or code that doesn't compile, with FunctionErrorMessage in a successful answer.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/test-function.test.ts",
-                "name": "TestFunction refuses an event object that isn't JSON with TestFunctionFailed 500, no event object with MalformedXML, and Stage LIVE of an unpublished function with NoSuchFunctionExists",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/test-function.test.ts",
-                "name": "TestFunction answers a function that throws with its error in FunctionErrorMessage and FunctionOutput `{}`, keeping the lines logged before the throw",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/function/code.test.ts",
-                "name": "CreateFunction, UpdateFunction and PublishFunction accept code that doesn't compile, and TestFunction answers the SyntaxError in FunctionErrorMessage",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "notJson": {
+              "statement": "TestFunction answered TestFunctionFailed for an event object that isn't JSON.",
+              "tests": ["T40"]
+            },
+            "throws": {
+              "statement": "It answered a function that threw with FunctionErrorMessage in a successful answer.",
+              "tests": ["T36"]
+            },
+            "syntax": {
+              "statement": "It answered code that doesn't compile the same way.",
+              "tests": ["T25"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists TestFunctionFailed for TestFunction.",
+          "provider": ["S29"]
+        },
+        "observed": {
+          "statement": "TestFunction with an event object that isn't JSON was refused with TestFunctionFailed 500.",
+          "tests": ["T40"]
+        }
+      }
     },
     {
       "code": "UnsupportedOperation",
       "kind": "refused",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "claims": {
+          "modelled": {
+            "statement": "The API model lists UnsupportedOperation for the eight function calls.",
+            "provider": ["S31"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists UnsupportedOperation with status 400.",
+          "provider": ["S30"]
+        }
       }
     },
     {
@@ -2839,25 +2572,19 @@
       "status": 500,
       "calls": ["CreateFunction"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/required.test.ts",
-            "name": "CreateFunction without a tag Key returns InternalFailure 500 and creates no resource",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/function/required.test.ts",
-              "name": "CreateFunction without a tag Key returns InternalFailure 500 and creates no resource",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The failed create made no resource.",
+            "tests": ["T27"]
+          }
+        }
+      },
+      "claims": {
+        "observed": {
+          "statement": "CreateFunction without a tag Key returned InternalFailure 500.",
+          "tests": ["T27"]
         }
       }
     },
@@ -2867,19 +2594,15 @@
       "status": 500,
       "calls": ["CreateFunction", "ListFunctions"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
-            "name": "CreateFunction returns InternalError 500 for one key value store with Quantity 2 or 0",
-            "verifiedAt": "2026-12-16"
-          },
-          {
-            "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
-            "name": "ListFunctions returns InternalError 500 for the marker garbage",
-            "verifiedAt": "2026-12-16"
-          }
-        ]
+      "claims": {
+        "create": {
+          "statement": "CreateFunction returned InternalError 500 for one key value store with Quantity 2 or 0.",
+          "tests": ["T16"]
+        },
+        "list": {
+          "statement": "ListFunctions returned InternalError 500 for the marker garbage.",
+          "tests": ["T38"]
+        }
       }
     },
     {
@@ -2888,30 +2611,24 @@
       "status": 503,
       "calls": ["TestFunction"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
-            "name": "TestFunction returns ServiceUnavailable 503 for an empty JSON object",
-            "verifiedAt": "2026-12-16"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "TestFunction returned ServiceUnavailable 503 for the event object `{}`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
-                "name": "TestFunction returns ServiceUnavailable 503 for an empty JSON object",
-                "verifiedAt": "2026-12-16"
-              }
-            ]
+          "claims": {
+            "emptyEvent": {
+              "statement": "TestFunction returned ServiceUnavailable 503 for the event object `{}`.",
+              "tests": ["T42"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "observed": {
+          "statement": "TestFunction returned ServiceUnavailable 503 for an empty JSON object.",
+          "tests": ["T42"]
+        }
+      }
     }
   ],
   "limits": [
@@ -2920,14 +2637,11 @@
       "measure": "CloudFront functions per account",
       "max": "100",
       "adjustable": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for CloudFront functions",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas reported the default limits for CloudFront functions.",
+          "tests": ["T43"]
+        }
       }
     },
     {
@@ -2935,15 +2649,274 @@
       "measure": "distributions per function",
       "max": "100",
       "adjustable": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/function/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for CloudFront functions",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas reported the default limits for CloudFront functions.",
+          "tests": ["T43"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Amazon CloudFront endpoints"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S2": "DescribeFunctionRequest, Name, required",
+        "S3": "GetFunctionRequest, Name, required",
+        "S4": "UpdateFunctionRequest, Name, required",
+        "S5": "PublishFunctionRequest, Name, required",
+        "S6": "TestFunctionRequest, Name, required",
+        "S7": "DeleteFunctionRequest, Name, required",
+        "S8": "UpdateFunctionRequest, members",
+        "S9": "KeyValueStoreAssociations, Quantity, required",
+        "S10": "KeyValueStoreAssociation, KeyValueStoreARN, required",
+        "S11": "FunctionBlob, length",
+        "S12": "Tag, Key, required",
+        "S13": "operations, CreateFunction",
+        "S14": "operations, DescribeFunction",
+        "S15": "operations, GetFunction",
+        "S16": "operations, UpdateFunction",
+        "S17": "operations, DeleteFunction",
+        "S18": "operations, PublishFunction",
+        "S19": "operations, TestFunction",
+        "S20": "operations, ListFunctions",
+        "S21": "operations, CreateFunction, errors, FunctionAlreadyExists",
+        "S22": "operations, CreateFunction and UpdateFunction, errors, FunctionSizeLimitExceeded",
+        "S23": "CreateFunction, UpdateFunction, PublishFunction, TestFunction and ListFunctions, errors, InvalidArgument",
+        "S24": "operations, CreateFunction, errors, TooManyFunctions",
+        "S25": "DescribeFunction, GetFunction, UpdateFunction, PublishFunction, TestFunction and DeleteFunction, errors, NoSuchFunctionExists",
+        "S26": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction, errors, InvalidIfMatchVersion",
+        "S27": "TestFunction, errors",
+        "S28": "operations, DeleteFunction, errors, FunctionInUse",
+        "S29": "operations, TestFunction, errors, TestFunctionFailed",
+        "S30": "UnsupportedOperation",
+        "S31": "Function operations, errors, UnsupportedOperation"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/function/create-existing.test.ts",
+      "name": "CreateFunction accepts the Name of a deleted function at once",
+      "verifiedAt": "2026-12-13"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/function/stages.test.ts",
+      "name": "CreateFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an ETag and a Location; DescribeFunction and GetFunction answer that copy without a Stage, and refuse Stage LIVE with NoSuchFunctionExists until the function is published",
+      "verifiedAt": "2026-12-13"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/function/stages.test.ts",
+      "name": "PublishFunction copies the DEVELOPMENT copy's config and code to the LIVE copy and answers the LIVE copy without an ETag; both copies then have Status UNASSOCIATED, and the DEVELOPMENT copy keeps its ETag",
+      "verifiedAt": "2026-12-13"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/function/stages.test.ts",
+      "name": "UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the published config, code and ETag, and Status stays UNASSOCIATED, until PublishFunction copies the change and gives the LIVE copy a new ETag and LastModifiedTime but the same CreatedTime",
+      "verifiedAt": "2026-12-13"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/function/create-existing.test.ts",
+      "name": "CreateFunction with the name of an existing function is refused with FunctionAlreadyExists 409, whether or not the request matches the function, and the function is unchanged",
+      "verifiedAt": "2026-12-13"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/function/global.test.ts",
+      "name": "DescribeFunction from eu-west-2 reads the function created from us-east-1",
+      "verifiedAt": "2026-12-15"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/function/name.test.ts",
+      "name": "CreateFunction without Name is refused with MalformedXML that the member must not be null",
+      "verifiedAt": "2026-12-13"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/function/name.test.ts",
+      "name": "a Name of 64 characters of letters, digits, - and _ is accepted",
+      "verifiedAt": "2026-12-13"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/function/name.test.ts",
+      "name": "CreateFunction refuses a Name of 65 characters, an empty Name, or a Name with another character, with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/function/stages.test.ts",
+      "name": "the DEVELOPMENT copy's Arn and CreatedTime stay the same through UpdateFunction and PublishFunction, and its LastModifiedTime in a read is a few milliseconds later than in the answer of the call that changed it",
+      "verifiedAt": "2026-12-13"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/function/config.test.ts",
+      "name": "CreateFunction and UpdateFunction without FunctionConfig, its Comment or its Runtime are refused with MalformedXML that the member must not be null",
+      "verifiedAt": "2026-12-13"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/function/config.test.ts",
+      "name": "a Comment of 128 characters is accepted, and 129 is refused by CreateFunction and UpdateFunction with InvalidArgument",
+      "verifiedAt": "2026-12-13"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/function/list.test.ts",
+      "name": "ListFunctions without Stage lists each copy of a published function, with Stage only that copy, and answers each copy's Name, Runtime, ARN, Stage, CreatedTime and LastModifiedTime without its Comment or Status",
+      "verifiedAt": "2026-12-13"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/function/config.test.ts",
+      "name": "CreateFunction and UpdateFunction refuse a Runtime other than cloudfront-js-1.0 and cloudfront-js-2.0 with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/function/config.test.ts",
+      "name": "UpdateFunction sets the Comment, including to an empty string, and changes the Runtime both ways",
+      "verifiedAt": "2026-12-13"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
+      "name": "CreateFunction returns InternalError 500 for one key value store with Quantity 2 or 0",
+      "verifiedAt": "2026-12-16"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/function/required.test.ts",
+      "name": "CreateFunction and UpdateFunction require Quantity and each association's KeyValueStoreARN",
+      "verifiedAt": "2026-12-14"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
+      "name": "CreateFunction and UpdateFunction refuse two key value stores, a store that doesn't exist, a store with Runtime cloudfront-js-1.0 with InvalidArgument, and an ARN that isn't a store's with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/key-value-store/in-use.test.ts",
+      "name": "DeleteKeyValueStore of a store that a function is associated with is refused with CannotDeleteEntityWhileInUse 409, and the store is kept",
+      "verifiedAt": "2026-12-13"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/key-value-store/in-use.test.ts",
+      "name": "a function can't be associated with a store until the store is READY",
+      "verifiedAt": "2026-12-13"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
+      "name": "CreateFunction keeps one association of a key value store that is sent twice",
+      "verifiedAt": "2026-12-13"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/function/key-value-store.test.ts",
+      "name": "CreateFunction and UpdateFunction associate a key value store, which DescribeFunction and ListFunctions answer; UpdateFunction replaces it, and removes it when KeyValueStoreAssociations is omitted or has Quantity 0 and no Items",
+      "verifiedAt": "2026-12-13"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront/function/code.test.ts",
+      "name": "CreateFunction and UpdateFunction refuse a missing or empty FunctionCode with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T24": {
+      "path": "tests/aws/cloudfront/function/code.test.ts",
+      "name": "FunctionCode of 10,240 bytes is accepted; 10,241 bytes is refused with FunctionSizeLimitExceeded 413 by CreateFunction and UpdateFunction, and more than 40,960 with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T25": {
+      "path": "tests/aws/cloudfront/function/code.test.ts",
+      "name": "CreateFunction, UpdateFunction and PublishFunction accept code that doesn't compile, and TestFunction answers the SyntaxError in FunctionErrorMessage",
+      "verifiedAt": "2026-12-13"
+    },
+    "T26": {
+      "path": "tests/aws/cloudfront/function/tags.test.ts",
+      "name": "CreateFunction refuses a tag key with a character outside the tag pattern with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T27": {
+      "path": "tests/aws/cloudfront/function/required.test.ts",
+      "name": "CreateFunction without a tag Key returns InternalFailure 500 and creates no resource",
+      "verifiedAt": "2026-12-14"
+    },
+    "T28": {
+      "path": "tests/aws/cloudfront/function/tags.test.ts",
+      "name": "CreateFunction tags the function with Tags, which ListTagsForResource answers for the function's ARN, a tag without a Value with an empty one; TagResource and UntagResource change them",
+      "verifiedAt": "2026-12-13"
+    },
+    "T29": {
+      "path": "tests/aws/cloudfront/function/in-use.slow.test.ts",
+      "name": "once a cache behavior uses the published function, both copies' Status goes from IN_PROGRESS to DEPLOYED, DeleteFunction is refused with FunctionInUse 409, and UpdateFunction and PublishFunction are accepted; DeleteFunction is accepted as soon as UpdateDistribution leaves the function out",
+      "verifiedAt": "2026-12-13"
+    },
+    "T30": {
+      "path": "tests/aws/cloudfront/function/etag.test.ts",
+      "name": "UpdateFunction, PublishFunction, TestFunction and DeleteFunction without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag of the DEVELOPMENT copy with PreconditionFailed, and the function is unchanged",
+      "verifiedAt": "2026-12-13"
+    },
+    "T31": {
+      "path": "tests/aws/cloudfront/function/etag.test.ts",
+      "name": "once the copies have different ETags, UpdateFunction, PublishFunction and DeleteFunction refuse the LIVE copy's ETag with PreconditionFailed, and TestFunction takes the ETag of the copy that its Stage names",
+      "verifiedAt": "2026-12-13"
+    },
+    "T32": {
+      "path": "tests/aws/cloudfront/function/etag.test.ts",
+      "name": "an ETag names a version of a copy, not its content: each new function's DEVELOPMENT copy and its first LIVE copy have the same first ETag, each UpdateFunction gives the next ETag even when it changes nothing, and so the DEVELOPMENT copy's ETag is the LIVE copy's when they have had as many versions",
+      "verifiedAt": "2026-12-13"
+    },
+    "T33": {
+      "path": "tests/aws/cloudfront/function/permission.test.ts",
+      "name": "each function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403 that names the call's action",
+      "verifiedAt": "2026-12-13"
+    },
+    "T34": {
+      "path": "tests/aws/cloudfront/function/not-found.test.ts",
+      "name": "DeleteFunction removes both copies of a published function at once, and then each call on its name is refused with NoSuchFunctionExists 404",
+      "verifiedAt": "2026-12-13"
+    },
+    "T35": {
+      "path": "tests/aws/cloudfront/function/test-function.test.ts",
+      "name": "TestFunction runs the DEVELOPMENT copy on the event object and answers the copy's summary, its output as JSON, its log lines, its compute utilization and an empty FunctionErrorMessage",
+      "verifiedAt": "2026-12-13"
+    },
+    "T36": {
+      "path": "tests/aws/cloudfront/function/test-function.test.ts",
+      "name": "TestFunction answers a function that throws with its error in FunctionErrorMessage and FunctionOutput `{}`, keeping the lines logged before the throw",
+      "verifiedAt": "2026-12-13"
+    },
+    "T37": {
+      "path": "tests/aws/cloudfront/function/list.test.ts",
+      "name": "ListFunctions pages with MaxItems and NextMarker, and refuses MaxItems 0 with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T38": {
+      "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
+      "name": "ListFunctions returns InternalError 500 for the marker garbage",
+      "verifiedAt": "2026-12-16"
+    },
+    "T39": {
+      "path": "tests/aws/cloudfront/function/distribution.test.ts",
+      "name": "CreateDistribution refuses a cache behavior that uses a function that was never published with InvalidArgument",
+      "verifiedAt": "2026-12-13"
+    },
+    "T40": {
+      "path": "tests/aws/cloudfront/function/test-function.test.ts",
+      "name": "TestFunction refuses an event object that isn't JSON with TestFunctionFailed 500, no event object with MalformedXML, and Stage LIVE of an unpublished function with NoSuchFunctionExists",
+      "verifiedAt": "2026-12-13"
+    },
+    "T41": {
+      "path": "tests/aws/cloudfront/function/not-found.test.ts",
+      "name": "each call on a name that isn't a function's name pattern is refused with MalformedXML before CloudFront looks for the function",
+      "verifiedAt": "2026-12-13"
+    },
+    "T42": {
+      "path": "tests/aws/cloudfront/function/provider-errors.slow.test.ts",
+      "name": "TestFunction returns ServiceUnavailable 503 for an empty JSON object",
+      "verifiedAt": "2026-12-16"
+    },
+    "T43": {
+      "path": "tests/aws/cloudfront/function/account-quota.test.ts",
+      "name": "AWS Service Quotas reports the default limits for CloudFront functions",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }
