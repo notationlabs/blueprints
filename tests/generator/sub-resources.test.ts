@@ -286,6 +286,8 @@ test("API Gateway APIs and stages build different ARNs for the same tag call", a
     identity: { fields: ["ResourceArn", "Key"], notes: [] },
     fields: [field("ResourceArn"), field("Key"), field("Value")],
     calls: [{ ...tagging, sends: [arn] }],
+    sources: source.sources,
+    tests: source.tests,
   });
   function parent(name: "Api" | "Stage", builderFunction: string) {
     const ids: Blueprint["identity"]["fields"] =
