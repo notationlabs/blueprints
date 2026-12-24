@@ -191,12 +191,12 @@ test("a record has no secrets, and names the calls that no teardown knows", asyn
   );
   await aws("SSO.GetRoleCredentials", { accessToken: SECRET }, { SECRET });
   await aws("IAM.CreateAccessKey", { UserName: "u" }, { SECRET });
-  await cloudflare("POST /accounts/0a1b/queues", { SECRET }, { SECRET });
+  await cloudflare("POST /accounts/0a1b/widgets", { SECRET }, { SECRET });
   await cloudflare("GET /accounts/a/tokens", undefined, { SECRET });
   expect(JSON.stringify(lines)).not.toContain(SECRET);
   expect(readLeft(batch(), kinds, lines).unknown).toEqual([
     "iam.CreateAccessKey",
-    "POST /accounts/*/queues",
+    "POST /accounts/*/widgets",
   ]);
 });
 
