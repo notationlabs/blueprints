@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/field-level-encryption-config",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "FieldLevelEncryption",
@@ -13,24 +13,19 @@
       {
         "behaviour": "CallerReference is unique among the account's configs, and another config can have the same Comment and profiles. Once a config is deleted, another config can take its CallerReference at once.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
-              "name": "CreateFieldLevelEncryptionConfig with the CallerReference of a config is refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input, and the config is unchanged",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
-              "name": "two configs with different CallerReferences can have the same Comment and profiles",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
-              "name": "the CallerReference of a deleted config can be used again at once",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "unique": {
+            "statement": "CreateFieldLevelEncryptionConfig with the CallerReference of an existing config was refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input, and the config was unchanged.",
+            "tests": ["T1"]
+          },
+          "sameContent": {
+            "statement": "Two configs with different CallerReferences were created with the same Comment and profiles.",
+            "tests": ["T2"]
+          },
+          "reuse": {
+            "statement": "Right after a config was deleted, another one was created with its CallerReference and got a different Id.",
+            "tests": ["T3"]
+          }
         }
       }
     ]
@@ -50,39 +45,48 @@
       "requiredBy": [
         {
           "call": "GetFieldLevelEncryption",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in the GetFieldLevelEncryption request.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GetFieldLevelEncryptionConfig",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in the GetFieldLevelEncryptionConfig request.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "UpdateFieldLevelEncryptionConfig",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in the UpdateFieldLevelEncryptionConfig request.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "DeleteFieldLevelEncryptionConfig",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in the DeleteFieldLevelEncryptionConfig request.",
+              "provider": ["S4"]
+            }
           }
         }
       ],
       "immutable": {
         "note": "UpdateFieldLevelEncryptionConfig keeps it, and the reads find the config by it after the update.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-              "name": "UpdateFieldLevelEncryptionConfig replaces Comment, the query arg profiles, the content type profile and both Forward flags, keeps Id and CallerReference, answers a new ETag and a later LastModifiedTime, and the next reads return the change",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "UpdateFieldLevelEncryptionConfig returned the same Id, and reads by it returned the change.",
+            "tests": ["T4"]
+          }
         }
       },
       "returnedBy": [
@@ -106,14 +110,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                "name": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig without IfMatch, or with an IfMatch that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag of the config with PreconditionFailed; the config is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "UpdateFieldLevelEncryptionConfig without IfMatch was refused with InvalidIfMatchVersion, and the config was unchanged.",
+              "tests": ["T5"]
+            }
           }
         },
         {
@@ -123,14 +124,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                "name": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig without IfMatch, or with an IfMatch that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag of the config with PreconditionFailed; the config is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "DeleteFieldLevelEncryptionConfig without IfMatch was refused with InvalidIfMatchVersion, and the config was unchanged.",
+              "tests": ["T5"]
+            }
           }
         }
       ],
@@ -144,14 +142,11 @@
           "kind": "refused",
           "message": "The request failed because it didn't meet the preconditions in one or more request-header fields."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-              "name": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig without IfMatch, or with an IfMatch that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag of the config with PreconditionFailed; the config is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "stale": {
+            "statement": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig with an earlier ETag of the config were refused with PreconditionFailed, and the config was unchanged.",
+            "tests": ["T5"]
+          }
         }
       },
       "changedBy": ["UpdateFieldLevelEncryptionConfig"],
@@ -165,14 +160,11 @@
         {
           "behaviour": "An ETag names a version, not a config: two new configs answer the same ETag.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-                "name": "two new configs answer the same ETag",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "shared": {
+              "statement": "Two new configs with different Ids were answered with the same ETag.",
+              "tests": ["T6"]
+            }
           }
         }
       ]
@@ -204,14 +196,11 @@
             "code": "MalformedXML",
             "kind": "invalid input"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateFieldLevelEncryptionConfig without CallerReference was refused with MalformedXML, saying that the member must not be null.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -220,14 +209,11 @@
             "code": "MalformedXML",
             "kind": "invalid input"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateFieldLevelEncryptionConfig without CallerReference was refused with MalformedXML, saying that the member must not be null.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -240,14 +226,11 @@
             "kind": "invalid input",
             "message": "The parameter CallerReference is too small or empty."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                "name": "a CallerReference of 128 characters is accepted, and 129 characters or an empty CallerReference are refused with InvalidArgument by CreateFieldLevelEncryptionConfig",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "CreateFieldLevelEncryptionConfig with an empty CallerReference was refused with InvalidArgument.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -258,14 +241,11 @@
             "kind": "invalid input",
             "message": "The parameter CallerReference is too big."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                "name": "a CallerReference of 128 characters is accepted, and 129 characters or an empty CallerReference are refused with InvalidArgument by CreateFieldLevelEncryptionConfig",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "long": {
+              "statement": "CreateFieldLevelEncryptionConfig accepted a CallerReference of 128 characters and refused one of 129 with InvalidArgument.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -276,14 +256,11 @@
             "kind": "already exists",
             "message": "The caller reference that you are using to create a field level encryption config is associated with another field level encryption config in your account."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
-                "name": "CreateFieldLevelEncryptionConfig with the CallerReference of a config is refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input, and the config is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "reused": {
+              "statement": "CreateFieldLevelEncryptionConfig with the CallerReference of an existing config was refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input.",
+              "tests": ["T1"]
+            }
           }
         },
         {
@@ -294,14 +271,11 @@
             "kind": "invalid input",
             "message": "You cannot update the value of CallerReference."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                "name": "UpdateFieldLevelEncryptionConfig with another CallerReference is refused with IllegalUpdate 'You cannot update the value of CallerReference.', and the config is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "changed": {
+              "statement": "UpdateFieldLevelEncryptionConfig with another CallerReference was refused with IllegalUpdate, and the config was unchanged.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -325,14 +299,11 @@
         {
           "valueOrPattern": "more than 128 characters",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                  "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument 'The parameter Comment is too big.' by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "both": {
+                "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused a Comment of 129 characters.",
+                "tests": ["T10"]
+              }
             }
           },
           "error": {
@@ -340,14 +311,11 @@
             "kind": "invalid input",
             "message": "The parameter Comment is too big."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument 'The parameter Comment is too big.' by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "long": {
+              "statement": "A Comment of 128 characters was accepted and one of 129 was refused with InvalidArgument 'The parameter Comment is too big.'",
+              "tests": ["T10"]
+            }
           }
         }
       ],
@@ -356,26 +324,20 @@
       "clearedBy": ["UpdateFieldLevelEncryptionConfig"],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-              "name": "UpdateFieldLevelEncryptionConfig without Comment removes it, and reads return Comment ''",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "removed": {
+            "statement": "UpdateFieldLevelEncryptionConfig without Comment removed it: the answer and the next read had Comment ''.",
+            "tests": ["T11"]
+          }
         }
       },
       "readWhenNeverSet": {
         "value": "\"\"",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-              "name": "a config created without Comment and QueryArgProfileConfig is read with Comment '' and a QueryArgProfileConfig of ForwardWhenQueryArgProfileIsUnknown false and no query arg profiles",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "A config created without QueryArgProfileConfig, and without a Comment, had Comment '' in the create answer and in a read.",
+            "tests": ["T12"]
+          }
         }
       },
       "returnedBy": [
@@ -400,14 +362,11 @@
             "kind": "invalid input",
             "message": "QueryArgProfileConfig is required for updates"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                "name": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig or its QueryArgProfiles, or without ContentTypeProfileConfig or its ContentTypeProfiles, is refused with IllegalUpdate, and the config is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig was refused with IllegalUpdate, and the config was unchanged.",
+              "tests": ["T13"]
+            }
           }
         }
       ],
@@ -415,14 +374,11 @@
         {
           "valueOrPattern": "no query arg profiles, while no content type profile has a ProfileId",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                  "name": "a config with no query arg profile and no content type profile with a ProfileId is refused with QueryArgProfileEmpty by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "both": {
+                "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused this with QueryArgProfileEmpty.",
+                "tests": ["T14"]
+              }
             }
           },
           "error": {
@@ -430,14 +386,11 @@
             "kind": "invalid input",
             "message": "The query arg profile in field level encryption config cannot be empty when content type profile is empty or when no default profile id is given in any content type profile."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                "name": "a config with no query arg profile and no content type profile with a ProfileId is refused with QueryArgProfileEmpty by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "A request with no query arg profiles and no content type profile with a ProfileId was refused with QueryArgProfileEmpty.",
+              "tests": ["T14"]
+            }
           }
         }
       ],
@@ -445,14 +398,11 @@
       "updatedBy": ["UpdateFieldLevelEncryptionConfig"],
       "readWhenNeverSet": {
         "value": "{\"ForwardWhenQueryArgProfileIsUnknown\":false,\"QueryArgProfiles\":{\"Quantity\":0,\"Items\":[]}}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-              "name": "a config created without Comment and QueryArgProfileConfig is read with Comment '' and a QueryArgProfileConfig of ForwardWhenQueryArgProfileIsUnknown false and no query arg profiles",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "A config created without QueryArgProfileConfig was read with ForwardWhenQueryArgProfileIsUnknown false and no query arg profiles.",
+            "tests": ["T12"]
+          }
         }
       },
       "returnedBy": [
@@ -475,14 +425,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                    "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateFieldLevelEncryptionConfig without ForwardWhenQueryArgProfileIsUnknown was refused with MalformedXML, saying that the member must not be null.",
+                  "tests": ["T7"]
+                }
               }
             },
             {
@@ -491,14 +438,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                    "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateFieldLevelEncryptionConfig without ForwardWhenQueryArgProfileIsUnknown was refused with MalformedXML, saying that the member must not be null.",
+                  "tests": ["T7"]
+                }
               }
             }
           ],
@@ -526,14 +470,11 @@
                 "kind": "invalid input",
                 "message": "QueryArgProfiles is required for updates"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                    "name": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig or its QueryArgProfiles, or without ContentTypeProfileConfig or its ContentTypeProfiles, is refused with IllegalUpdate, and the config is unchanged",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "required": {
+                  "statement": "UpdateFieldLevelEncryptionConfig with a QueryArgProfileConfig without QueryArgProfiles was refused with IllegalUpdate, and the config was unchanged.",
+                  "tests": ["T13"]
+                }
               }
             }
           ],
@@ -541,14 +482,11 @@
             {
               "valueOrPattern": "a Quantity that isn't the number of Items",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                      "name": "a Quantity that isn't the number of Items is refused with InconsistentQuantities by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "both": {
+                    "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused the mismatched Quantity.",
+                    "tests": ["T15"]
+                  }
                 }
               },
               "error": {
@@ -556,14 +494,11 @@
                 "kind": "invalid input",
                 "message": "The specified quantity of {property} ({quantity}) does not match the actual quantity supplied ({actual})."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                    "name": "a Quantity that isn't the number of Items is refused with InconsistentQuantities by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "mismatch": {
+                  "statement": "A QueryArgProfiles Quantity of 2 with one item was refused with InconsistentQuantities.",
+                  "tests": ["T15"]
+                }
               }
             }
           ],
@@ -589,14 +524,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                        "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "CreateFieldLevelEncryptionConfig without the Quantity of QueryArgProfiles was refused with MalformedXML, saying that the member must not be null.",
+                      "tests": ["T7"]
+                    }
                   }
                 },
                 {
@@ -605,14 +537,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                        "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "UpdateFieldLevelEncryptionConfig without the Quantity of QueryArgProfiles was refused with MalformedXML, saying that the member must not be null.",
+                      "tests": ["T7"]
+                    }
                   }
                 }
               ],
@@ -637,14 +566,11 @@
                 {
                   "valueOrPattern": "more than 5 entries",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                          "name": "5 query arg profiles are accepted, and 6 are refused with TooManyFieldLevelEncryptionQueryArgProfiles by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "both": {
+                        "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused six query arg profiles.",
+                        "tests": ["T16"]
+                      }
                     }
                   },
                   "error": {
@@ -652,14 +578,11 @@
                     "kind": "quota",
                     "message": "Processing your request will cause you to exceed the maximum number of query arg profiles allowed in a field level encryption config."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                        "name": "5 query arg profiles are accepted, and 6 are refused with TooManyFieldLevelEncryptionQueryArgProfiles by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "six": {
+                      "statement": "Five query arg profiles were accepted and six were refused with TooManyFieldLevelEncryptionQueryArgProfiles.",
+                      "tests": ["T16"]
+                    }
                   }
                 },
                 {
@@ -670,14 +593,11 @@
                     "kind": "invalid input",
                     "message": "The parameter QueryArgProfile:queryArg should be unique within a FieldLevelEncryptionConfig."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-                        "name": "a read can reorder query arg profiles, identical entries are stored once, query args that differ only in case stay distinct, and the same query arg with different profiles is refused with InvalidArgument",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "clash": {
+                      "statement": "CreateFieldLevelEncryptionConfig with the same QueryArg mapped to two different profiles was refused with InvalidArgument.",
+                      "tests": ["T17"]
+                    }
                   }
                 }
               ],
@@ -685,14 +605,11 @@
               "updatedBy": ["UpdateFieldLevelEncryptionConfig"],
               "onOmittedEntries": {
                 "entries": "removed",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                      "name": "UpdateFieldLevelEncryptionConfig replaces Comment, the query arg profiles, the content type profile and both Forward flags, keeps Id and CallerReference, answers a new ETag and a later LastModifiedTime, and the next reads return the change",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "replaced": {
+                    "statement": "UpdateFieldLevelEncryptionConfig from the query args `a` and `b` to `c` alone left only `c` in the answer and the reads.",
+                    "tests": ["T4"]
+                  }
                 }
               },
               "returnedBy": [
@@ -716,14 +633,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "omitted": {
+                          "statement": "CreateFieldLevelEncryptionConfig without a query arg profile's QueryArg was refused with MalformedXML, saying that the member must not be null.",
+                          "tests": ["T7"]
+                        }
                       }
                     },
                     {
@@ -732,14 +646,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "omitted": {
+                          "statement": "UpdateFieldLevelEncryptionConfig without a query arg profile's QueryArg was refused with MalformedXML, saying that the member must not be null.",
+                          "tests": ["T7"]
+                        }
                       }
                     }
                   ],
@@ -747,14 +658,11 @@
                     {
                       "valueOrPattern": "an empty value",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                              "name": "a QueryArg of 128 characters of A-Z a-z 0-9 - _ . % * + is accepted; an empty QueryArg, 129 characters and a QueryArg with another character are refused with InvalidArgument by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "both": {
+                            "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused this.",
+                            "tests": ["T18"]
+                          }
                         }
                       },
                       "error": {
@@ -762,27 +670,21 @@
                         "kind": "invalid input",
                         "message": "The parameter QueryArgProfile:queryArgName is too small or empty."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "a QueryArg of 128 characters of A-Z a-z 0-9 - _ . % * + is accepted; an empty QueryArg, 129 characters and a QueryArg with another character are refused with InvalidArgument by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "refused": {
+                          "statement": "An empty QueryArg was refused with InvalidArgument '... queryArgName is too small or empty.'",
+                          "tests": ["T18"]
+                        }
                       }
                     },
                     {
                       "valueOrPattern": "more than 128 characters",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                              "name": "a QueryArg of 128 characters of A-Z a-z 0-9 - _ . % * + is accepted; an empty QueryArg, 129 characters and a QueryArg with another character are refused with InvalidArgument by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "both": {
+                            "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused this.",
+                            "tests": ["T18"]
+                          }
                         }
                       },
                       "error": {
@@ -790,27 +692,21 @@
                         "kind": "invalid input",
                         "message": "The parameter QueryArgProfile:queryArgName is too big."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "a QueryArg of 128 characters of A-Z a-z 0-9 - _ . % * + is accepted; an empty QueryArg, 129 characters and a QueryArg with another character are refused with InvalidArgument by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "refused": {
+                          "statement": "A QueryArg of 129 characters was refused with InvalidArgument '... queryArgName is too big.' One of 128 characters of A-Z, a-z, 0-9, -, _, ., %, * and + was accepted.",
+                          "tests": ["T18"]
+                        }
                       }
                     },
                     {
                       "valueOrPattern": "a character other than A-Z, a-z, 0-9, -, _, ., %, * and +, such as a space, `~`, `/`, `&` or `=`",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                              "name": "a QueryArg of 128 characters of A-Z a-z 0-9 - _ . % * + is accepted; an empty QueryArg, 129 characters and a QueryArg with another character are refused with InvalidArgument by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "both": {
+                            "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused this.",
+                            "tests": ["T18"]
+                          }
                         }
                       },
                       "error": {
@@ -818,14 +714,11 @@
                         "kind": "invalid input",
                         "message": "The parameter QueryArgProfile:queryArg contains illegal characters."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "a QueryArg of 128 characters of A-Z a-z 0-9 - _ . % * + is accepted; an empty QueryArg, 129 characters and a QueryArg with another character are refused with InvalidArgument by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "refused": {
+                          "statement": "A QueryArg with a space, `~`, `/`, `&`, `=`, `#`, `?`, `:` or `é` was refused with InvalidArgument '... queryArg contains illegal characters.' One of 128 characters of A-Z, a-z, 0-9, -, _, ., %, * and + was accepted.",
+                          "tests": ["T18"]
+                        }
                       }
                     }
                   ],
@@ -850,14 +743,11 @@
                     "whenMissing": {
                       "result": "refused",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                              "name": "a ProfileId that no profile has, in a query arg profile or a content type profile, is refused with NoSuchFieldLevelEncryptionProfile by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "both": {
+                            "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused it.",
+                            "tests": ["T19"]
+                          }
                         }
                       },
                       "error": {
@@ -865,27 +755,21 @@
                         "kind": "invalid input",
                         "message": "The specified field level encryption profile does not exist."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "a ProfileId that no profile has, in a query arg profile or a content type profile, is refused with NoSuchFieldLevelEncryptionProfile by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "missing": {
+                          "statement": "A query arg profile whose ProfileId was an unknown ID or empty was refused with NoSuchFieldLevelEncryptionProfile.",
+                          "tests": ["T19"]
+                        }
                       }
                     },
                     "whenDeleted": {
                       "behaviour": "The profile can't be deleted while a query arg profile names it: DeleteFieldLevelEncryptionProfile is refused with FieldLevelEncryptionProfileInUse, and the profile stays.",
                       "status": "verified",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/in-use.test.ts",
-                            "name": "DeleteFieldLevelEncryptionProfile of a profile that only a query arg profile of a config names is refused with FieldLevelEncryptionProfileInUse, and the profile stays",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "inUse": {
+                          "statement": "DeleteFieldLevelEncryptionProfile of a profile named only by a query arg profile of a config was refused with FieldLevelEncryptionProfileInUse, and the profile stayed.",
+                          "tests": ["T20"]
+                        }
                       }
                     }
                   },
@@ -897,14 +781,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "omitted": {
+                          "statement": "CreateFieldLevelEncryptionConfig without a query arg profile's ProfileId was refused with MalformedXML, saying that the member must not be null.",
+                          "tests": ["T7"]
+                        }
                       }
                     },
                     {
@@ -913,14 +794,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "omitted": {
+                          "statement": "UpdateFieldLevelEncryptionConfig without a query arg profile's ProfileId was refused with MalformedXML, saying that the member must not be null.",
+                          "tests": ["T7"]
+                        }
                       }
                     }
                   ],
@@ -940,14 +818,19 @@
                 {
                   "behaviour": "A read can reorder query arg profiles. CloudFront stores identical entries once and counts them once in Quantity. Query args that differ only in case stay distinct.",
                   "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-                        "name": "a read can reorder query arg profiles, identical entries are stored once, query args that differ only in case stay distinct, and the same query arg with different profiles is refused with InvalidArgument",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "order": {
+                      "statement": "A read returned five query arg profiles in another order than the create sent them.",
+                      "tests": ["T17"]
+                    },
+                    "duplicates": {
+                      "statement": "Two identical entries were stored as one, with a Quantity of 1.",
+                      "tests": ["T17"]
+                    },
+                    "case": {
+                      "statement": "The query args `q` and `Q` were stored as two entries.",
+                      "tests": ["T17"]
+                    }
                   }
                 }
               ]
@@ -971,14 +854,11 @@
             "kind": "invalid input",
             "message": "ContentTypeProfileConfig is required for updates"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                "name": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig or its QueryArgProfiles, or without ContentTypeProfileConfig or its ContentTypeProfiles, is refused with IllegalUpdate, and the config is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "UpdateFieldLevelEncryptionConfig without ContentTypeProfileConfig was refused with IllegalUpdate, and the config was unchanged.",
+              "tests": ["T13"]
+            }
           }
         }
       ],
@@ -986,14 +866,11 @@
       "updatedBy": ["UpdateFieldLevelEncryptionConfig"],
       "readWhenNeverSet": {
         "value": "{\"ForwardWhenContentTypeIsUnknown\":false,\"ContentTypeProfiles\":{\"Quantity\":1,\"Items\":[{\"Format\":\"URLEncoded\",\"ContentType\":\"application/x-www-form-urlencoded\",\"ProfileId\":\"\"}]}}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-              "name": "a config created without ContentTypeProfileConfig, without content type profiles, or with a content type profile without ProfileId is read with one content type profile of URLEncoded, application/x-www-form-urlencoded and ProfileId ''",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "default": {
+            "statement": "A config created without ContentTypeProfileConfig was read with ForwardWhenContentTypeIsUnknown false and one content type profile of URLEncoded, application/x-www-form-urlencoded and ProfileId ''.",
+            "tests": ["T21"]
+          }
         }
       },
       "returnedBy": [
@@ -1016,14 +893,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                    "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "CreateFieldLevelEncryptionConfig without ForwardWhenContentTypeIsUnknown was refused with MalformedXML, saying that the member must not be null.",
+                  "tests": ["T7"]
+                }
               }
             },
             {
@@ -1032,14 +906,11 @@
                 "code": "MalformedXML",
                 "kind": "invalid input"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                    "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "UpdateFieldLevelEncryptionConfig without ForwardWhenContentTypeIsUnknown was refused with MalformedXML, saying that the member must not be null.",
+                  "tests": ["T7"]
+                }
               }
             }
           ],
@@ -1067,14 +938,11 @@
                 "kind": "invalid input",
                 "message": "ContentTypeProfiles is required for updates"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                    "name": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig or its QueryArgProfiles, or without ContentTypeProfileConfig or its ContentTypeProfiles, is refused with IllegalUpdate, and the config is unchanged",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "required": {
+                  "statement": "UpdateFieldLevelEncryptionConfig with a ContentTypeProfileConfig without ContentTypeProfiles was refused with IllegalUpdate, and the config was unchanged.",
+                  "tests": ["T13"]
+                }
               }
             }
           ],
@@ -1082,14 +950,11 @@
             {
               "valueOrPattern": "a Quantity that isn't the number of Items",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                      "name": "a Quantity that isn't the number of Items is refused with InconsistentQuantities by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                      "verifiedAt": "2026-12-14"
-                    }
-                  ]
+                "claims": {
+                  "both": {
+                    "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused the mismatched Quantity.",
+                    "tests": ["T15"]
+                  }
                 }
               },
               "error": {
@@ -1097,14 +962,11 @@
                 "kind": "invalid input",
                 "message": "The specified quantity of {property} ({quantity}) does not match the actual quantity supplied ({actual})."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                    "name": "a Quantity that isn't the number of Items is refused with InconsistentQuantities by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "mismatch": {
+                  "statement": "A ContentTypeProfiles Quantity of 0 with one item was refused with InconsistentQuantities.",
+                  "tests": ["T15"]
+                }
               }
             }
           ],
@@ -1130,14 +992,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                        "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "CreateFieldLevelEncryptionConfig without the Quantity of ContentTypeProfiles was refused with MalformedXML, saying that the member must not be null.",
+                      "tests": ["T7"]
+                    }
                   }
                 },
                 {
@@ -1146,14 +1005,11 @@
                     "code": "MalformedXML",
                     "kind": "invalid input"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                        "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "omitted": {
+                      "statement": "UpdateFieldLevelEncryptionConfig without the Quantity of ContentTypeProfiles was refused with MalformedXML, saying that the member must not be null.",
+                      "tests": ["T7"]
+                    }
                   }
                 }
               ],
@@ -1178,14 +1034,11 @@
                 {
                   "valueOrPattern": "a second entry with the ContentType of the first and another ProfileId",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                          "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "both": {
+                        "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused them.",
+                        "tests": ["T22"]
+                      }
                     }
                   },
                   "error": {
@@ -1193,14 +1046,11 @@
                     "kind": "invalid input",
                     "message": "The parameter ContentTypeProfile:contentType should be unique within a FieldLevelEncryptionConfig."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                        "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "second": {
+                      "statement": "Two entries with the same ContentType, one with a ProfileId and one with '', were refused with InvalidArgument saying that contentType should be unique.",
+                      "tests": ["T22"]
+                    }
                   }
                 }
               ],
@@ -1227,14 +1077,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "omitted": {
+                          "statement": "CreateFieldLevelEncryptionConfig without a content type profile's Format was refused with MalformedXML, saying that the member must not be null.",
+                          "tests": ["T7"]
+                        }
                       }
                     },
                     {
@@ -1243,14 +1090,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "omitted": {
+                          "statement": "UpdateFieldLevelEncryptionConfig without a content type profile's Format was refused with MalformedXML, saying that the member must not be null.",
+                          "tests": ["T7"]
+                        }
                       }
                     }
                   ],
@@ -1258,14 +1102,11 @@
                     {
                       "valueOrPattern": "a value other than `URLEncoded`",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                              "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "both": {
+                            "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused it.",
+                            "tests": ["T22"]
+                          }
                         }
                       },
                       "error": {
@@ -1273,14 +1114,11 @@
                         "kind": "invalid input",
                         "message": "1 validation error detected: Value '{Format}' at 'fieldLevelEncryptionConfig.contentTypeProfileConfig.contentTypeProfiles.items.{n}.member.format' failed to satisfy constraint: Member must satisfy enum value set: [URLEncoded]"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "other": {
+                          "statement": "A Format of `JSON` was refused with MalformedXML, naming the enum set [URLEncoded].",
+                          "tests": ["T22"]
+                        }
                       }
                     }
                   ],
@@ -1308,14 +1146,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "omitted": {
+                          "statement": "CreateFieldLevelEncryptionConfig without a content type profile's ContentType was refused with MalformedXML, saying that the member must not be null.",
+                          "tests": ["T7"]
+                        }
                       }
                     },
                     {
@@ -1324,14 +1159,11 @@
                         "code": "MalformedXML",
                         "kind": "invalid input"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "omitted": {
+                          "statement": "UpdateFieldLevelEncryptionConfig without a content type profile's ContentType was refused with MalformedXML, saying that the member must not be null.",
+                          "tests": ["T7"]
+                        }
                       }
                     }
                   ],
@@ -1339,14 +1171,11 @@
                     {
                       "valueOrPattern": "a value other than `application/x-www-form-urlencoded` in any case, or an empty value",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                              "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "both": {
+                            "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused them.",
+                            "tests": ["T22"]
+                          }
                         }
                       },
                       "error": {
@@ -1354,14 +1183,11 @@
                         "kind": "invalid input",
                         "message": "The parameter ContentTypeProfile:ContentType should be one of [application/x-www-form-urlencoded]."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "other": {
+                          "statement": "The ContentTypes `application/json`, `text/plain` and an empty value were refused with InvalidArgument.",
+                          "tests": ["T22"]
+                        }
                       }
                     }
                   ],
@@ -1378,14 +1204,11 @@
                     {
                       "behaviour": "A value in another case, such as `Application/X-WWW-Form-Urlencoded`, is accepted, and reads return it as it was sent.",
                       "status": "verified",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-                            "name": "a ContentType of application/x-www-form-urlencoded in another case is accepted and read as it was sent",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "case": {
+                          "statement": "A create with the ContentType `Application/X-WWW-Form-Urlencoded` was accepted, and a read returned it as sent.",
+                          "tests": ["T23"]
+                        }
                       }
                     }
                   ]
@@ -1400,14 +1223,11 @@
                     "whenMissing": {
                       "result": "refused",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                              "name": "a ProfileId that no profile has, in a query arg profile or a content type profile, is refused with NoSuchFieldLevelEncryptionProfile by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                              "verifiedAt": "2026-12-14"
-                            }
-                          ]
+                        "claims": {
+                          "both": {
+                            "statement": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig each refused it.",
+                            "tests": ["T19"]
+                          }
                         }
                       },
                       "error": {
@@ -1415,27 +1235,21 @@
                         "kind": "invalid input",
                         "message": "The specified field level encryption profile does not exist."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-                            "name": "a ProfileId that no profile has, in a query arg profile or a content type profile, is refused with NoSuchFieldLevelEncryptionProfile by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "missing": {
+                          "statement": "A content type profile with an unknown ProfileId was refused with NoSuchFieldLevelEncryptionProfile.",
+                          "tests": ["T19"]
+                        }
                       }
                     },
                     "whenDeleted": {
                       "behaviour": "The profile can't be deleted while a content type profile names it: DeleteFieldLevelEncryptionProfile is refused with FieldLevelEncryptionProfileInUse, and the profile stays.",
                       "status": "verified",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-profile/in-use.test.ts",
-                            "name": "DeleteFieldLevelEncryptionProfile of a profile that a field-level encryption config names is refused with FieldLevelEncryptionProfileInUse, the profile stays, and UpdateFieldLevelEncryptionProfile still changes it",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "inUse": {
+                          "statement": "DeleteFieldLevelEncryptionProfile of a profile that a config named was refused with FieldLevelEncryptionProfileInUse, the profile stayed, and it could still be updated.",
+                          "tests": ["T24"]
+                        }
                       }
                     }
                   },
@@ -1448,14 +1262,11 @@
                         "kind": "invalid input",
                         "message": "The parameter FieldLevelEncryption profile id in content type profile config is required."
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                            "name": "UpdateFieldLevelEncryptionConfig refuses a content type profile without ProfileId with InvalidArgument, and takes ProfileId '' or no content type profiles as the content type profile without a profile",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "required": {
+                          "statement": "UpdateFieldLevelEncryptionConfig with a content type profile without ProfileId was refused with InvalidArgument, and the config was unchanged. ProfileId '' was accepted.",
+                          "tests": ["T25"]
+                        }
                       }
                     }
                   ],
@@ -1463,14 +1274,11 @@
                   "updatedBy": ["UpdateFieldLevelEncryptionConfig"],
                   "readWhenNeverSet": {
                     "value": "\"\"",
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-                          "name": "a config created without ContentTypeProfileConfig, without content type profiles, or with a content type profile without ProfileId is read with one content type profile of URLEncoded, application/x-www-form-urlencoded and ProfileId ''",
-                          "verifiedAt": "2026-12-14"
-                        }
-                      ]
+                    "claims": {
+                      "default": {
+                        "statement": "The content type profile that CloudFront stored for a create without one had ProfileId ''.",
+                        "tests": ["T21"]
+                      }
                     }
                   },
                   "returnedBy": [
@@ -1487,19 +1295,15 @@
                 {
                   "behaviour": "When the request's ContentTypeProfiles has no Items, or a create's ContentTypeProfileConfig has no ContentTypeProfiles, CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig store one entry of URLEncoded, `application/x-www-form-urlencoded` and ProfileId `''`.",
                   "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-                        "name": "a config created without ContentTypeProfileConfig, without content type profiles, or with a content type profile without ProfileId is read with one content type profile of URLEncoded, application/x-www-form-urlencoded and ProfileId ''",
-                        "verifiedAt": "2026-12-14"
-                      },
-                      {
-                        "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                        "name": "UpdateFieldLevelEncryptionConfig refuses a content type profile without ProfileId with InvalidArgument, and takes ProfileId '' or no content type profiles as the content type profile without a profile",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "create": {
+                      "statement": "CreateFieldLevelEncryptionConfig without ContentTypeProfileConfig, without ContentTypeProfiles, with no Items, or with an entry without ProfileId stored one entry of URLEncoded, application/x-www-form-urlencoded and ProfileId ''.",
+                      "tests": ["T21"]
+                    },
+                    "update": {
+                      "statement": "UpdateFieldLevelEncryptionConfig with ContentTypeProfiles of no items, or with ProfileId '', stored that entry.",
+                      "tests": ["T25"]
+                    }
                   }
                 }
               ]
@@ -1568,15 +1372,15 @@
         }
       ],
       "permission": "cloudfront:CreateFieldLevelEncryptionConfig",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-            "name": "CreateFieldLevelEncryptionConfig answers the config's Id, LastModifiedTime, ETag, Location and config, and GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and ListFieldLevelEncryptionConfigs read it at once; the list entry has no CallerReference",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "IAM authorizes CreateFieldLevelEncryptionConfig with the cloudfront:CreateFieldLevelEncryptionConfig action.",
+          "provider": ["S5"]
+        },
+        "answer": {
+          "statement": "CreateFieldLevelEncryptionConfig answered the config with its Id, LastModifiedTime, ETag and Location, and reads found it at once.",
+          "tests": ["T26"]
+        }
       }
     },
     {
@@ -1622,26 +1426,23 @@
           "code": "NoSuchFieldLevelEncryptionConfig",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-              "name": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig, UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of a config that doesn't exist are refused with NoSuchFieldLevelEncryptionConfig",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetFieldLevelEncryption of a deleted config was refused with NoSuchFieldLevelEncryptionConfig.",
+            "tests": ["T27"]
+          }
         }
       },
       "permission": "cloudfront:GetFieldLevelEncryption",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-            "name": "CreateFieldLevelEncryptionConfig answers the config's Id, LastModifiedTime, ETag, Location and config, and GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and ListFieldLevelEncryptionConfigs read it at once; the list entry has no CallerReference",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "IAM authorizes GetFieldLevelEncryption with the cloudfront:GetFieldLevelEncryption action.",
+          "provider": ["S6"]
+        },
+        "read": {
+          "statement": "GetFieldLevelEncryption returned the created config with its ETag.",
+          "tests": ["T26"]
+        }
       }
     },
     {
@@ -1679,26 +1480,23 @@
           "code": "NoSuchFieldLevelEncryptionConfig",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-              "name": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig, UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of a config that doesn't exist are refused with NoSuchFieldLevelEncryptionConfig",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetFieldLevelEncryptionConfig of a deleted config was refused with NoSuchFieldLevelEncryptionConfig.",
+            "tests": ["T27"]
+          }
         }
       },
       "permission": "cloudfront:GetFieldLevelEncryptionConfig",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-            "name": "CreateFieldLevelEncryptionConfig answers the config's Id, LastModifiedTime, ETag, Location and config, and GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and ListFieldLevelEncryptionConfigs read it at once; the list entry has no CallerReference",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "IAM authorizes GetFieldLevelEncryptionConfig with the cloudfront:GetFieldLevelEncryptionConfig action.",
+          "provider": ["S7"]
+        },
+        "read": {
+          "statement": "GetFieldLevelEncryptionConfig returned the config's settings and its ETag.",
+          "tests": ["T26"]
+        }
       }
     },
     {
@@ -1765,31 +1563,27 @@
           "code": "NoSuchFieldLevelEncryptionConfig",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-              "name": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig, UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of a config that doesn't exist are refused with NoSuchFieldLevelEncryptionConfig",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "UpdateFieldLevelEncryptionConfig of a deleted config was refused with NoSuchFieldLevelEncryptionConfig.",
+            "tests": ["T27"]
+          }
         }
       },
       "permission": "cloudfront:UpdateFieldLevelEncryptionConfig",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-            "name": "UpdateFieldLevelEncryptionConfig replaces Comment, the query arg profiles, the content type profile and both Forward flags, keeps Id and CallerReference, answers a new ETag and a later LastModifiedTime, and the next reads return the change",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-            "name": "UpdateFieldLevelEncryptionConfig without Comment removes it, and reads return Comment ''",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "IAM authorizes UpdateFieldLevelEncryptionConfig with the cloudfront:UpdateFieldLevelEncryptionConfig action.",
+          "provider": ["S8"]
+        },
+        "replaces": {
+          "statement": "UpdateFieldLevelEncryptionConfig replaced the comment, the profiles and the Forward flags with those in the request.",
+          "tests": ["T4"]
+        },
+        "removes": {
+          "statement": "UpdateFieldLevelEncryptionConfig without Comment removed it.",
+          "tests": ["T11"]
+        }
       }
     },
     {
@@ -1810,26 +1604,23 @@
           "code": "NoSuchFieldLevelEncryptionConfig",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-              "name": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig, UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of a config that doesn't exist are refused with NoSuchFieldLevelEncryptionConfig",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "DeleteFieldLevelEncryptionConfig of a deleted config was refused with NoSuchFieldLevelEncryptionConfig.",
+            "tests": ["T27"]
+          }
         }
       },
       "permission": "cloudfront:DeleteFieldLevelEncryptionConfig",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-            "name": "after DeleteFieldLevelEncryptionConfig, GetFieldLevelEncryption and GetFieldLevelEncryptionConfig refuse the config at once with NoSuchFieldLevelEncryptionConfig, and ListFieldLevelEncryptionConfigs leaves it out",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "IAM authorizes DeleteFieldLevelEncryptionConfig with the cloudfront:DeleteFieldLevelEncryptionConfig action.",
+          "provider": ["S9"]
+        },
+        "gone": {
+          "statement": "Right after DeleteFieldLevelEncryptionConfig, the reads refused the config and ListFieldLevelEncryptionConfigs left it out.",
+          "tests": ["T28"]
+        }
       }
     },
     {
@@ -1892,20 +1683,19 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListFieldLevelEncryptionConfigs",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-            "name": "CreateFieldLevelEncryptionConfig answers the config's Id, LastModifiedTime, ETag, Location and config, and GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and ListFieldLevelEncryptionConfigs read it at once; the list entry has no CallerReference",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/list.test.ts",
-            "name": "ListFieldLevelEncryptionConfigs pages with MaxItems and NextMarker, which the last page leaves out, leaves out Items from a page without configs, and refuses a Marker that isn't a config's Id with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "permission": {
+          "statement": "IAM authorizes ListFieldLevelEncryptionConfigs with the cloudfront:ListFieldLevelEncryptionConfigs action.",
+          "provider": ["S10"]
+        },
+        "entry": {
+          "statement": "The ListFieldLevelEncryptionConfigs entry of a new config had its settings without CallerReference.",
+          "tests": ["T26"]
+        },
+        "paging": {
+          "statement": "ListFieldLevelEncryptionConfigs paged with MaxItems and NextMarker, which the last page left out, and left out Items from a page without configs.",
+          "tests": ["T29"]
+        }
       }
     }
   ],
@@ -1924,26 +1714,20 @@
           "code": "FieldLevelEncryptionConfigAlreadyExists",
           "kind": "already exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
-              "name": "CreateFieldLevelEncryptionConfig with the CallerReference of a config is refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input, and the config is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "A repeated CreateFieldLevelEncryptionConfig with the same CallerReference was refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input, and the config was unchanged.",
+            "tests": ["T1"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-              "name": "CreateFieldLevelEncryptionConfig answers the config's Id, LastModifiedTime, ETag, Location and config, and GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and ListFieldLevelEncryptionConfigs read it at once; the list entry has no CallerReference",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and ListFieldLevelEncryptionConfigs read a new config right after CreateFieldLevelEncryptionConfig.",
+            "tests": ["T26"]
+          }
         }
       },
       "notes": []
@@ -1969,14 +1753,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-              "name": "UpdateFieldLevelEncryptionConfig replaces Comment, the query arg profiles, the content type profile and both Forward flags, keeps Id and CallerReference, answers a new ETag and a later LastModifiedTime, and the next reads return the change",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "The reads right after UpdateFieldLevelEncryptionConfig returned the change.",
+            "tests": ["T4"]
+          }
         }
       },
       "notes": []
@@ -1990,14 +1771,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-              "name": "after DeleteFieldLevelEncryptionConfig, GetFieldLevelEncryption and GetFieldLevelEncryptionConfig refuse the config at once with NoSuchFieldLevelEncryptionConfig, and ListFieldLevelEncryptionConfigs leaves it out",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "The reads and ListFieldLevelEncryptionConfigs right after DeleteFieldLevelEncryptionConfig no longer had the config.",
+            "tests": ["T28"]
+          }
         }
       },
       "notes": []
@@ -2018,25 +1796,19 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/permission.test.ts",
-              "name": "a caller without CloudFront permissions is refused each call with AccessDenied",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "all": {
+            "statement": "Each of the six config calls was refused with AccessDenied for a caller without CloudFront permissions.",
+            "tests": ["T30"]
+          }
         }
       },
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/permission.test.ts",
-            "name": "a caller without CloudFront permissions is refused each call with AccessDenied",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "denied": {
+          "statement": "A caller without CloudFront permissions was refused with AccessDenied 403, naming the missing action.",
+          "tests": ["T30"]
+        }
       }
     },
     {
@@ -2053,40 +1825,31 @@
         {
           "behaviour": "The message is 'The specified field level encryption config does not exist.', or 'Id format is invalid' for an Id of the wrong form. UpdateFieldLevelEncryptionConfig refuses an Id of the wrong form with InvalidArgument instead.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-                "name": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig, UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of a config that doesn't exist are refused with NoSuchFieldLevelEncryptionConfig",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-                "name": "an Id of the wrong form is refused with 'Id format is invalid': with NoSuchFieldLevelEncryptionConfig by GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig, and with InvalidArgument by UpdateFieldLevelEncryptionConfig",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "For a deleted config the message was 'The specified field level encryption config does not exist.'",
+              "tests": ["T27"]
+            },
+            "malformed": {
+              "statement": "For the Id `not-an-id` the message was 'Id format is invalid', and UpdateFieldLevelEncryptionConfig answered InvalidArgument instead.",
+              "tests": ["T31"]
+            }
           }
         }
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-            "name": "after DeleteFieldLevelEncryptionConfig, GetFieldLevelEncryption and GetFieldLevelEncryptionConfig refuse the config at once with NoSuchFieldLevelEncryptionConfig, and ListFieldLevelEncryptionConfigs leaves it out",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-            "name": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig, UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of a config that doesn't exist are refused with NoSuchFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-            "name": "an Id of the wrong form is refused with 'Id format is invalid': with NoSuchFieldLevelEncryptionConfig by GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig, and with InvalidArgument by UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "deleted": {
+          "statement": "GetFieldLevelEncryption and GetFieldLevelEncryptionConfig right after a delete were refused with NoSuchFieldLevelEncryptionConfig.",
+          "tests": ["T28"]
+        },
+        "missing": {
+          "statement": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig, UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of a deleted config were refused with this error.",
+          "tests": ["T27"]
+        },
+        "malformed": {
+          "statement": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of the Id `not-an-id` were refused with this error.",
+          "tests": ["T31"]
+        }
       }
     },
     {
@@ -2095,25 +1858,19 @@
       "message": "The caller reference that you are using to create a field level encryption config is associated with another field level encryption config in your account.",
       "status": 409,
       "calls": ["CreateFieldLevelEncryptionConfig"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
-            "name": "CreateFieldLevelEncryptionConfig with the CallerReference of a config is refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input, and the config is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
-              "name": "CreateFieldLevelEncryptionConfig with the CallerReference of a config is refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input, and the config is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The existing config read the same after the refused creates.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "claims": {
+        "returned": {
+          "statement": "CreateFieldLevelEncryptionConfig with a CallerReference in use returned this error.",
+          "tests": ["T1"]
         }
       }
     },
@@ -2126,49 +1883,23 @@
         "UpdateFieldLevelEncryptionConfig",
         "ListFieldLevelEncryptionConfigs"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument 'The parameter Comment is too big.' by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a CallerReference of 128 characters is accepted, and 129 characters or an empty CallerReference are refused with InvalidArgument by CreateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a QueryArg of 128 characters of A-Z a-z 0-9 - _ . % * + is accepted; an empty QueryArg, 129 characters and a QueryArg with another character are refused with InvalidArgument by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
-            "name": "a read can reorder query arg profiles, identical entries are stored once, query args that differ only in case stay distinct, and the same query arg with different profiles is refused with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-            "name": "UpdateFieldLevelEncryptionConfig refuses a content type profile without ProfileId with InvalidArgument, and takes ProfileId '' or no content type profiles as the content type profile without a profile",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
-            "name": "an Id of the wrong form is refused with 'Id format is invalid': with NoSuchFieldLevelEncryptionConfig by GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig, and with InvalidArgument by UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/list.test.ts",
-            "name": "ListFieldLevelEncryptionConfigs pages with MaxItems and NextMarker, which the last page leaves out, leaves out Items from a page without configs, and refuses a Marker that isn't a config's Id with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "inputs": {
+          "statement": "A Comment or CallerReference that was too long, or an empty CallerReference, was refused with InvalidArgument.",
+          "tests": ["T10", "T8"]
+        },
+        "profiles": {
+          "statement": "So were an invalid QueryArg, a ContentType other than application/x-www-form-urlencoded, a QueryArg or ContentType mapped twice, and, on update, a content type profile without ProfileId.",
+          "tests": ["T18", "T22", "T17", "T25"]
+        },
+        "id": {
+          "statement": "UpdateFieldLevelEncryptionConfig of a malformed Id was refused with InvalidArgument.",
+          "tests": ["T31"]
+        },
+        "marker": {
+          "statement": "ListFieldLevelEncryptionConfigs with a Marker that isn't a config's Id was refused with InvalidArgument.",
+          "tests": ["T29"]
+        }
       }
     },
     {
@@ -2180,19 +1911,15 @@
         "UpdateFieldLevelEncryptionConfig"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "A request that left out a required member was refused with MalformedXML.",
+          "tests": ["T7"]
+        },
+        "enum": {
+          "statement": "So was a Format other than URLEncoded.",
+          "tests": ["T22"]
+        }
       }
     },
     {
@@ -2204,14 +1931,11 @@
         "CreateFieldLevelEncryptionConfig",
         "UpdateFieldLevelEncryptionConfig"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a Quantity that isn't the number of Items is refused with InconsistentQuantities by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "mismatch": {
+          "statement": "A Quantity that didn't match the number of Items was refused with this error.",
+          "tests": ["T15"]
+        }
       }
     },
     {
@@ -2223,14 +1947,11 @@
         "CreateFieldLevelEncryptionConfig",
         "UpdateFieldLevelEncryptionConfig"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a ProfileId that no profile has, in a query arg profile or a content type profile, is refused with NoSuchFieldLevelEncryptionProfile by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "A ProfileId that no profile had was refused with this error, with status 404.",
+          "tests": ["T19"]
+        }
       }
     },
     {
@@ -2242,14 +1963,11 @@
         "CreateFieldLevelEncryptionConfig",
         "UpdateFieldLevelEncryptionConfig"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a config with no query arg profile and no content type profile with a ProfileId is refused with QueryArgProfileEmpty by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "empty": {
+          "statement": "A request with neither a query arg profile nor a content type profile with a ProfileId was refused with this error.",
+          "tests": ["T14"]
+        }
       }
     },
     {
@@ -2261,14 +1979,11 @@
         "CreateFieldLevelEncryptionConfig",
         "UpdateFieldLevelEncryptionConfig"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "5 query arg profiles are accepted, and 6 are refused with TooManyFieldLevelEncryptionQueryArgProfiles by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "six": {
+          "statement": "Six query arg profiles were refused with this error.",
+          "tests": ["T16"]
+        }
       }
     },
     {
@@ -2279,8 +1994,11 @@
         "CreateFieldLevelEncryptionConfig",
         "UpdateFieldLevelEncryptionConfig"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "declared": {
+          "statement": "The API model declares TooManyFieldLevelEncryptionContentTypeProfiles for CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig.",
+          "provider": ["S11"]
+        }
       }
     },
     {
@@ -2289,14 +2007,11 @@
       "message": "Processing your request will cause you to exceed the maximum number of field level encryption configs allowed.",
       "status": 400,
       "calls": ["CreateFieldLevelEncryptionConfig"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/quota.slow.test.ts",
-            "name": "an account can have 10 configs: the 11th CreateFieldLevelEncryptionConfig is refused with TooManyFieldLevelEncryptionConfigs",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "eleventh": {
+          "statement": "With ten configs in the account, an eleventh create was refused with this error.",
+          "tests": ["T32"]
+        }
       }
     },
     {
@@ -2308,51 +2023,35 @@
         {
           "behaviour": "The message names what is wrong, such as 'You cannot update the value of CallerReference.' or 'QueryArgProfileConfig is required for updates'.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                "name": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig or its QueryArgProfiles, or without ContentTypeProfileConfig or its ContentTypeProfiles, is refused with IllegalUpdate, and the config is unchanged",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-                "name": "UpdateFieldLevelEncryptionConfig with another CallerReference is refused with IllegalUpdate 'You cannot update the value of CallerReference.', and the config is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "messages": {
+              "statement": "The messages were 'QueryArgProfileConfig is required for updates' and the like for the other missing members.",
+              "tests": ["T13"]
+            },
+            "reference": {
+              "statement": "For another CallerReference the message was 'You cannot update the value of CallerReference.'",
+              "tests": ["T9"]
+            }
           }
         }
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-            "name": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig or its QueryArgProfiles, or without ContentTypeProfileConfig or its ContentTypeProfiles, is refused with IllegalUpdate, and the config is unchanged",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-            "name": "UpdateFieldLevelEncryptionConfig with another CallerReference is refused with IllegalUpdate 'You cannot update the value of CallerReference.', and the config is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-              "name": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig or its QueryArgProfiles, or without ContentTypeProfileConfig or its ContentTypeProfiles, is refused with IllegalUpdate, and the config is unchanged",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-              "name": "UpdateFieldLevelEncryptionConfig with another CallerReference is refused with IllegalUpdate 'You cannot update the value of CallerReference.', and the config is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The config read the same after each refused update.",
+            "tests": ["T13", "T9"]
+          }
+        }
+      },
+      "claims": {
+        "missing": {
+          "statement": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig, ContentTypeProfileConfig or their lists was refused with IllegalUpdate.",
+          "tests": ["T13"]
+        },
+        "reference": {
+          "statement": "UpdateFieldLevelEncryptionConfig with another CallerReference was refused with IllegalUpdate.",
+          "tests": ["T9"]
         }
       }
     },
@@ -2365,14 +2064,11 @@
         "UpdateFieldLevelEncryptionConfig",
         "DeleteFieldLevelEncryptionConfig"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-            "name": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig without IfMatch, or with an IfMatch that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag of the config with PreconditionFailed; the config is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig without IfMatch, or with a value that isn't an ETag, were refused with this error.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -2385,25 +2081,19 @@
         "UpdateFieldLevelEncryptionConfig",
         "DeleteFieldLevelEncryptionConfig"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-            "name": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig without IfMatch, or with an IfMatch that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag of the config with PreconditionFailed; the config is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
-              "name": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig without IfMatch, or with an IfMatch that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag of the config with PreconditionFailed; the config is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The config read the same after the refused calls.",
+            "tests": ["T5"]
+          }
+        }
+      },
+      "claims": {
+        "stale": {
+          "statement": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig with an earlier ETag were refused with this error.",
+          "tests": ["T5"]
         }
       }
     },
@@ -2414,25 +2104,19 @@
       "message": "The field level encryption config is currently associated with a cache behavior. Please disassociate the config before deleting.",
       "status": 409,
       "calls": ["DeleteFieldLevelEncryptionConfig"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/in-use.slow.test.ts",
-            "name": "DeleteFieldLevelEncryptionConfig of a config that a distribution's cache behavior names is refused with FieldLevelEncryptionConfigInUse, the config stays, and UpdateFieldLevelEncryptionConfig still changes it",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-config/in-use.slow.test.ts",
-              "name": "DeleteFieldLevelEncryptionConfig of a config that a distribution's cache behavior names is refused with FieldLevelEncryptionConfigInUse, the config stays, and UpdateFieldLevelEncryptionConfig still changes it",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The config kept its ETag after the refused delete.",
+            "tests": ["T33"]
+          }
+        }
+      },
+      "claims": {
+        "inUse": {
+          "statement": "DeleteFieldLevelEncryptionConfig of a config that a distribution's cache behavior named was refused with this error, and UpdateFieldLevelEncryptionConfig still changed the config.",
+          "tests": ["T33"]
         }
       }
     }
@@ -2446,23 +2130,31 @@
         "code": "TooManyFieldLevelEncryptionConfigs",
         "kind": "quota"
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/quota.slow.test.ts",
-            "name": "an account can have 10 configs: the 11th CreateFieldLevelEncryptionConfig is refused with TooManyFieldLevelEncryptionConfigs",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/account-quota.test.ts",
-            "name": "AWS Service Quotas lists an adjustable default of 10 field-level encryption configurations per account",
-            "verifiedAt": "2026-12-14"
-          }
-        ],
-        "contradicts": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html"
+      "adjustable": true,
+      "claims": {
+        "developerGuide": {
+          "statement": "The developer guide lists a quota of 10 field-level encryption configurations per account.",
+          "provider": ["S12"]
+        },
+        "generalReference": {
+          "statement": "When read on 2026-12-14, the AWS General Reference listed this quota as not adjustable.",
+          "provider": ["S13"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas listed an adjustable default of 10 per account.",
+          "tests": ["T34"]
+        },
+        "enforced": {
+          "statement": "With an applied quota of 10 and ten configs, the eleventh create was refused with TooManyFieldLevelEncryptionConfigs.",
+          "tests": ["T32"]
+        }
       },
-      "adjustable": true
+      "conflicts": [
+        {
+          "between": ["generalReference", "serviceQuotas"],
+          "reason": "The General Reference gave the quota as fixed, while Service Quotas reports it as adjustable."
+        }
+      ]
     },
     {
       "scope": "resource",
@@ -2472,40 +2164,253 @@
         "code": "TooManyFieldLevelEncryptionQueryArgProfiles",
         "kind": "quota"
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "5 query arg profiles are accepted, and 6 are refused with TooManyFieldLevelEncryptionQueryArgProfiles by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "adjustable": false
+      "adjustable": false,
+      "claims": {
+        "documented": {
+          "statement": "The AWS General Reference lists at most 5 query argument profile mappings per configuration, not adjustable.",
+          "provider": ["S14"]
+        },
+        "enforced": {
+          "statement": "Five were accepted and six were refused.",
+          "tests": ["T16"]
+        }
+      }
     },
     {
       "scope": "resource",
       "measure": "CloudFront distributions associated with one field-level encryption config",
       "max": "20",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html"
-      },
-      "adjustable": false
+      "adjustable": false,
+      "claims": {
+        "documented": {
+          "statement": "The AWS General Reference lists at most 20 distributions per field-level encryption configuration, not adjustable.",
+          "provider": ["S15"]
+        }
+      }
     },
     {
       "scope": "resource",
       "measure": "Content type profiles in one config",
       "max": "1",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
-            "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "one": {
+          "statement": "A second content type profile that differed from the first was refused, and the same one sent twice was stored once.",
+          "tests": ["T22"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "GetFieldLevelEncryptionRequest, Id, required",
+        "S2": "GetFieldLevelEncryptionConfigRequest, Id, required",
+        "S3": "UpdateFieldLevelEncryptionConfigRequest, Id, required",
+        "S4": "DeleteFieldLevelEncryptionConfigRequest, Id, required",
+        "S11": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig, errors, TooManyFieldLevelEncryptionContentTypeProfiles"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
+      "basis": "specification",
+      "locations": {
+        "S5": "Actions table, CreateFieldLevelEncryptionConfig",
+        "S6": "Actions table, GetFieldLevelEncryption",
+        "S7": "Actions table, GetFieldLevelEncryptionConfig",
+        "S8": "Actions table, UpdateFieldLevelEncryptionConfig",
+        "S9": "Actions table, DeleteFieldLevelEncryptionConfig",
+        "S10": "Actions table, ListFieldLevelEncryptionConfigs"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S12": "Quotas on field-level encryption, configurations per account"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
+      "basis": "specification",
+      "locations": {
+        "S13": "Amazon CloudFront service quotas, field-level encryption configurations per account",
+        "S14": "Amazon CloudFront service quotas, query argument profile mappings per configuration",
+        "S15": "Amazon CloudFront service quotas, distributions per field-level encryption configuration"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
+      "name": "CreateFieldLevelEncryptionConfig with the CallerReference of a config is refused with FieldLevelEncryptionConfigAlreadyExists, with the same or a different input, and the config is unchanged",
+      "verifiedAt": "2026-12-14"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
+      "name": "two configs with different CallerReferences can have the same Comment and profiles",
+      "verifiedAt": "2026-12-14"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/existing.test.ts",
+      "name": "the CallerReference of a deleted config can be used again at once",
+      "verifiedAt": "2026-12-14"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
+      "name": "UpdateFieldLevelEncryptionConfig replaces Comment, the query arg profiles, the content type profile and both Forward flags, keeps Id and CallerReference, answers a new ETag and a later LastModifiedTime, and the next reads return the change",
+      "verifiedAt": "2026-12-14"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
+      "name": "UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig without IfMatch, or with an IfMatch that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag of the config with PreconditionFailed; the config is unchanged",
+      "verifiedAt": "2026-12-14"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
+      "name": "two new configs answer the same ETag",
+      "verifiedAt": "2026-12-14"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig without CallerReference, a Forward flag, a Quantity, a QueryArg, a query arg profile's ProfileId, a ContentType or a Format are refused with MalformedXML",
+      "verifiedAt": "2026-12-14"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "a CallerReference of 128 characters is accepted, and 129 characters or an empty CallerReference are refused with InvalidArgument by CreateFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
+      "name": "UpdateFieldLevelEncryptionConfig with another CallerReference is refused with IllegalUpdate 'You cannot update the value of CallerReference.', and the config is unchanged",
+      "verifiedAt": "2026-12-14"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument 'The parameter Comment is too big.' by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
+      "name": "UpdateFieldLevelEncryptionConfig without Comment removes it, and reads return Comment ''",
+      "verifiedAt": "2026-12-14"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
+      "name": "a config created without Comment and QueryArgProfileConfig is read with Comment '' and a QueryArgProfileConfig of ForwardWhenQueryArgProfileIsUnknown false and no query arg profiles",
+      "verifiedAt": "2026-12-14"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
+      "name": "UpdateFieldLevelEncryptionConfig without QueryArgProfileConfig or its QueryArgProfiles, or without ContentTypeProfileConfig or its ContentTypeProfiles, is refused with IllegalUpdate, and the config is unchanged",
+      "verifiedAt": "2026-12-14"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "a config with no query arg profile and no content type profile with a ProfileId is refused with QueryArgProfileEmpty by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "a Quantity that isn't the number of Items is refused with InconsistentQuantities by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "5 query arg profiles are accepted, and 6 are refused with TooManyFieldLevelEncryptionQueryArgProfiles by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
+      "name": "a read can reorder query arg profiles, identical entries are stored once, query args that differ only in case stay distinct, and the same query arg with different profiles is refused with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "a QueryArg of 128 characters of A-Z a-z 0-9 - _ . % * + is accepted; an empty QueryArg, 129 characters and a QueryArg with another character are refused with InvalidArgument by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "a ProfileId that no profile has, in a query arg profile or a content type profile, is refused with NoSuchFieldLevelEncryptionProfile by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/in-use.test.ts",
+      "name": "DeleteFieldLevelEncryptionProfile of a profile that only a query arg profile of a config names is refused with FieldLevelEncryptionProfileInUse, and the profile stays",
+      "verifiedAt": "2026-12-14"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
+      "name": "a config created without ContentTypeProfileConfig, without content type profiles, or with a content type profile without ProfileId is read with one content type profile of URLEncoded, application/x-www-form-urlencoded and ProfileId ''",
+      "verifiedAt": "2026-12-14"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/validation.test.ts",
+      "name": "a ContentType other than application/x-www-form-urlencoded, or a second content type profile that isn't the same as the first, is refused with InvalidArgument, and a Format other than URLEncoded with MalformedXML, by CreateFieldLevelEncryptionConfig and UpdateFieldLevelEncryptionConfig; a content type profile sent twice is stored once",
+      "verifiedAt": "2026-12-14"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
+      "name": "a ContentType of application/x-www-form-urlencoded in another case is accepted and read as it was sent",
+      "verifiedAt": "2026-12-14"
+    },
+    "T24": {
+      "path": "tests/aws/cloudfront/field-level-encryption-profile/in-use.test.ts",
+      "name": "DeleteFieldLevelEncryptionProfile of a profile that a field-level encryption config names is refused with FieldLevelEncryptionProfileInUse, the profile stays, and UpdateFieldLevelEncryptionProfile still changes it",
+      "verifiedAt": "2026-12-14"
+    },
+    "T25": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/update.test.ts",
+      "name": "UpdateFieldLevelEncryptionConfig refuses a content type profile without ProfileId with InvalidArgument, and takes ProfileId '' or no content type profiles as the content type profile without a profile",
+      "verifiedAt": "2026-12-14"
+    },
+    "T26": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/create-read.test.ts",
+      "name": "CreateFieldLevelEncryptionConfig answers the config's Id, LastModifiedTime, ETag, Location and config, and GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and ListFieldLevelEncryptionConfigs read it at once; the list entry has no CallerReference",
+      "verifiedAt": "2026-12-14"
+    },
+    "T27": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
+      "name": "GetFieldLevelEncryption, GetFieldLevelEncryptionConfig, UpdateFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig of a config that doesn't exist are refused with NoSuchFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T28": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
+      "name": "after DeleteFieldLevelEncryptionConfig, GetFieldLevelEncryption and GetFieldLevelEncryptionConfig refuse the config at once with NoSuchFieldLevelEncryptionConfig, and ListFieldLevelEncryptionConfigs leaves it out",
+      "verifiedAt": "2026-12-14"
+    },
+    "T29": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/list.test.ts",
+      "name": "ListFieldLevelEncryptionConfigs pages with MaxItems and NextMarker, which the last page leaves out, leaves out Items from a page without configs, and refuses a Marker that isn't a config's Id with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T30": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/permission.test.ts",
+      "name": "a caller without CloudFront permissions is refused each call with AccessDenied",
+      "verifiedAt": "2026-12-14"
+    },
+    "T31": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/delete.test.ts",
+      "name": "an Id of the wrong form is refused with 'Id format is invalid': with NoSuchFieldLevelEncryptionConfig by GetFieldLevelEncryption, GetFieldLevelEncryptionConfig and DeleteFieldLevelEncryptionConfig, and with InvalidArgument by UpdateFieldLevelEncryptionConfig",
+      "verifiedAt": "2026-12-14"
+    },
+    "T32": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/quota.slow.test.ts",
+      "name": "an account can have 10 configs: the 11th CreateFieldLevelEncryptionConfig is refused with TooManyFieldLevelEncryptionConfigs",
+      "verifiedAt": "2026-12-14"
+    },
+    "T33": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/in-use.slow.test.ts",
+      "name": "DeleteFieldLevelEncryptionConfig of a config that a distribution's cache behavior names is refused with FieldLevelEncryptionConfigInUse, the config stays, and UpdateFieldLevelEncryptionConfig still changes it",
+      "verifiedAt": "2026-12-14"
+    },
+    "T34": {
+      "path": "tests/aws/cloudfront/field-level-encryption-config/account-quota.test.ts",
+      "name": "AWS Service Quotas lists an adjustable default of 10 field-level encryption configurations per account",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }

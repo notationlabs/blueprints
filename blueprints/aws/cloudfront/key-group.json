@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/key-group",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "KeyGroup",
@@ -15,24 +15,11 @@
         "via": "list",
         "unique": true,
         "mutable": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/name.test.ts",
-              "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-              "name": "CreateKeyGroup answers the group with its Id, LastModifiedTime and config, an ETag and a Location, and GetKeyGroup, GetKeyGroupConfig and ListKeyGroups read it at once",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/key-group/update.test.ts",
-              "name": "UpdateKeyGroup replaces Name, Items and Comment and answers the group with a later LastModifiedTime and the same Id, and the reads return the change",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "uniqueName": {
+            "statement": "A create or update with another group's Name was refused. Name is found by listing, the groups read by Id, and UpdateKeyGroup can change it.",
+            "tests": ["T1", "T2", "T3"]
+          }
         }
       }
     ],
@@ -40,15 +27,15 @@
       {
         "behaviour": "Clients configured for us-east-1 and eu-west-2 can read the same group by its Id.",
         "status": "verified",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-              "name": "a client configured for eu-west-2 reads the group created through us-east-1 by its Id",
-              "verifiedAt": "2026-12-15"
-            }
-          ]
+        "claims": {
+          "endpoint": {
+            "statement": "The CloudFront API has a single endpoint, in us-east-1.",
+            "provider": ["S1"]
+          },
+          "otherRegion": {
+            "statement": "A client configured for eu-west-2 read by its Id a group created through us-east-1.",
+            "tests": ["T4"]
+          }
         }
       }
     ]
@@ -68,26 +55,38 @@
       "requiredBy": [
         {
           "call": "GetKeyGroup",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in GetKeyGroup.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "GetKeyGroupConfig",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in GetKeyGroupConfig.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "UpdateKeyGroup",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in UpdateKeyGroup.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "DeleteKeyGroup",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in DeleteKeyGroup.",
+              "provider": ["S5"]
+            }
           }
         }
       ],
@@ -100,14 +99,11 @@
             "kind": "not found",
             "message": "Id format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/not-found.test.ts",
-                "name": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group are refused with NoSuchResource 404, and of a malformed Id with NoSuchResource, whose message GetKeyGroup and UpdateKeyGroup give as 'Id format is invalid'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "GetKeyGroup and UpdateKeyGroup refused the malformed Id `bad id!` with NoSuchResource and the message 'Id format is invalid'.",
+              "tests": ["T5"]
+            }
           }
         },
         {
@@ -118,27 +114,21 @@
             "kind": "not found",
             "message": "The specified key group does not exist."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/not-found.test.ts",
-                "name": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group are refused with NoSuchResource 404, and of a malformed Id with NoSuchResource, whose message GetKeyGroup and UpdateKeyGroup give as 'Id format is invalid'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "GetKeyGroupConfig and DeleteKeyGroup refused the malformed Id `bad id!` with NoSuchResource and the message for a missing group.",
+              "tests": ["T5"]
+            }
           }
         }
       ],
       "immutable": {
         "note": "UpdateKeyGroup keeps it, while it changes each of the group's inputs.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/update.test.ts",
-              "name": "UpdateKeyGroup replaces Name, Items and Comment and answers the group with a later LastModifiedTime and the same Id, and the reads return the change",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "keptOnUpdate": {
+            "statement": "UpdateKeyGroup changed Name, Items and Comment and answered with the same Id.",
+            "tests": ["T3"]
+          }
         }
       },
       "returnedBy": [
@@ -163,20 +153,20 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'keyGroupConfig.name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                "name": "CreateKeyGroup without Name or Items is refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateKeyGroup without Name was refused with this MalformedXML error.",
+              "tests": ["T6"]
+            }
           }
         },
         {
           "call": "UpdateKeyGroup",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required in the config that UpdateKeyGroup takes.",
+              "provider": ["S6"]
+            }
           }
         }
       ],
@@ -189,14 +179,11 @@
             "message": "The parameter KeyGroupName is too big."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                  "name": "a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer one, an empty one, or one with another character is refused with InvalidArgument by CreateKeyGroup and UpdateKeyGroup",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateKeyGroup and UpdateKeyGroup each refused a Name of 129 characters with InvalidArgument.",
+                "tests": ["T7"]
+              }
             }
           }
         },
@@ -208,14 +195,11 @@
             "message": "The parameter KeyGroupName is too small or empty."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                  "name": "a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer one, an empty one, or one with another character is refused with InvalidArgument by CreateKeyGroup and UpdateKeyGroup",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateKeyGroup and UpdateKeyGroup each refused an empty Name with InvalidArgument.",
+                "tests": ["T7"]
+              }
             }
           }
         },
@@ -227,14 +211,11 @@
             "message": "The parameter Name contains illegal characters."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                  "name": "a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer one, an empty one, or one with another character is refused with InvalidArgument by CreateKeyGroup and UpdateKeyGroup",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateKeyGroup and UpdateKeyGroup each refused a Name with `.` or a space with InvalidArgument.",
+                "tests": ["T7"]
+              }
             }
           }
         },
@@ -246,14 +227,11 @@
             "message": "Another key group with the same name already exists within the aws account."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                  "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateKeyGroup and UpdateKeyGroup each refused the Name of another group with KeyGroupAlreadyExists.",
+                "tests": ["T1"]
+              }
             }
           }
         }
@@ -271,14 +249,11 @@
         {
           "behaviour": "The Name of a deleted group can be given to another group at once.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "reused": {
+              "statement": "A create used the Name of a deleted group at once after the delete.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -295,14 +270,11 @@
         "whenMissing": {
           "result": "refused",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                  "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateKeyGroup and UpdateKeyGroup each refused the ID of a deleted public key.",
+                "tests": ["T8"]
+              }
             }
           },
           "error": {
@@ -310,27 +282,21 @@
             "kind": "invalid input",
             "message": "The specified CloudFront public key does not exist in key group."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "missingKey": {
+              "statement": "CreateKeyGroup and UpdateKeyGroup refused an ID of a public key that doesn't exist, also beside an existing one, with this InvalidArgument error. The refused creates made no group.",
+              "tests": ["T8"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "DeletePublicKey is refused with PublicKeyInUse while the group contains the key.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/in-use.test.ts",
-                "name": "DeletePublicKey of a key in a key group is refused with PublicKeyInUse 409, and the key stays until the group leaves it out",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "inUse": {
+              "statement": "DeletePublicKey of a key in a key group was refused with PublicKeyInUse, and the key stayed until the group left it out.",
+              "tests": ["T9"]
+            }
           }
         }
       },
@@ -342,20 +308,20 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'keyGroupConfig.items' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                "name": "CreateKeyGroup without Name or Items is refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateKeyGroup without Items was refused with this MalformedXML error.",
+              "tests": ["T6"]
+            }
           }
         },
         {
           "call": "UpdateKeyGroup",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Items as required in the config that UpdateKeyGroup takes.",
+              "provider": ["S7"]
+            }
           }
         }
       ],
@@ -368,14 +334,11 @@
             "message": "The parameter publicKeyIdsList is invalid."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                  "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateKeyGroup and UpdateKeyGroup each refused an empty Items list with InvalidArgument.",
+                "tests": ["T8"]
+              }
             }
           }
         },
@@ -387,14 +350,11 @@
             "message": "Your request contains more public keys in the Key Group than are allowed."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                  "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateKeyGroup and UpdateKeyGroup each refused 6 public keys with TooManyPublicKeysInKeyGroup, and accepted 5 on create.",
+                "tests": ["T10"]
+              }
             }
           }
         }
@@ -410,28 +370,22 @@
       ],
       "onOmittedEntries": {
         "entries": "removed",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/update.test.ts",
-              "name": "UpdateKeyGroup replaces Name, Items and Comment and answers the group with a later LastModifiedTime and the same Id, and the reads return the change",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "replaced": {
+            "statement": "UpdateKeyGroup with other Items replaced the list, so the earlier ID was no longer in the group.",
+            "tests": ["T3"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The answers and reads return an ID that the request sent twice once, and the reads return the IDs in the order of the answer. Compare the IDs as a set.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                "name": "the answers and reads of CreateKeyGroup and UpdateKeyGroup return each ID of Items once, and the reads keep the order of the answer",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "deduplicated": {
+              "statement": "CreateKeyGroup and UpdateKeyGroup answered each repeated ID once, and GetKeyGroup and GetKeyGroupConfig returned the IDs in the order of the answer.",
+              "tests": ["T11"]
+            }
           }
         }
       ]
@@ -451,14 +405,11 @@
             "message": "The parameter Comment is too big."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/key-group/update.test.ts",
-                  "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument by CreateKeyGroup and UpdateKeyGroup",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreateKeyGroup and UpdateKeyGroup each refused a Comment of 129 characters with InvalidArgument, and a create accepted 128.",
+                "tests": ["T12"]
+              }
             }
           }
         }
@@ -468,14 +419,11 @@
       "clearedBy": ["UpdateKeyGroup"],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/update.test.ts",
-              "name": "UpdateKeyGroup without Comment, or with an empty Comment, removes it, though the answer to an empty Comment has it",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "omitRemoves": {
+            "statement": "UpdateKeyGroup without Comment removed it.",
+            "tests": ["T13"]
+          }
         }
       },
       "returnedBy": [
@@ -487,28 +435,22 @@
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-              "name": "a group created without Comment is read without Comment",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "A group created without Comment was answered and read without Comment.",
+            "tests": ["T14"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "UpdateKeyGroup with an empty Comment removes it too, though its answer has the empty Comment: the reads then leave Comment out.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/update.test.ts",
-                "name": "UpdateKeyGroup without Comment, or with an empty Comment, removes it, though the answer to an empty Comment has it",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "emptyRemoves": {
+              "statement": "The answer to UpdateKeyGroup with an empty Comment had the empty Comment, and the reads then left Comment out.",
+              "tests": ["T13"]
+            }
           }
         }
       ]
@@ -529,14 +471,11 @@
         {
           "behaviour": "Each UpdateKeyGroup sets LastModifiedTime, even one that changes nothing.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-                "name": "two new groups share an initial ETag, and even an unchanged configuration gives a new ETag on UpdateKeyGroup and a later LastModifiedTime that the reads return",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "advances": {
+              "statement": "UpdateKeyGroup with an unchanged configuration gave a later LastModifiedTime, which the reads returned.",
+              "tests": ["T15"]
+            }
           }
         }
       ]
@@ -554,14 +493,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-                "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "UpdateKeyGroup without IfMatch was refused with InvalidIfMatchVersion.",
+              "tests": ["T16"]
+            }
           }
         },
         {
@@ -571,14 +507,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-                "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "DeleteKeyGroup without IfMatch was refused with InvalidIfMatchVersion.",
+              "tests": ["T16"]
+            }
           }
         }
       ],
@@ -591,14 +524,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-                "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "UpdateKeyGroup and DeleteKeyGroup refused IfMatch `not-an-etag` with InvalidIfMatchVersion.",
+              "tests": ["T16"]
+            }
           }
         }
       ],
@@ -609,14 +539,11 @@
           "kind": "refused",
           "message": "The request failed because it didn't meet the preconditions for this operation."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-              "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "stale": {
+            "statement": "UpdateKeyGroup and DeleteKeyGroup with an earlier ETag failed with PreconditionFailed, and the group was unchanged.",
+            "tests": ["T16"]
+          }
         }
       },
       "changedBy": ["UpdateKeyGroup"],
@@ -630,14 +557,15 @@
         {
           "behaviour": "The test created two groups with the same initial ETag. UpdateKeyGroup returns a new ETag even when the configuration stays the same.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-                "name": "two new groups share an initial ETag, and even an unchanged configuration gives a new ETag on UpdateKeyGroup and a later LastModifiedTime that the reads return",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "shared": {
+              "statement": "Two new groups had the same initial ETag.",
+              "tests": ["T15"]
+            },
+            "renewed": {
+              "statement": "UpdateKeyGroup with an unchanged configuration returned a new ETag.",
+              "tests": ["T15"]
+            }
           }
         }
       ]
@@ -692,15 +620,15 @@
         }
       ],
       "permission": "cloudfront:CreateKeyGroup",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-            "name": "CreateKeyGroup answers the group with its Id, LastModifiedTime and config, an ETag and a Location, and GetKeyGroup, GetKeyGroupConfig and ListKeyGroups read it at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines CreateKeyGroup.",
+          "provider": ["S8"]
+        },
+        "observed": {
+          "statement": "CreateKeyGroup answered with the group, its Id, an ETag and a Location.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -742,26 +670,23 @@
           "code": "NoSuchResource",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/not-found.test.ts",
-              "name": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group are refused with NoSuchResource 404, and of a malformed Id with NoSuchResource, whose message GetKeyGroup and UpdateKeyGroup give as 'Id format is invalid'",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetKeyGroup of a deleted group was refused with NoSuchResource.",
+            "tests": ["T5"]
+          }
         }
       },
       "permission": "cloudfront:GetKeyGroup",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-            "name": "CreateKeyGroup answers the group with its Id, LastModifiedTime and config, an ETag and a Location, and GetKeyGroup, GetKeyGroupConfig and ListKeyGroups read it at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines GetKeyGroup.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "GetKeyGroup read a new group at once.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -795,26 +720,23 @@
           "code": "NoSuchResource",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/not-found.test.ts",
-              "name": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group are refused with NoSuchResource 404, and of a malformed Id with NoSuchResource, whose message GetKeyGroup and UpdateKeyGroup give as 'Id format is invalid'",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetKeyGroupConfig of a deleted group was refused with NoSuchResource.",
+            "tests": ["T5"]
+          }
         }
       },
       "permission": "cloudfront:GetKeyGroupConfig",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-            "name": "CreateKeyGroup answers the group with its Id, LastModifiedTime and config, an ETag and a Location, and GetKeyGroup, GetKeyGroupConfig and ListKeyGroups read it at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines GetKeyGroupConfig.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "GetKeyGroupConfig read the config of a new group at once.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -873,31 +795,27 @@
           "code": "NoSuchResource",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/not-found.test.ts",
-              "name": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group are refused with NoSuchResource 404, and of a malformed Id with NoSuchResource, whose message GetKeyGroup and UpdateKeyGroup give as 'Id format is invalid'",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "UpdateKeyGroup of a deleted group was refused with NoSuchResource.",
+            "tests": ["T5"]
+          }
         }
       },
       "permission": "cloudfront:UpdateKeyGroup",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/update.test.ts",
-            "name": "UpdateKeyGroup replaces Name, Items and Comment and answers the group with a later LastModifiedTime and the same Id, and the reads return the change",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-group/update.test.ts",
-            "name": "UpdateKeyGroup without Comment, or with an empty Comment, removes it, though the answer to an empty Comment has it",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines UpdateKeyGroup.",
+          "provider": ["S11"]
+        },
+        "replaces": {
+          "statement": "UpdateKeyGroup replaced Name, Items and Comment.",
+          "tests": ["T3"]
+        },
+        "omitted": {
+          "statement": "UpdateKeyGroup without Comment removed it.",
+          "tests": ["T13"]
+        }
       }
     },
     {
@@ -918,26 +836,23 @@
           "code": "NoSuchResource",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/not-found.test.ts",
-              "name": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group are refused with NoSuchResource 404, and of a malformed Id with NoSuchResource, whose message GetKeyGroup and UpdateKeyGroup give as 'Id format is invalid'",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "DeleteKeyGroup of a deleted group was refused with NoSuchResource.",
+            "tests": ["T5"]
+          }
         }
       },
       "permission": "cloudfront:DeleteKeyGroup",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-            "name": "in 3 rounds, GetKeyGroup and ListKeyGroups find a group at once after CreateKeyGroup and don't at once after DeleteKeyGroup",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines DeleteKeyGroup.",
+          "provider": ["S12"]
+        },
+        "observed": {
+          "statement": "After DeleteKeyGroup, GetKeyGroup and ListKeyGroups didn't find the group.",
+          "tests": ["T17"]
+        }
       }
     },
     {
@@ -993,20 +908,19 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListKeyGroups",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/list.test.ts",
-            "name": "ListKeyGroups pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a malformed Marker with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-            "name": "CreateKeyGroup answers the group with its Id, LastModifiedTime and config, an ETag and a Location, and GetKeyGroup, GetKeyGroupConfig and ListKeyGroups read it at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines ListKeyGroups.",
+          "provider": ["S13"]
+        },
+        "paging": {
+          "statement": "ListKeyGroups paged with MaxItems and Marker, answered NextMarker until the last page, and refused a malformed Marker.",
+          "tests": ["T18"]
+        },
+        "lists": {
+          "statement": "ListKeyGroups listed a new group at once.",
+          "tests": ["T2"]
+        }
       }
     }
   ],
@@ -1020,14 +934,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-              "name": "in 3 rounds, GetKeyGroup and ListKeyGroups find a group at once after CreateKeyGroup and don't at once after DeleteKeyGroup",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "In 3 rounds, GetKeyGroup and ListKeyGroups found a group at once after CreateKeyGroup.",
+            "tests": ["T17"]
+          }
         }
       },
       "notes": [],
@@ -1039,14 +950,11 @@
           "kind": "already exists",
           "message": "Another key group with the same name already exists within the aws account."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/name.test.ts",
-              "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "CreateKeyGroup with the Name of an existing group was refused with KeyGroupAlreadyExists, with the same config or another Comment.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -1068,28 +976,22 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/update.test.ts",
-              "name": "UpdateKeyGroup replaces Name, Items and Comment and answers the group with a later LastModifiedTime and the same Id, and the reads return the change",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GetKeyGroup and GetKeyGroupConfig returned the change at once after UpdateKeyGroup.",
+            "tests": ["T3"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "UpdateKeyGroup changes a group that a distribution trusts.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/in-use.test.ts",
-                "name": "DeleteKeyGroup of a group that a distribution's cache behavior trusts is refused with ResourceInUse 409, UpdateKeyGroup still changes it, and DeleteKeyGroup succeeds once the distribution leaves it out",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "trusted": {
+              "statement": "UpdateKeyGroup changed a group that a distribution's cache behavior trusted.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -1103,14 +1005,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
-              "name": "in 3 rounds, GetKeyGroup and ListKeyGroups find a group at once after CreateKeyGroup and don't at once after DeleteKeyGroup",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "In 3 rounds, GetKeyGroup and ListKeyGroups didn't find a group at once after DeleteKeyGroup.",
+            "tests": ["T17"]
+          }
         }
       },
       "notes": []
@@ -1131,19 +1030,11 @@
       "kind": "invalid input",
       "status": 400,
       "calls": ["CreateKeyGroup", "UpdateKeyGroup", "ListKeyGroups"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/items.test.ts",
-            "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-group/list.test.ts",
-            "name": "ListKeyGroups pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a malformed Marker with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateKeyGroup and UpdateKeyGroup refused invalid Items, and ListKeyGroups a malformed Marker, with InvalidArgument.",
+          "tests": ["T8", "T18"]
+        }
       }
     },
     {
@@ -1153,14 +1044,11 @@
       "message": "1 validation error detected: Value null at '{member}' failed to satisfy constraint: Member must not be null",
       "calls": ["CreateKeyGroup"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/name.test.ts",
-            "name": "CreateKeyGroup without Name or Items is refused with MalformedXML that the member must not be null",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateKeyGroup without Name or Items was refused with MalformedXML that the member must not be null.",
+          "tests": ["T6"]
+        }
       }
     },
     {
@@ -1171,24 +1059,18 @@
       "calls": ["CreateKeyGroup", "UpdateKeyGroup"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/name.test.ts",
-              "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The test sent refused creates and an update, and the name stayed with the group that had it.",
+            "tests": ["T1"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/name.test.ts",
-            "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateKeyGroup and UpdateKeyGroup with another group's Name were refused with KeyGroupAlreadyExists, status 409.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1196,8 +1078,11 @@
       "kind": "quota",
       "status": 400,
       "calls": ["CreateKeyGroup"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists TooManyKeyGroups for CreateKeyGroup.",
+          "provider": ["S14"]
+        }
       }
     },
     {
@@ -1207,26 +1092,20 @@
       "calls": ["CreateKeyGroup", "UpdateKeyGroup"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/items.test.ts",
-              "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The refused create made no group, and the refused update left the 5 keys and the ETag.",
+            "tests": ["T10"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/items.test.ts",
-            "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "message": "Your request contains more public keys in the Key Group than are allowed."
+      "message": "Your request contains more public keys in the Key Group than are allowed.",
+      "claims": {
+        "observed": {
+          "statement": "CreateKeyGroup and UpdateKeyGroup refused 6 public keys with TooManyPublicKeysInKeyGroup.",
+          "tests": ["T10"]
+        }
+      }
     },
     {
       "code": "InvalidIfMatchVersion",
@@ -1236,24 +1115,18 @@
       "calls": ["UpdateKeyGroup", "DeleteKeyGroup"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-              "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The group was unchanged after the refused calls.",
+            "tests": ["T16"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-            "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdateKeyGroup and DeleteKeyGroup without a valid IfMatch were refused with InvalidIfMatchVersion, status 400.",
+          "tests": ["T16"]
+        }
       }
     },
     {
@@ -1265,24 +1138,18 @@
       "calls": ["UpdateKeyGroup", "DeleteKeyGroup"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-              "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The group was unchanged after the failed calls.",
+            "tests": ["T16"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/etag.test.ts",
-            "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdateKeyGroup and DeleteKeyGroup with an earlier ETag failed with PreconditionFailed, status 412.",
+          "tests": ["T16"]
+        }
       }
     },
     {
@@ -1295,14 +1162,11 @@
         "UpdateKeyGroup",
         "DeleteKeyGroup"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/not-found.test.ts",
-            "name": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group are refused with NoSuchResource 404, and of a malformed Id with NoSuchResource, whose message GetKeyGroup and UpdateKeyGroup give as 'Id format is invalid'",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group were refused with NoSuchResource, status 404.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -1314,24 +1178,18 @@
       "calls": ["DeleteKeyGroup"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/in-use.test.ts",
-              "name": "DeleteKeyGroup of a group that a distribution's cache behavior trusts is refused with ResourceInUse 409, UpdateKeyGroup still changes it, and DeleteKeyGroup succeeds once the distribution leaves it out",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The group was deleted only after the distribution left it out.",
+            "tests": ["T19"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/in-use.test.ts",
-            "name": "DeleteKeyGroup of a group that a distribution's cache behavior trusts is refused with ResourceInUse 409, UpdateKeyGroup still changes it, and DeleteKeyGroup succeeds once the distribution leaves it out",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "DeleteKeyGroup of a group that a distribution's cache behavior trusted was refused with ResourceInUse, status 409.",
+          "tests": ["T19"]
+        }
       }
     },
     {
@@ -1355,24 +1213,18 @@
       "status": 403,
       "missingFromApiModel": true,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-group/permission.test.ts",
-              "name": "each key group call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "everyKeyGroupCall": {
+            "statement": "Each key group call made with those credentials was refused with AccessDenied.",
+            "tests": ["T20"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/permission.test.ts",
-            "name": "each key group call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Calls with credentials that CloudFront didn't allow were refused with AccessDenied, status 403.",
+          "tests": ["T20"]
+        }
       }
     }
   ],
@@ -1386,8 +1238,11 @@
         "kind": "quota"
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+      "claims": {
+        "documented": {
+          "statement": "An account has at most 10 key groups, a quota that can be raised.",
+          "provider": ["S15"]
+        }
       }
     },
     {
@@ -1400,15 +1255,15 @@
         "message": "Your request contains more public keys in the Key Group than are allowed."
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-group/items.test.ts",
-            "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "A key group has at most 5 public keys, a quota that can be raised.",
+          "provider": ["S16"]
+        },
+        "observed": {
+          "statement": "A group of 5 public keys was accepted, and 6 were refused with TooManyPublicKeysInKeyGroup.",
+          "tests": ["T10"]
+        }
       }
     },
     {
@@ -1416,8 +1271,11 @@
       "measure": "distributions that trust a key group",
       "max": "100",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+      "claims": {
+        "documented": {
+          "statement": "At most 100 distributions can trust a key group, a quota that can be raised.",
+          "provider": ["S17"]
+        }
       }
     },
     {
@@ -1425,9 +1283,158 @@
       "measure": "Key groups associated with a single cache behavior",
       "max": "4",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-key-groups"
+      "claims": {
+        "documented": {
+          "statement": "A cache behavior can have at most 4 key groups, a quota that can be raised.",
+          "provider": ["S18"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Amazon CloudFront endpoints"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S2": "GetKeyGroupRequest, Id, required",
+        "S3": "GetKeyGroupConfigRequest, Id, required",
+        "S4": "UpdateKeyGroupRequest, Id, required",
+        "S5": "DeleteKeyGroupRequest, Id, required",
+        "S6": "KeyGroupConfig, Name, required",
+        "S7": "KeyGroupConfig, Items, required",
+        "S8": "operations, CreateKeyGroup",
+        "S9": "operations, GetKeyGroup",
+        "S10": "operations, GetKeyGroupConfig",
+        "S11": "operations, UpdateKeyGroup",
+        "S12": "operations, DeleteKeyGroup",
+        "S13": "operations, ListKeyGroups",
+        "S14": "operations, CreateKeyGroup, errors, TooManyKeyGroups"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S15": "Quotas on key groups",
+        "S16": "Quotas on key groups, public keys in a single key group",
+        "S17": "Quotas on key groups, distributions associated with a single key group"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-key-groups",
+      "basis": "specification",
+      "locations": {
+        "S18": "Quotas on key groups, key groups associated with a single cache behavior"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/key-group/name.test.ts",
+      "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
+      "verifiedAt": "2026-12-14"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
+      "name": "CreateKeyGroup answers the group with its Id, LastModifiedTime and config, an ETag and a Location, and GetKeyGroup, GetKeyGroupConfig and ListKeyGroups read it at once",
+      "verifiedAt": "2026-12-14"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/key-group/update.test.ts",
+      "name": "UpdateKeyGroup replaces Name, Items and Comment and answers the group with a later LastModifiedTime and the same Id, and the reads return the change",
+      "verifiedAt": "2026-12-14"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
+      "name": "a client configured for eu-west-2 reads the group created through us-east-1 by its Id",
+      "verifiedAt": "2026-12-15"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/key-group/not-found.test.ts",
+      "name": "GetKeyGroup, GetKeyGroupConfig, UpdateKeyGroup and DeleteKeyGroup of a deleted group are refused with NoSuchResource 404, and of a malformed Id with NoSuchResource, whose message GetKeyGroup and UpdateKeyGroup give as 'Id format is invalid'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/key-group/name.test.ts",
+      "name": "CreateKeyGroup without Name or Items is refused with MalformedXML that the member must not be null",
+      "verifiedAt": "2026-12-14"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/key-group/name.test.ts",
+      "name": "a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer one, an empty one, or one with another character is refused with InvalidArgument by CreateKeyGroup and UpdateKeyGroup",
+      "verifiedAt": "2026-12-14"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/key-group/items.test.ts",
+      "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
+      "verifiedAt": "2026-12-14"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/public-key/in-use.test.ts",
+      "name": "DeletePublicKey of a key in a key group is refused with PublicKeyInUse 409, and the key stays until the group leaves it out",
+      "verifiedAt": "2026-12-14"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/key-group/items.test.ts",
+      "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
+      "verifiedAt": "2026-12-14"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/key-group/items.test.ts",
+      "name": "the answers and reads of CreateKeyGroup and UpdateKeyGroup return each ID of Items once, and the reads keep the order of the answer",
+      "verifiedAt": "2026-12-14"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/key-group/update.test.ts",
+      "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument by CreateKeyGroup and UpdateKeyGroup",
+      "verifiedAt": "2026-12-14"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/key-group/update.test.ts",
+      "name": "UpdateKeyGroup without Comment, or with an empty Comment, removes it, though the answer to an empty Comment has it",
+      "verifiedAt": "2026-12-14"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
+      "name": "a group created without Comment is read without Comment",
+      "verifiedAt": "2026-12-14"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/key-group/etag.test.ts",
+      "name": "two new groups share an initial ETag, and even an unchanged configuration gives a new ETag on UpdateKeyGroup and a later LastModifiedTime that the reads return",
+      "verifiedAt": "2026-12-14"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/key-group/etag.test.ts",
+      "name": "UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the group is unchanged",
+      "verifiedAt": "2026-12-14"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/key-group/create-read.test.ts",
+      "name": "in 3 rounds, GetKeyGroup and ListKeyGroups find a group at once after CreateKeyGroup and don't at once after DeleteKeyGroup",
+      "verifiedAt": "2026-12-14"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/key-group/list.test.ts",
+      "name": "ListKeyGroups pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a malformed Marker with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/key-group/in-use.test.ts",
+      "name": "DeleteKeyGroup of a group that a distribution's cache behavior trusts is refused with ResourceInUse 409, UpdateKeyGroup still changes it, and DeleteKeyGroup succeeds once the distribution leaves it out",
+      "verifiedAt": "2026-12-14"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/key-group/permission.test.ts",
+      "name": "each key group call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }
