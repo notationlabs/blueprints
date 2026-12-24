@@ -4,6 +4,7 @@
 export const values = {
   jurisdiction: ["default", "eu", "us", "fedramp", "fedramp-high"],
   locationHint: ["apac", "eeur", "enam", "weur", "wnam", "oc", "auto"],
+  location: ["APAC", "EEUR", "ENAM", "WEUR", "WNAM", "OC"],
   storage_class: ["Standard", "InfrequentAccess"],
 } as const;
 
@@ -12,6 +13,9 @@ export type BucketJurisdiction = (typeof values.jurisdiction)[number];
 
 /** The values of `locationHint`. */
 export type BucketLocationHint = (typeof values.locationHint)[number];
+
+/** The values of `location`. */
+export type BucketLocation = (typeof values.location)[number];
 
 /** The values of `storage_class`. */
 export type BucketStorageClass = (typeof values.storage_class)[number];
@@ -22,7 +26,7 @@ export type Bucket = {
   name: string;
   jurisdiction: BucketJurisdiction;
   locationHint?: BucketLocationHint;
-  location?: string;
+  location?: BucketLocation;
   storage_class?: BucketStorageClass;
   creation_date?: string;
   cors?: {

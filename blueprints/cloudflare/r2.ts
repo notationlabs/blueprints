@@ -1413,7 +1413,7 @@ export type CreateBucketInput = {
 export type CreateBucketOutput = {
   name: string;
   creation_date: string;
-  location: string;
+  location: bucket.BucketLocation;
   storage_class: bucket.BucketStorageClass;
   jurisdiction: bucket.BucketJurisdiction;
 };
@@ -1429,7 +1429,7 @@ export type GetBucketInput = {
 export type GetBucketOutput = {
   name: string;
   creation_date: string;
-  location: string;
+  location: bucket.BucketLocation;
   storage_class: bucket.BucketStorageClass;
   jurisdiction: bucket.BucketJurisdiction;
 };
@@ -1446,7 +1446,7 @@ export type PutBucketInput = {
 export type PutBucketOutput = {
   name: string;
   creation_date: string;
-  location: string;
+  location: bucket.BucketLocation;
   storage_class: bucket.BucketStorageClass;
   jurisdiction: bucket.BucketJurisdiction;
 };
@@ -1463,7 +1463,7 @@ export type UpdateBucketInput = {
 export type UpdateBucketOutput = {
   name: string;
   creation_date: string;
-  location: string;
+  location: bucket.BucketLocation;
   storage_class: bucket.BucketStorageClass;
   jurisdiction: bucket.BucketJurisdiction;
 };
@@ -1647,7 +1647,7 @@ export type PutBucketCorsInput = {
 };
 
 /** What the method `putBucketCors` returns. */
-export type PutBucketCorsOutput = unknown;
+export type PutBucketCorsOutput = Record<string, unknown>;
 
 /** The input of the method `getBucketCors`. */
 export type GetBucketCorsInput = {
@@ -1678,7 +1678,7 @@ export type DeleteBucketCorsInput = {
 };
 
 /** What the method `deleteBucketCors` returns. */
-export type DeleteBucketCorsOutput = unknown;
+export type DeleteBucketCorsOutput = Record<string, unknown>;
 
 /** The input of the method `listCustomDomains`. */
 export type ListCustomDomainsInput = {
@@ -1838,7 +1838,7 @@ export type AddEventNotificationRulesInput = {
 };
 
 /** What the method `addEventNotificationRules` returns. */
-export type AddEventNotificationRulesOutput = unknown;
+export type AddEventNotificationRulesOutput = Record<string, unknown> | null;
 
 /** The input of the method `deleteEventNotificationRules`. */
 export type DeleteEventNotificationRulesInput = {
@@ -1850,7 +1850,7 @@ export type DeleteEventNotificationRulesInput = {
 };
 
 /** What the method `deleteEventNotificationRules` returns. */
-export type DeleteEventNotificationRulesOutput = unknown;
+export type DeleteEventNotificationRulesOutput = Record<string, unknown> | null;
 
 /** The input of the method `listJobs`. */
 export type ListJobsInput = {
@@ -1991,7 +1991,7 @@ export type PutBucketLifecycleInput = {
 };
 
 /** What the method `putBucketLifecycle` returns. */
-export type PutBucketLifecycleOutput = unknown;
+export type PutBucketLifecycleOutput = Record<string, unknown>;
 
 /** The input of the method `getBucketLifecycle`. */
 export type GetBucketLifecycleInput = {
@@ -2035,7 +2035,7 @@ export type PutLocalUploadsInput = {
 };
 
 /** What the method `putLocalUploads` returns. */
-export type PutLocalUploadsOutput = unknown;
+export type PutLocalUploadsOutput = Record<string, unknown>;
 
 /** The input of the method `getLocalUploads`. */
 export type GetLocalUploadsInput = {
@@ -2096,7 +2096,7 @@ export type DeleteBucketLockInput = {
 };
 
 /** What the method `deleteBucketLock` returns. */
-export type DeleteBucketLockOutput = unknown;
+export type DeleteBucketLockOutput = Record<string, unknown>;
 
 /** The input of the method `putManagedDomain`. */
 export type PutManagedDomainInput = {
@@ -2137,14 +2137,14 @@ export type GetSippyInput = {
 /** What the method `getSippy` returns. */
 export type GetSippyOutput = {
   enabled: boolean;
-  source: {
+  source?: {
     provider: sippy.SippySourceProvider;
     bucket?: string;
     region?: string;
     bucketUrl?: string;
     container?: string;
   };
-  destination: {
+  destination?: {
     provider: sippy.SippyDestinationProvider;
     account: string;
     bucket: string;
@@ -2194,14 +2194,14 @@ export type PutSippyInput = {
 /** What the method `putSippy` returns. */
 export type PutSippyOutput = {
   enabled: boolean;
-  source: {
+  source?: {
     provider: sippy.SippySourceProvider;
     bucket?: string;
     region?: string;
     bucketUrl?: string;
     container?: string;
   };
-  destination: {
+  destination?: {
     provider: sippy.SippyDestinationProvider;
     account: string;
     bucket: string;
