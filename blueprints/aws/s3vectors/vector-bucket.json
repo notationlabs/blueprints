@@ -1,38 +1,48 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/s3vectors/vector-bucket",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "provider": "AWS",
   "service": "S3 Vectors",
   "name": "VectorBucket",
   "title": "S3 Vectors vector bucket",
   "summary": "A regional container for vector indexes and their default encryption and search settings.",
   "identity": {
-    "fields": ["vectorBucketArn"],
+    "fields": [
+      "vectorBucketArn"
+    ],
     "lookups": [
       {
-        "fields": ["vectorBucketName"],
+        "fields": [
+          "vectorBucketName"
+        ],
         "via": "read",
         "unique": true,
-        "proof": {
-          "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-buckets-naming.html",
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "Creating a bucket twice refuses both identical and changed tags and preserves the original",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-              "name": "Bucket names are required and reject uppercase, trailing hyphens, adjacent periods and lengths outside 3 to 63",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "The user guide says that a vector bucket name is unique in the account and Region.",
+            "provider": [
+              "S1"
+            ]
+          },
+          "lookup": {
+            "statement": "GetVectorBucket read the bucket by name and by ARN.",
+            "tests": [
+              "T1"
+            ]
+          },
+          "duplicate": {
+            "statement": "CreateVectorBucket with a name that a bucket already had was refused.",
+            "tests": [
+              "T2"
+            ]
+          },
+          "rules": {
+            "statement": "CreateVectorBucket refused a name with uppercase letters.",
+            "tests": [
+              "T3"
+            ]
+          }
         },
         "normalization": "reject-uppercase"
       }
@@ -41,34 +51,52 @@
       {
         "behaviour": "A period between labels survives creation, a lookup by name and a filtered bucket listing.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "ListVectorBuckets filters dotted names by prefix and follows the token to a final summary page",
-              "verifiedAt": "2026-12-17"
-            }
-          ],
-          "contradicts": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-buckets-naming.html"
-        }
+        "claims": {
+          "documented": {
+            "statement": "The user guide says that a vector bucket name has only lowercase letters, numbers and hyphens.",
+            "provider": [
+              "S1"
+            ]
+          },
+          "observed": {
+            "statement": "A bucket name with a period was accepted, and worked in a lookup by name and a filtered listing.",
+            "tests": [
+              "T4"
+            ]
+          }
+        },
+        "conflicts": [
+          {
+            "between": [
+              "documented",
+              "observed"
+            ],
+            "reason": "The naming rules exclude periods, and CreateVectorBucket accepted one."
+          }
+        ]
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "Deleting an empty tagged bucket frees the name immediately and reusing its ARN starts with no tags",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateVectorBucket accepted the name of a deleted bucket at once.",
+          "tests": [
+            "T5"
+          ]
+        }
       }
     }
   },
   "referencedResources": [
-    { "id": "aws/kms/key", "name": "Key" },
-    { "id": "aws/s3/bucket", "name": "Bucket" }
+    {
+      "id": "aws/kms/key",
+      "name": "Key"
+    },
+    {
+      "id": "aws/s3/bucket",
+      "name": "Bucket"
+    }
   ],
   "fields": [
     {
@@ -78,14 +106,13 @@
       "requiredBy": [
         {
           "call": "CreateVectorBucket",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                "name": "Bucket names are required and reject uppercase, trailing hyphens, adjacent periods and lengths outside 3 to 63",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateVectorBucket without vectorBucketName was refused.",
+              "tests": [
+                "T3"
+              ]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -94,23 +121,32 @@
           }
         }
       ],
-      "setOnCreateBy": ["CreateVectorBucket"],
-      "returnedBy": ["GetVectorBucket", "ListVectorBuckets"],
+      "setOnCreateBy": [
+        "CreateVectorBucket"
+      ],
+      "returnedBy": [
+        "GetVectorBucket",
+        "ListVectorBuckets"
+      ],
       "createOnly": true,
       "constraints": "3 to 63 lowercase letters, digits, hyphens or periods. Start and end with a letter or digit. Separate periods with other characters. Names are unique within the account and Region.",
       "notes": [
         {
           "behaviour": "A bucket cannot be renamed. Create a bucket to use a different name.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-buckets-create.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-                "name": "Creating a bucket twice refuses both identical and changed tags and preserves the original",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that a vector bucket name can't be changed after creation.",
+              "provider": [
+                "S2"
+              ]
+            },
+            "refused": {
+              "statement": "CreateVectorBucket with an existing name was refused and left the original bucket.",
+              "tests": [
+                "T2"
+              ]
+            }
           },
           "appliesTo": "createOnly"
         }
@@ -118,38 +154,40 @@
       "rejectedInputs": [
         {
           "valueOrPattern": "Uppercase letters, a trailing hyphen or adjacent periods",
-          "calls": ["CreateVectorBucket"],
+          "calls": [
+            "CreateVectorBucket"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "Invalid vector bucket name"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                "name": "Bucket names are required and reject uppercase, trailing hyphens, adjacent periods and lengths outside 3 to 63",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateVectorBucket refused a name with uppercase letters, a trailing hyphen or adjacent periods.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "Fewer than 3 or more than 63 characters",
-          "calls": ["CreateVectorBucket"],
+          "calls": [
+            "CreateVectorBucket"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "1 validation error detected. Value with length {length} at '/vectorBucketName' failed to satisfy constraint: Member must have length between 3 and 63, inclusive"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                "name": "Bucket names are required and reject uppercase, trailing hyphens, adjacent periods and lengths outside 3 to 63",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateVectorBucket refused a name of fewer than 3 or more than 63 characters.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         }
       ]
@@ -167,31 +205,25 @@
       "notes": [],
       "readWhenNeverSet": {
         "assigned": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "CreateVectorBucket returned a regional ARN that the request didn't give.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "immutable": {
         "note": "PutVectorBucketLogging, TagResource and UntagResource keep it. The ARN is built from the account, Region and bucket name, which cannot change.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-              "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-              "name": "A new bucket accepts EventTime and DeliveryTime, replaces the prefix and clears logging with an empty status",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "PutVectorBucketLogging, TagResource and UntagResource left the bucket ARN unchanged.",
+            "tests": [
+              "T6",
+              "T7"
+            ]
+          }
         }
       }
     },
@@ -199,18 +231,20 @@
       "name": "creationTime",
       "type": "timestamp",
       "role": "output",
-      "returnedBy": ["GetVectorBucket", "ListVectorBuckets"],
+      "returnedBy": [
+        "GetVectorBucket",
+        "ListVectorBuckets"
+      ],
       "notes": [],
       "readWhenNeverSet": {
         "assigned": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetVectorBucket returned a creationTime that the request didn't give.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       }
     },
@@ -218,46 +252,56 @@
       "name": "encryptionConfiguration",
       "type": "object",
       "role": "input",
-      "setOnCreateBy": ["CreateVectorBucket"],
-      "returnedBy": ["GetVectorBucket"],
+      "setOnCreateBy": [
+        "CreateVectorBucket"
+      ],
+      "returnedBy": [
+        "GetVectorBucket"
+      ],
       "fields": [
         {
           "name": "sseType",
           "type": "enum",
           "role": "input",
-          "setOnCreateBy": ["CreateVectorBucket"],
-          "returnedBy": ["GetVectorBucket"],
-          "values": ["AES256", "aws:kms"],
+          "setOnCreateBy": [
+            "CreateVectorBucket"
+          ],
+          "returnedBy": [
+            "GetVectorBucket"
+          ],
+          "values": [
+            "AES256",
+            "aws:kms"
+          ],
           "createOnly": true,
           "notes": [],
           "readWhenNeverSet": {
             "value": "AES256",
             "note": "Default within an explicit encryptionConfiguration object.",
-            "proof": {
-              "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                  "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "documented": {
+                "statement": "The API model gives AES256 as the default sseType.",
+                "provider": [
+                  "S3"
+                ]
+              },
+              "observed": {
+                "statement": "An empty encryptionConfiguration object read `AES256`.",
+                "tests": [
+                  "T8"
+                ]
+              }
             }
           },
           "preservesVariantsOnRead": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                  "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                },
-                {
-                  "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                  "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Reads kept the sseType variant and, with aws:kms, its kmsKeyArn.",
+                "tests": [
+                  "T8",
+                  "T9"
+                ]
+              }
             }
           }
         },
@@ -265,26 +309,32 @@
           "name": "kmsKeyArn",
           "type": "string",
           "role": "input",
-          "setOnCreateBy": ["CreateVectorBucket"],
-          "returnedBy": ["GetVectorBucket"],
+          "setOnCreateBy": [
+            "CreateVectorBucket"
+          ],
+          "returnedBy": [
+            "GetVectorBucket"
+          ],
           "constraints": "Use the full ARN of a customer managed KMS key, 1 to 2,048 characters.",
           "acceptedWhen": {
             "field": "encryptionConfiguration.sseType",
-            "is": ["aws:kms"],
-            "proof": {
-              "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_EncryptionConfiguration.html",
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                  "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                },
-                {
-                  "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                  "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "is": [
+              "aws:kms"
+            ],
+            "claims": {
+              "documented": {
+                "statement": "The API reference says that kmsKeyArn is allowed if and only if sseType is `aws:kms`.",
+                "provider": [
+                  "S4"
+                ]
+              },
+              "observed": {
+                "statement": "A kmsKeyArn was accepted with `aws:kms`.",
+                "tests": [
+                  "T8",
+                  "T9"
+                ]
+              }
             }
           },
           "references": {
@@ -292,20 +342,21 @@
             "field": "Arn",
             "whenMissing": {
               "result": "refused",
-              "calls": ["CreateVectorBucket"],
+              "calls": [
+                "CreateVectorBucket"
+              ],
               "error": {
                 "code": "AccessDeniedException",
                 "kind": "permission",
                 "message": "Key '{arn}' does not exist (kms_request_id={requestId})"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                    "name": "Both create calls report a missing KMS key as AccessDeniedException",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateVectorBucket with a KMS key that doesn't exist answered AccessDeniedException.",
+                  "tests": [
+                    "T10"
+                  ]
+                }
               }
             }
           },
@@ -314,69 +365,71 @@
           "readWhenNeverSet": {
             "omitted": true,
             "note": "SSE-S3 has no key ARN.",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                  "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "A bucket with AES256 encryption read no kmsKeyArn.",
+                "tests": [
+                  "T8"
+                ]
+              }
             }
           },
           "requiredWhen": {
             "field": "encryptionConfiguration.sseType",
-            "is": ["aws:kms"],
+            "is": [
+              "aws:kms"
+            ],
             "error": {
               "code": "ValidationException",
               "kind": "invalid input",
               "message": "kmsKeyArn must be specified when sseType is set to aws:kms"
             },
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                  "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "CreateVectorBucket with `aws:kms` and no kmsKeyArn was refused.",
+                "tests": [
+                  "T8"
+                ]
+              }
             }
           },
           "rejectedInputs": [
             {
               "valueOrPattern": "A key alias in place of the key ARN",
-              "calls": ["CreateVectorBucket"],
+              "calls": [
+                "CreateVectorBucket"
+              ],
               "error": {
                 "code": "ValidationException",
                 "kind": "invalid input",
                 "message": "1 validation error detected. Value at '/encryptionConfiguration/kmsKeyArn' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                    "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateVectorBucket refused a key alias in place of the key ARN.",
+                  "tests": [
+                    "T8"
+                  ]
+                }
               }
             },
             {
               "valueOrPattern": "A key ARN with AES256 or no explicit sseType",
-              "calls": ["CreateVectorBucket"],
+              "calls": [
+                "CreateVectorBucket"
+              ],
               "error": {
                 "code": "ValidationException",
                 "kind": "invalid input",
                 "message": "kmsKeyArn must not be specified when sseType is AES256."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-                    "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "CreateVectorBucket refused a kmsKeyArn with AES256 or with no explicit sseType.",
+                  "tests": [
+                    "T8"
+                  ]
+                }
               }
             }
           ]
@@ -387,37 +440,50 @@
         {
           "behaviour": "For SSE-KMS, grant kms:Decrypt to indexing.s3vectors.amazonaws.com in the key policy so that AWS can index data in the background.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-                "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that indexing.s3vectors.amazonaws.com needs kms:Decrypt on a customer managed key for background indexing.",
+              "provider": [
+                "S5"
+              ]
+            },
+            "observed": {
+              "statement": "An SSE-KMS index needed the key policy to let AWS decrypt in the background.",
+              "tests": [
+                "T9"
+              ]
+            }
           }
         },
         {
           "behaviour": "The encryption type and KMS key stay fixed for the life of the bucket.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html"
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that a vector bucket's encryption settings can't be changed after creation.",
+              "provider": [
+                "S6"
+              ]
+            }
           },
           "appliesTo": "createOnly"
         }
       ],
       "readWhenNeverSet": {
         "value": "{\"sseType\":\"AES256\"}",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "The user guide says that new vector buckets use SSE-S3 by default.",
+            "provider": [
+              "S7"
+            ]
+          },
+          "observed": {
+            "statement": "A bucket created without encryptionConfiguration read `{\"sseType\":\"AES256\"}`.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       }
     },
@@ -429,14 +495,13 @@
       "requiredBy": [
         {
           "call": "PutVectorBucketDefaultIndexMode",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-                "name": "The bucket default accepts ENHANCED by either selector and refuses CLASSIC in new buckets",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "PutVectorBucketDefaultIndexMode without defaultIndexMode was refused.",
+              "tests": [
+                "T11"
+              ]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -445,42 +510,59 @@
           }
         }
       ],
-      "updatedBy": ["PutVectorBucketDefaultIndexMode"],
-      "returnedBy": ["GetVectorBucket"],
-      "values": ["CLASSIC", "ENHANCED"],
+      "updatedBy": [
+        "PutVectorBucketDefaultIndexMode"
+      ],
+      "returnedBy": [
+        "GetVectorBucket"
+      ],
+      "values": [
+        "CLASSIC",
+        "ENHANCED"
+      ],
       "notes": [],
       "readWhenNeverSet": {
         "value": "ENHANCED",
         "note": "This applies to buckets created on or after September 30, 2026. Older buckets default to CLASSIC.",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "The user guide says that a bucket created on or after September 30, 2026 defaults to ENHANCED, and an older one to CLASSIC.",
+            "provider": [
+              "S8"
+            ]
+          },
+          "observed": {
+            "statement": "A new bucket read `ENHANCED`.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "rejectedInputs": [
         {
           "valueOrPattern": "CLASSIC in a bucket created on or after September 30, 2026",
-          "calls": ["PutVectorBucketDefaultIndexMode"],
+          "calls": [
+            "PutVectorBucketDefaultIndexMode"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "defaultIndexMode cannot be set to CLASSIC because this vector bucket does not support CLASSIC mode"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-                "name": "The bucket default accepts ENHANCED by either selector and refuses CLASSIC in new buckets",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that indexes in a bucket created on or after September 30, 2026 can't use CLASSIC.",
+              "provider": [
+                "S8"
+              ]
+            },
+            "observed": {
+              "statement": "PutVectorBucketDefaultIndexMode refused CLASSIC on a new bucket.",
+              "tests": [
+                "T11"
+              ]
+            }
           }
         }
       ]
@@ -492,14 +574,13 @@
       "requiredBy": [
         {
           "call": "TagResource",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Tag writes reject omitted or empty maps and a 51st tag, and untagging needs keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "TagResource without tags was refused.",
+              "tests": [
+                "T12"
+              ]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -508,142 +589,158 @@
           }
         }
       ],
-      "setOnCreateBy": ["CreateVectorBucket"],
-      "updatedBy": ["TagResource", "UntagResource"],
-      "returnedBy": ["ListTagsForResource"],
+      "setOnCreateBy": [
+        "CreateVectorBucket"
+      ],
+      "updatedBy": [
+        "TagResource",
+        "UntagResource"
+      ],
+      "returnedBy": [
+        "ListTagsForResource"
+      ],
       "constraints": "Keys have 1 to 128 characters and values have 0 to 256. Both accept Unicode letters, numbers, separators and the punctuation _ . : / = + - @.",
       "notes": [],
       "readWhenNeverSet": {
         "value": "{}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A bucket created without tags read `{}`.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "onOmittedEntries": {
         "entries": "kept",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-              "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "TagResource merged new tags, replaced values and kept the other keys.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "rejectedInputs": [
         {
           "valueOrPattern": "Keys with the aws: prefix",
-          "calls": ["CreateVectorBucket", "TagResource"],
+          "calls": [
+            "CreateVectorBucket",
+            "TagResource"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "System tags cannot be added/updated by requester"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateVectorBucket and TagResource refused a tag key with the `aws:` prefix.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "Empty keys or keys longer than 128 characters",
-          "calls": ["CreateVectorBucket", "TagResource"],
+          "calls": [
+            "CreateVectorBucket",
+            "TagResource"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "1 validation error detected. Value with length {length} at '/tags' failed to satisfy constraint: Member must have length between 1 and 128, inclusive"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateVectorBucket and TagResource refused an empty tag key and one over 128 characters.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "A less-than sign in a key",
-          "calls": ["CreateVectorBucket", "TagResource"],
+          "calls": [
+            "CreateVectorBucket",
+            "TagResource"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "1 validation error detected. Value at '/tags' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateVectorBucket and TagResource refused a tag key with `<`.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "An empty tag map",
-          "calls": ["TagResource"],
+          "calls": [
+            "TagResource"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "Tags must not be empty"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Tag writes reject omitted or empty maps and a 51st tag, and untagging needs keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "TagResource refused an empty tag map.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "More tags than the resource allows",
-          "calls": ["CreateVectorBucket", "TagResource"],
+          "calls": [
+            "CreateVectorBucket",
+            "TagResource"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "Too many tags specified"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateVectorBucket and TagResource refused more tags than a bucket allows.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "Values longer than 256 characters",
-          "calls": ["CreateVectorBucket", "TagResource"],
+          "calls": [
+            "CreateVectorBucket",
+            "TagResource"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "1 validation error detected. Value with length {length} at '/tags/{key}' failed to satisfy constraint: Member must have length between 0 and 256, inclusive"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateVectorBucket and TagResource refused a tag value over 256 characters.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         }
       ]
@@ -655,14 +752,13 @@
       "requiredBy": [
         {
           "call": "PutVectorBucketLogging",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "PutVectorBucketLogging without `vectorBucketLoggingStatus` was refused.",
+              "tests": [
+                "T14"
+              ]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -671,15 +767,23 @@
           }
         }
       ],
-      "updatedBy": ["PutVectorBucketLogging"],
-      "returnedBy": ["GetVectorBucketLogging"],
+      "updatedBy": [
+        "PutVectorBucketLogging"
+      ],
+      "returnedBy": [
+        "GetVectorBucketLogging"
+      ],
       "fields": [
         {
           "name": "loggingEnabled",
           "type": "object",
           "role": "input",
-          "updatedBy": ["PutVectorBucketLogging"],
-          "returnedBy": ["GetVectorBucketLogging"],
+          "updatedBy": [
+            "PutVectorBucketLogging"
+          ],
+          "returnedBy": [
+            "GetVectorBucketLogging"
+          ],
           "fields": [
             {
               "name": "targetBucket",
@@ -689,14 +793,13 @@
               "requiredBy": [
                 {
                   "call": "PutVectorBucketLogging",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "observed": {
+                      "statement": "PutVectorBucketLogging without `targetBucket` was refused.",
+                      "tests": [
+                        "T14"
+                      ]
+                    }
                   },
                   "error": {
                     "code": "ValidationException",
@@ -705,28 +808,33 @@
                   }
                 }
               ],
-              "updatedBy": ["PutVectorBucketLogging"],
-              "returnedBy": ["GetVectorBucketLogging"],
+              "updatedBy": [
+                "PutVectorBucketLogging"
+              ],
+              "returnedBy": [
+                "GetVectorBucketLogging"
+              ],
               "constraints": "3 to 63 characters. Use a general purpose S3 bucket in the same account with SSE-S3 as its default encryption.",
               "references": {
                 "resource": "aws/s3/bucket",
                 "field": "Name",
                 "whenMissing": {
                   "result": "refused",
-                  "calls": ["PutVectorBucketLogging"],
+                  "calls": [
+                    "PutVectorBucketLogging"
+                  ],
                   "error": {
                     "code": "ValidationException",
                     "kind": "invalid input",
                     "message": "The target bucket for logging does not exist."
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "observed": {
+                      "statement": "PutVectorBucketLogging with a target bucket that doesn't exist was refused.",
+                      "tests": [
+                        "T14"
+                      ]
+                    }
                   }
                 }
               },
@@ -734,74 +842,96 @@
                 {
                   "behaviour": "The configuration request accepts a Requester Pays bucket. AWS documents that delivery to it fails.",
                   "status": "verified",
-                  "proof": {
-                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "Logging accepts a Requester Pays destination at configuration time",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "The user guide says that S3 Vectors can't deliver logs to a Requester Pays bucket.",
+                      "provider": [
+                        "S9"
+                      ]
+                    },
+                    "observed": {
+                      "statement": "PutVectorBucketLogging accepted a Requester Pays destination.",
+                      "tests": [
+                        "T15"
+                      ]
+                    }
                   }
                 }
               ],
               "rejectedInputs": [
                 {
                   "valueOrPattern": "A bucket with Object Lock enabled",
-                  "calls": ["PutVectorBucketLogging"],
+                  "calls": [
+                    "PutVectorBucketLogging"
+                  ],
                   "error": {
                     "code": "ValidationException",
                     "kind": "invalid input",
                     "message": "The target bucket must not have Object Lock enabled."
                   },
-                  "proof": {
-                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "The user guide says that the destination bucket can't have Object Lock turned on.",
+                      "provider": [
+                        "S10"
+                      ]
+                    },
+                    "observed": {
+                      "statement": "PutVectorBucketLogging refused a destination with Object Lock.",
+                      "tests": [
+                        "T16"
+                      ]
+                    }
                   }
                 },
                 {
                   "valueOrPattern": "A bucket in a different Region",
-                  "calls": ["PutVectorBucketLogging"],
+                  "calls": [
+                    "PutVectorBucketLogging"
+                  ],
                   "error": {
                     "code": "ValidationException",
                     "kind": "invalid input",
                     "message": "The source and target bucket must be in the same region."
                   },
-                  "proof": {
-                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "The user guide says that the destination bucket must be in the same Region.",
+                      "provider": [
+                        "S11"
+                      ]
+                    },
+                    "observed": {
+                      "statement": "PutVectorBucketLogging refused a destination in another Region.",
+                      "tests": [
+                        "T16"
+                      ]
+                    }
                   }
                 },
                 {
                   "valueOrPattern": "A bucket with SSE-KMS or DSSE-KMS as its default encryption",
-                  "calls": ["PutVectorBucketLogging"],
+                  "calls": [
+                    "PutVectorBucketLogging"
+                  ],
                   "error": {
                     "code": "ValidationException",
                     "kind": "invalid input",
                     "message": "The target bucket default encryption must not use SSE-KMS or DSSE-KMS."
                   },
-                  "proof": {
-                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "The user guide says that a destination with SSE-KMS or DSSE-KMS default encryption isn't supported.",
+                      "provider": [
+                        "S12"
+                      ]
+                    },
+                    "observed": {
+                      "statement": "PutVectorBucketLogging refused a destination with KMS default encryption.",
+                      "tests": [
+                        "T16"
+                      ]
+                    }
                   }
                 }
               ]
@@ -814,14 +944,13 @@
               "requiredBy": [
                 {
                   "call": "PutVectorBucketLogging",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "observed": {
+                      "statement": "PutVectorBucketLogging without `targetPrefix` was refused.",
+                      "tests": [
+                        "T14"
+                      ]
+                    }
                   },
                   "error": {
                     "code": "ValidationException",
@@ -830,21 +959,29 @@
                   }
                 }
               ],
-              "updatedBy": ["PutVectorBucketLogging"],
-              "returnedBy": ["GetVectorBucketLogging"],
+              "updatedBy": [
+                "PutVectorBucketLogging"
+              ],
+              "returnedBy": [
+                "GetVectorBucketLogging"
+              ],
               "notes": [
                 {
                   "behaviour": "S3 appends {account}/{region}/{vectorBucketName}/YYYY/MM/DD/ directly to this prefix. Include a trailing slash in the prefix if the account ID should start a new path segment.",
                   "status": "verified",
-                  "proof": {
-                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
-                        "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
-                        "verifiedAt": "2026-12-16"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "The user guide says that S3 Vectors puts the prefix at the start of each log object key exactly as given, before the account, Region, bucket and date.",
+                      "provider": [
+                        "S13"
+                      ]
+                    },
+                    "observed": {
+                      "statement": "Query records were delivered under date paths below the prefix.",
+                      "tests": [
+                        "T17"
+                      ]
+                    }
                   }
                 }
               ],
@@ -852,21 +989,27 @@
               "rejectedInputs": [
                 {
                   "valueOrPattern": "More than 800 UTF-8 bytes",
-                  "calls": ["PutVectorBucketLogging"],
+                  "calls": [
+                    "PutVectorBucketLogging"
+                  ],
                   "error": {
                     "code": "ValidationException",
                     "kind": "invalid input",
                     "message": "The target prefix is invalid or exceeds the maximum allowed size."
                   },
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "A new bucket accepts EventTime and DeliveryTime, replaces the prefix and clears logging with an empty status",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "The API model limits targetPrefix to 800 UTF-8 bytes.",
+                      "provider": [
+                        "S14"
+                      ]
+                    },
+                    "observed": {
+                      "statement": "PutVectorBucketLogging refused a longer targetPrefix.",
+                      "tests": [
+                        "T7"
+                      ]
+                    }
                   }
                 }
               ]
@@ -878,14 +1021,13 @@
               "requiredBy": [
                 {
                   "call": "PutVectorBucketLogging",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                        "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "observed": {
+                      "statement": "PutVectorBucketLogging without `targetObjectKeyFormat` was refused.",
+                      "tests": [
+                        "T14"
+                      ]
+                    }
                   },
                   "error": {
                     "code": "ValidationException",
@@ -894,8 +1036,12 @@
                   }
                 }
               ],
-              "updatedBy": ["PutVectorBucketLogging"],
-              "returnedBy": ["GetVectorBucketLogging"],
+              "updatedBy": [
+                "PutVectorBucketLogging"
+              ],
+              "returnedBy": [
+                "GetVectorBucketLogging"
+              ],
               "fields": [
                 {
                   "name": "partitionedPrefix",
@@ -904,14 +1050,13 @@
                   "requiredBy": [
                     {
                       "call": "PutVectorBucketLogging",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                            "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-                            "verifiedAt": "2026-12-17"
-                          }
-                        ]
+                      "claims": {
+                        "observed": {
+                          "statement": "PutVectorBucketLogging without `partitionedPrefix` was refused.",
+                          "tests": [
+                            "T14"
+                          ]
+                        }
                       },
                       "error": {
                         "code": "ValidationException",
@@ -920,8 +1065,12 @@
                       }
                     }
                   ],
-                  "updatedBy": ["PutVectorBucketLogging"],
-                  "returnedBy": ["GetVectorBucketLogging"],
+                  "updatedBy": [
+                    "PutVectorBucketLogging"
+                  ],
+                  "returnedBy": [
+                    "GetVectorBucketLogging"
+                  ],
                   "fields": [
                     {
                       "name": "partitionDateSource",
@@ -931,14 +1080,13 @@
                       "requiredBy": [
                         {
                           "call": "PutVectorBucketLogging",
-                          "proof": {
-                            "tests": [
-                              {
-                                "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                                "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-                                "verifiedAt": "2026-12-17"
-                              }
-                            ]
+                          "claims": {
+                            "observed": {
+                              "statement": "PutVectorBucketLogging without `partitionDateSource` was refused.",
+                              "tests": [
+                                "T14"
+                              ]
+                            }
                           },
                           "error": {
                             "code": "ValidationException",
@@ -947,22 +1095,33 @@
                           }
                         }
                       ],
-                      "updatedBy": ["PutVectorBucketLogging"],
-                      "returnedBy": ["GetVectorBucketLogging"],
-                      "values": ["EventTime", "DeliveryTime"],
+                      "updatedBy": [
+                        "PutVectorBucketLogging"
+                      ],
+                      "returnedBy": [
+                        "GetVectorBucketLogging"
+                      ],
+                      "values": [
+                        "EventTime",
+                        "DeliveryTime"
+                      ],
                       "notes": [
                         {
                           "behaviour": "EventTime uses the UTC date of the request and 00-00-00 in the file name. DeliveryTime uses the date and time of delivery.",
                           "status": "verified",
-                          "proof": {
-                            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-                            "tests": [
-                              {
-                                "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
-                                "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
-                                "verifiedAt": "2026-12-16"
-                              }
-                            ]
+                          "claims": {
+                            "documented": {
+                              "statement": "The user guide says that EventTime partitions by the request time, with 00-00-00 in the file name, and DeliveryTime by the delivery time.",
+                              "provider": [
+                                "S15"
+                              ]
+                            },
+                            "observed": {
+                              "statement": "Query records were delivered under both EventTime and DeliveryTime date prefixes.",
+                              "tests": [
+                                "T17"
+                              ]
+                            }
                           }
                         }
                       ]
@@ -974,29 +1133,29 @@
               "notes": []
             }
           ],
-          "clearedBy": ["PutVectorBucketLogging"],
+          "clearedBy": [
+            "PutVectorBucketLogging"
+          ],
           "clearRequest": {
             "omit": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                  "name": "A new bucket accepts EventTime and DeliveryTime, replaces the prefix and clears logging with an empty status",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "PutVectorBucketLogging with an empty status cleared loggingEnabled.",
+                "tests": [
+                  "T7"
+                ]
+              }
             }
           },
           "readWhenNeverSet": {
             "omitted": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-                  "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "A new bucket read no loggingEnabled.",
+                "tests": [
+                  "T1"
+                ]
+              }
             }
           },
           "notes": []
@@ -1005,14 +1164,13 @@
       "notes": [],
       "readWhenNeverSet": {
         "value": "{}",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A new bucket read a logging status of `{}`.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       }
     }
@@ -1021,80 +1179,109 @@
     {
       "name": "CreateVectorBucket",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
         {
           "path": "encryptionConfiguration",
           "field": "encryptionConfiguration"
         },
-        { "path": "tags", "field": "tags" }
+        {
+          "path": "tags",
+          "field": "tags"
+        }
       ],
-      "returns": [{ "path": "vectorBucketArn", "field": "vectorBucketArn" }],
+      "returns": [
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        }
+      ],
       "permission": "s3vectors:CreateVectorBucket. Adding tags requires s3vectors:TagResource. Using SSE-KMS requires kms:GenerateDataKey.",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_CreateVectorBucket.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-            "name": "Bucket names are required and reject uppercase, trailing hyphens, adjacent periods and lengths outside 3 to 63",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
-            "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives the IAM permissions of CreateVectorBucket.",
+          "provider": [
+            "S16"
+          ]
+        },
+        "created": {
+          "statement": "CreateVectorBucket returned the regional ARN, required a valid name and defaulted encryption to AES256.",
+          "tests": [
+            "T1",
+            "T3",
+            "T8"
+          ]
+        },
+        "tags": {
+          "statement": "CreateVectorBucket set bucket tags that are independent of index tags.",
+          "tests": [
+            "T6"
+          ]
+        },
+        "kms": {
+          "statement": "An SSE-KMS bucket's indexes inherited the bucket's key.",
+          "tests": [
+            "T9"
+          ]
+        }
       }
     },
     {
       "name": "GetVectorBucket",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "vectorBucketArn", "field": "vectorBucketArn" }
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        }
       ],
       "returns": [
         {
           "path": "vectorBucket.vectorBucketName",
           "field": "vectorBucketName"
         },
-        { "path": "vectorBucket.vectorBucketArn", "field": "vectorBucketArn" },
-        { "path": "vectorBucket.creationTime", "field": "creationTime" },
+        {
+          "path": "vectorBucket.vectorBucketArn",
+          "field": "vectorBucketArn"
+        },
+        {
+          "path": "vectorBucket.creationTime",
+          "field": "creationTime"
+        },
         {
           "path": "vectorBucket.encryptionConfiguration",
           "field": "encryptionConfiguration"
         },
-        { "path": "vectorBucket.defaultIndexMode", "field": "defaultIndexMode" }
+        {
+          "path": "vectorBucket.defaultIndexMode",
+          "field": "defaultIndexMode"
+        }
       ],
       "permission": "s3vectors:GetVectorBucket",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_GetVectorBucket.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:GetVectorBucket as the permission of GetVectorBucket.",
+          "provider": [
+            "S17"
+          ]
+        },
+        "read": {
+          "statement": "GetVectorBucket read the same defaults by name and by ARN.",
+          "tests": [
+            "T1"
+          ]
+        },
+        "kms": {
+          "statement": "GetVectorBucket was used on an SSE-KMS bucket whose indexes inherited the key.",
+          "tests": [
+            "T9"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -1102,17 +1289,27 @@
           "kind": "not found",
           "message": "The specified vector bucket could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Both the name and the ARN of a deleted bucket answered NotFoundException.",
+            "tests": [
+              "T18"
+            ]
+          }
         }
       },
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [
+            [
+              "vectorBucketName"
+            ],
+            [
+              "vectorBucketArn"
+            ]
+          ]
+        }
+      ]
     },
     {
       "name": "ListVectorBuckets",
@@ -1122,7 +1319,10 @@
           "type": "integer",
           "text": "Request a page of up to 500 items."
         },
-        { "path": "nextToken", "type": "string" },
+        {
+          "path": "nextToken",
+          "type": "string"
+        },
         {
           "path": "prefix",
           "type": "string",
@@ -1138,7 +1338,10 @@
           "path": "vectorBuckets[].vectorBucketArn",
           "field": "vectorBucketArn"
         },
-        { "path": "vectorBuckets[].creationTime", "field": "creationTime" },
+        {
+          "path": "vectorBuckets[].creationTime",
+          "field": "creationTime"
+        },
         {
           "path": "nextToken",
           "type": "string",
@@ -1147,44 +1350,66 @@
       ],
       "pageParameter": "nextToken",
       "permission": "s3vectors:ListVectorBuckets",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListVectorBuckets.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "ListVectorBuckets filters dotted names by prefix and follows the token to a final summary page",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:ListVectorBuckets as the permission of ListVectorBuckets.",
+          "provider": [
+            "S18"
+          ]
+        },
+        "pages": {
+          "statement": "ListVectorBuckets filtered by prefix and followed the token to a final page.",
+          "tests": [
+            "T4"
+          ]
+        }
       }
     },
     {
       "name": "PutVectorBucketDefaultIndexMode",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "vectorBucketArn", "field": "vectorBucketArn" },
-        { "path": "defaultIndexMode", "field": "defaultIndexMode" }
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        },
+        {
+          "path": "defaultIndexMode",
+          "field": "defaultIndexMode"
+        }
       ],
       "returns": [],
       "notes": [
         {
           "behaviour": "Changing the default leaves existing indexes in their current mode.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectorBucketDefaultIndexMode.html"
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that changing the default index mode leaves existing indexes unchanged.",
+              "provider": [
+                "S20"
+              ]
+            }
           }
         }
       ],
       "permission": "s3vectors:PutVectorBucketDefaultIndexMode",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectorBucketDefaultIndexMode.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "The bucket default accepts ENHANCED by either selector and refuses CLASSIC in new buckets",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:PutVectorBucketDefaultIndexMode as the permission of PutVectorBucketDefaultIndexMode.",
+          "provider": [
+            "S19"
+          ]
+        },
+        "observed": {
+          "statement": "PutVectorBucketDefaultIndexMode accepted ENHANCED by name or ARN.",
+          "tests": [
+            "T11"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -1192,23 +1417,39 @@
           "kind": "not found",
           "message": "The specified vector bucket could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "PutVectorBucketDefaultIndexMode on a deleted bucket answered NotFoundException.",
+            "tests": [
+              "T18"
+            ]
+          }
         }
       },
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [
+            [
+              "vectorBucketName"
+            ],
+            [
+              "vectorBucketArn"
+            ]
+          ]
+        }
+      ]
     },
     {
       "name": "GetVectorBucketLogging",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "vectorBucketArn", "field": "vectorBucketArn" }
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        }
       ],
       "returns": [
         {
@@ -1217,20 +1458,25 @@
         }
       ],
       "permission": "s3vectors:GetVectorBucketLogging",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_GetVectorBucketLogging.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-            "name": "A new bucket accepts EventTime and DeliveryTime, replaces the prefix and clears logging with an empty status",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-            "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:GetVectorBucketLogging as the permission of GetVectorBucketLogging.",
+          "provider": [
+            "S21"
+          ]
+        },
+        "read": {
+          "statement": "GetVectorBucketLogging read the logging status that was set and cleared.",
+          "tests": [
+            "T7"
+          ]
+        },
+        "selector": {
+          "statement": "GetVectorBucketLogging needed one bucket selector.",
+          "tests": [
+            "T14"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -1238,23 +1484,39 @@
           "kind": "not found",
           "message": "The specified vector bucket could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Both the name and the ARN of a deleted bucket answered NotFoundException.",
+            "tests": [
+              "T18"
+            ]
+          }
         }
       },
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [
+            [
+              "vectorBucketName"
+            ],
+            [
+              "vectorBucketArn"
+            ]
+          ]
+        }
+      ]
     },
     {
       "name": "PutVectorBucketLogging",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "vectorBucketArn", "field": "vectorBucketArn" },
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        },
         {
           "path": "vectorBucketLoggingStatus",
           "field": "vectorBucketLoggingStatus"
@@ -1265,67 +1527,84 @@
         {
           "behaviour": "For delivery, grant logging.s3.amazonaws.com s3:PutObject on the destination prefix. Use aws:SourceAccount and aws:SourceArn to limit writes to this account and vector bucket.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
-                "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
-                "verifiedAt": "2026-12-16"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says to grant logging.s3.amazonaws.com s3:PutObject on the destination prefix, limited with aws:SourceArn and aws:SourceAccount.",
+              "provider": [
+                "S22"
+              ]
+            },
+            "observed": {
+              "statement": "S3 delivered query records to a destination that granted logging.s3.amazonaws.com access.",
+              "tests": [
+                "T17"
+              ]
+            }
           }
         },
         {
           "behaviour": "Delivery is best effort and covers every index in the vector bucket. Configuration changes can take time to affect delivery.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html"
+          "claims": {
+            "documented": {
+              "statement": "The user guide says that log delivery is best effort and that changes to the configuration can take time to apply.",
+              "provider": [
+                "S23"
+              ]
+            }
           }
         },
         {
           "behaviour": "After a Region, encryption or Object Lock error, GetVectorBucketLogging still returned the previous destination.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "After PutVectorBucketLogging refused a locked, cross-Region or KMS destination, the previous destination was still set.",
+              "tests": [
+                "T16"
+              ]
+            }
           }
         },
         {
           "behaviour": "The hybrid QueryVectors records included the bucket and index names and ARNs, the request ID and HTTP status. They showed one text query, a vector and a filter, with a dash for the omitted pagination token. The query text and filter value were absent.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
-                "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
-                "verifiedAt": "2026-12-16"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide lists the fields of a log record, without the query text or filter values.",
+              "provider": [
+                "S24"
+              ]
+            },
+            "observed": {
+              "statement": "Delivered records of a hybrid query had the request ID.",
+              "tests": [
+                "T17"
+              ]
+            }
           }
         }
       ],
       "permission": "s3vectors:PutVectorBucketLogging. To enable or update logging, the caller also needs s3:ListBucket, s3:GetBucketLocation, s3:GetEncryptionConfiguration and s3:GetBucketObjectLockConfiguration on the destination.",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-            "name": "A new bucket accepts EventTime and DeliveryTime, replaces the prefix and clears logging with an empty status",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-            "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The user guide gives the S3 Vectors and S3 permissions that turning on logging needs.",
+          "provider": [
+            "S22"
+          ]
+        },
+        "write": {
+          "statement": "PutVectorBucketLogging set EventTime and DeliveryTime logging, replaced the prefix and cleared logging.",
+          "tests": [
+            "T7"
+          ]
+        },
+        "checks": {
+          "statement": "PutVectorBucketLogging needed one bucket selector and a complete, existing destination.",
+          "tests": [
+            "T14"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -1333,17 +1612,27 @@
           "kind": "not found",
           "message": "The specified vector bucket could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "PutVectorBucketLogging on a deleted bucket answered NotFoundException.",
+            "tests": [
+              "T18"
+            ]
+          }
         }
       },
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [
+            [
+              "vectorBucketName"
+            ],
+            [
+              "vectorBucketArn"
+            ]
+          ]
+        }
+      ]
     },
     {
       "name": "ListTagsForResource",
@@ -1365,17 +1654,26 @@
           ]
         }
       ],
-      "returns": [{ "path": "tags", "field": "tags" }],
+      "returns": [
+        {
+          "path": "tags",
+          "field": "tags"
+        }
+      ],
       "permission": "s3vectors:ListTagsForResource",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListTagsForResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:ListTagsForResource as the permission of ListTagsForResource.",
+          "provider": [
+            "S25"
+          ]
+        },
+        "observed": {
+          "statement": "ListTagsForResource read bucket tags and index tags as separate maps.",
+          "tests": [
+            "T6"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -1383,14 +1681,13 @@
           "kind": "not found",
           "message": "The specified {resource} could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-              "name": "All tag calls report a missing bucket or a missing index after deletion",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "All tag calls on a deleted bucket or index answered NotFoundException.",
+            "tests": [
+              "T19"
+            ]
+          }
         }
       }
     },
@@ -1413,24 +1710,32 @@
             }
           ]
         },
-        { "path": "tags", "field": "tags" }
+        {
+          "path": "tags",
+          "field": "tags"
+        }
       ],
       "returns": [],
       "permission": "s3vectors:TagResource",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_TagResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Tag writes reject omitted or empty maps and a 51st tag, and untagging needs keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:TagResource as the permission of TagResource.",
+          "provider": [
+            "S26"
+          ]
+        },
+        "merge": {
+          "statement": "TagResource merged tags and replaced values.",
+          "tests": [
+            "T6"
+          ]
+        },
+        "refused": {
+          "statement": "TagResource refused an omitted or empty map and a 51st tag.",
+          "tests": [
+            "T12"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -1438,14 +1743,13 @@
           "kind": "not found",
           "message": "The specified {resource} could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-              "name": "All tag calls report a missing bucket or a missing index after deletion",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "All tag calls on a deleted bucket or index answered NotFoundException.",
+            "tests": [
+              "T19"
+            ]
+          }
         }
       }
     },
@@ -1468,24 +1772,33 @@
             }
           ]
         },
-        { "path": "tagKeys", "type": "list<string>", "required": true }
+        {
+          "path": "tagKeys",
+          "type": "list<string>",
+          "required": true
+        }
       ],
       "returns": [],
       "permission": "s3vectors:UntagResource",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UntagResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Tag writes reject omitted or empty maps and a 51st tag, and untagging needs keys",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:UntagResource as the permission of UntagResource.",
+          "provider": [
+            "S27"
+          ]
+        },
+        "remove": {
+          "statement": "UntagResource removed only the named keys.",
+          "tests": [
+            "T6"
+          ]
+        },
+        "keys": {
+          "statement": "UntagResource without keys was refused.",
+          "tests": [
+            "T12"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -1493,28 +1806,26 @@
           "kind": "not found",
           "message": "The specified {resource} could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-              "name": "All tag calls report a missing bucket or a missing index after deletion",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "All tag calls on a deleted bucket or index answered NotFoundException.",
+            "tests": [
+              "T19"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The call removes only the named keys, ignores absent keys and leaves an empty tag map after the last removal.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-                "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "UntagResource removed only the named keys, and the last removal left an empty tag map.",
+              "tests": [
+                "T6"
+              ]
+            }
           }
         }
       ]
@@ -1522,54 +1833,68 @@
     {
       "name": "DeleteVectorBucket",
       "sends": [
-        { "path": "vectorBucketName", "field": "vectorBucketName" },
-        { "path": "vectorBucketArn", "field": "vectorBucketArn" }
+        {
+          "path": "vectorBucketName",
+          "field": "vectorBucketName"
+        },
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        }
       ],
       "returns": [],
       "notes": [
         {
           "behaviour": "Delete all indexes and wait for pending operations to finish before deleting the bucket. If an index remains, AWS returns ConflictException with the message “The specified vector bucket is not empty”.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-buckets-delete.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-                "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The user guide says to delete all vector indexes and wait for operations to finish before deleting a vector bucket.",
+              "provider": [
+                "S29"
+              ]
+            },
+            "observed": {
+              "statement": "DeleteVectorBucket of a bucket with an index failed until the index was deleted.",
+              "tests": [
+                "T18"
+              ]
+            }
           }
         },
         {
           "behaviour": "A bucket with logging enabled can be deleted without disabling logging first.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
-                "name": "A new bucket accepts EventTime and DeliveryTime, replaces the prefix and clears logging with an empty status",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "DeleteVectorBucket deleted a bucket that had logging on.",
+              "tests": [
+                "T7"
+              ]
+            }
           }
         }
       ],
       "permission": "s3vectors:DeleteVectorBucket",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_DeleteVectorBucket.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "Deleting an empty tagged bucket frees the name immediately and reusing its ARN starts with no tags",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives s3vectors:DeleteVectorBucket as the permission of DeleteVectorBucket.",
+          "provider": [
+            "S28"
+          ]
+        },
+        "delete": {
+          "statement": "DeleteVectorBucket deleted an empty tagged bucket and freed its name at once.",
+          "tests": [
+            "T5"
+          ]
+        },
+        "nonEmpty": {
+          "statement": "DeleteVectorBucket refused a bucket that still had an index.",
+          "tests": [
+            "T18"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -1577,23 +1902,39 @@
           "kind": "not found",
           "message": "The specified vector bucket could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Both the name and the ARN of a deleted bucket answered NotFoundException.",
+            "tests": [
+              "T18"
+            ]
+          }
         }
       },
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [
+            [
+              "vectorBucketName"
+            ],
+            [
+              "vectorBucketArn"
+            ]
+          ]
+        }
+      ]
     }
   ],
   "operations": [
     {
       "name": "create",
-      "steps": [{ "oneOfCalls": ["CreateVectorBucket"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "CreateVectorBucket"
+          ]
+        }
+      ],
       "notes": [],
       "onCreateIfExists": {
         "sameInput": "refused",
@@ -1603,36 +1944,45 @@
           "kind": "already exists",
           "message": "A vector bucket with the specified name already exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "Creating a bucket twice refuses both identical and changed tags and preserves the original",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A second CreateVectorBucket with the same name was refused with the same and with other tags, and left the original.",
+            "tests": [
+              "T2"
+            ]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetVectorBucket read a new bucket with no delay.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       }
     },
     {
       "name": "read",
       "steps": [
-        { "oneOfCalls": ["GetVectorBucket"] },
-        { "oneOfCalls": ["ListTagsForResource"], "when": "Read the tags." },
         {
-          "oneOfCalls": ["GetVectorBucketLogging"],
+          "oneOfCalls": [
+            "GetVectorBucket"
+          ]
+        },
+        {
+          "oneOfCalls": [
+            "ListTagsForResource"
+          ],
+          "when": "Read the tags."
+        },
+        {
+          "oneOfCalls": [
+            "GetVectorBucketLogging"
+          ],
           "when": "Read the logging settings."
         }
       ],
@@ -1642,38 +1992,63 @@
       "name": "update",
       "steps": [
         {
-          "oneOfCalls": ["PutVectorBucketDefaultIndexMode"],
+          "oneOfCalls": [
+            "PutVectorBucketDefaultIndexMode"
+          ],
           "when": "Change the default mode for new indexes."
         },
         {
-          "oneOfCalls": ["PutVectorBucketLogging"],
+          "oneOfCalls": [
+            "PutVectorBucketLogging"
+          ],
           "when": "Enable, change or disable logging."
         },
-        { "oneOfCalls": ["TagResource"], "when": "Set or replace tags." },
-        { "oneOfCalls": ["UntagResource"], "when": "Remove tag keys." }
+        {
+          "oneOfCalls": [
+            "TagResource"
+          ],
+          "when": "Set or replace tags."
+        },
+        {
+          "oneOfCalls": [
+            "UntagResource"
+          ],
+          "when": "Remove tag keys."
+        }
       ],
       "notes": []
     },
     {
       "name": "delete",
-      "steps": [{ "oneOfCalls": ["DeleteVectorBucket"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DeleteVectorBucket"
+          ]
+        }
+      ],
       "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-              "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "Both selectors reported a deleted bucket as missing at once.",
+            "tests": [
+              "T18"
+            ]
+          }
         }
       }
     },
     {
       "name": "list",
-      "steps": [{ "oneOfCalls": ["ListVectorBuckets"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "ListVectorBuckets"
+          ]
+        }
+      ],
       "notes": []
     }
   ],
@@ -1683,24 +2058,34 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists AccessDeniedException as an error of the whole service.",
+            "provider": [
+              "S31"
+            ]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "Both create calls report a missing KMS key as AccessDeniedException",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
-            "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API model defines AccessDeniedException with HTTP 403.",
+          "provider": [
+            "S30"
+          ]
+        },
+        "key": {
+          "statement": "CreateVectorBucket with a missing KMS key returned AccessDeniedException.",
+          "tests": [
+            "T10"
+          ]
+        },
+        "kms": {
+          "statement": "A caller without the needed KMS permission got AccessDeniedException.",
+          "tests": [
+            "T9"
+          ]
+        }
       }
     },
     {
@@ -1708,8 +2093,13 @@
       "kind": "retry",
       "status": 500,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists InternalServerException as an error of the whole service.",
+            "provider": [
+              "S32"
+            ]
+          }
         }
       }
     },
@@ -1718,8 +2108,13 @@
       "kind": "retry",
       "status": 408,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists RequestTimeoutException as an error of the whole service.",
+            "provider": [
+              "S33"
+            ]
+          }
         }
       }
     },
@@ -1728,8 +2123,13 @@
       "kind": "retry",
       "status": 429,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists TooManyRequestsException as an error of the whole service.",
+            "provider": [
+              "S34"
+            ]
+          }
         }
       }
     },
@@ -1738,8 +2138,13 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists ValidationException as an error of the whole service.",
+            "provider": [
+              "S35"
+            ]
+          }
         }
       }
     },
@@ -1747,15 +2152,16 @@
       "code": "ConflictException",
       "kind": "already exists",
       "status": 409,
-      "calls": ["CreateVectorBucket"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "Creating a bucket twice refuses both identical and changed tags and preserves the original",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "calls": [
+        "CreateVectorBucket"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "CreateVectorBucket with an existing name returned ConflictException.",
+          "tests": [
+            "T2"
+          ]
+        }
       },
       "message": "A vector bucket with the specified name already exists"
     },
@@ -1763,9 +2169,16 @@
       "code": "ServiceQuotaExceededException",
       "kind": "quota",
       "status": 402,
-      "calls": ["CreateVectorBucket"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+      "calls": [
+        "CreateVectorBucket"
+      ],
+      "claims": {
+        "documented": {
+          "statement": "The API model lists ServiceQuotaExceededException, HTTP 402, on CreateVectorBucket.",
+          "provider": [
+            "S36"
+          ]
+        }
       }
     },
     {
@@ -1773,8 +2186,13 @@
       "kind": "retry",
       "status": 503,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists ServiceUnavailableException on the vector bucket calls.",
+            "provider": [
+              "S37"
+            ]
+          }
         }
       }
     },
@@ -1792,8 +2210,13 @@
         "UntagResource",
         "DeleteVectorBucket"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+      "claims": {
+        "documented": {
+          "statement": "The API model lists NotFoundException on the calls that name a bucket.",
+          "provider": [
+            "S38"
+          ]
+        }
       }
     },
     {
@@ -1806,15 +2229,19 @@
         "UntagResource",
         "DeleteVectorBucket"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API model lists ConflictException on these vector bucket calls.",
+          "provider": [
+            "S39"
+          ]
+        },
+        "observed": {
+          "statement": "DeleteVectorBucket of a nonempty bucket returned ConflictException.",
+          "tests": [
+            "T18"
+          ]
+        }
       },
       "reason": "A nonempty vector bucket cannot be deleted. Concurrent tagging and logging changes can also conflict."
     }
@@ -1824,46 +2251,310 @@
       "scope": "resource",
       "measure": "Vector buckets per account per Region",
       "max": "10,000",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html"
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives 10,000 vector buckets per account and Region.",
+          "provider": [
+            "S40"
+          ]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Tags per vector bucket",
       "max": "50",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_TagResource.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Tag writes reject omitted or empty maps and a 51st tag, and untagging needs keys",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
-            "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API reference gives 50 as the most tags of a resource.",
+          "provider": [
+            "S41"
+          ]
+        },
+        "refused": {
+          "statement": "CreateVectorBucket and TagResource refused more than 50 tags.",
+          "tests": [
+            "T12",
+            "T13"
+          ]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     },
     {
       "scope": "call",
       "measure": "Buckets per ListVectorBuckets page",
       "max": "500",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
-            "name": "ListVectorBuckets filters dotted names by prefix and follows the token to a final summary page",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The limits page gives up to 500 buckets per ListVectorBuckets page.",
+          "provider": [
+            "S42"
+          ]
+        },
+        "observed": {
+          "statement": "ListVectorBuckets paged with a token.",
+          "tests": [
+            "T4"
+          ]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-buckets-naming.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Vector bucket naming requirements"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-buckets-create.html",
+      "basis": "specification",
+      "locations": {
+        "S2": "can't change the vector bucket name"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
+      "basis": "specification",
+      "locations": {
+        "S3": "EncryptionConfiguration.sseType",
+        "S14": "LoggingEnabled.targetPrefix",
+        "S30": "AccessDeniedException, httpError",
+        "S31": "AccessDeniedException on the service",
+        "S32": "InternalServerException on the service",
+        "S33": "RequestTimeoutException on the service",
+        "S34": "TooManyRequestsException on the service",
+        "S35": "ValidationException on the service",
+        "S36": "ServiceQuotaExceededException on CreateVectorBucket",
+        "S37": "ServiceUnavailableException on the service",
+        "S38": "NotFoundException on the vector bucket operations",
+        "S39": "ConflictException on the vector bucket operations"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_EncryptionConfiguration.html",
+      "basis": "specification",
+      "locations": {
+        "S4": "EncryptionConfiguration, kmsKeyArn"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html",
+      "basis": "specification",
+      "locations": {
+        "S5": "IAM principal permissions and S3 Vectors service principal permission",
+        "S6": "Encryption settings can't be changed",
+        "S7": "Server-side encryption, default"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html",
+      "basis": "specification",
+      "locations": {
+        "S8": "Index modes"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+      "basis": "specification",
+      "locations": {
+        "S9": "Destination bucket requirements, Requester Pays",
+        "S10": "Destination bucket requirements, Object Lock",
+        "S11": "Destination bucket requirements, same Region",
+        "S12": "Destination bucket requirements, default encryption",
+        "S13": "Log object key format",
+        "S15": "partitionDateSource",
+        "S22": "Permissions for server access logging",
+        "S23": "S3 Vectors server access logging, delivery",
+        "S24": "S3 Vectors server access log format"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_CreateVectorBucket.html",
+      "basis": "specification",
+      "locations": {
+        "S16": "CreateVectorBucket, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_GetVectorBucket.html",
+      "basis": "specification",
+      "locations": {
+        "S17": "GetVectorBucket, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListVectorBuckets.html",
+      "basis": "specification",
+      "locations": {
+        "S18": "ListVectorBuckets, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectorBucketDefaultIndexMode.html",
+      "basis": "specification",
+      "locations": {
+        "S19": "PutVectorBucketDefaultIndexMode, Permissions",
+        "S20": "PutVectorBucketDefaultIndexMode, existing indexes"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_GetVectorBucketLogging.html",
+      "basis": "specification",
+      "locations": {
+        "S21": "GetVectorBucketLogging, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_ListTagsForResource.html",
+      "basis": "specification",
+      "locations": {
+        "S25": "ListTagsForResource, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_TagResource.html",
+      "basis": "specification",
+      "locations": {
+        "S26": "TagResource, Permissions",
+        "S41": "TagResource, tags"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UntagResource.html",
+      "basis": "specification",
+      "locations": {
+        "S27": "UntagResource, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_DeleteVectorBucket.html",
+      "basis": "specification",
+      "locations": {
+        "S28": "DeleteVectorBucket, Permissions"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-buckets-delete.html",
+      "basis": "specification",
+      "locations": {
+        "S29": "Deleting an empty vector bucket"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html",
+      "basis": "specification",
+      "locations": {
+        "S40": "Vector buckets per AWS Region",
+        "S42": "Vector buckets listed per page"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
+      "name": "CreateVectorBucket returns the regional ARN and GetVectorBucket reads the same defaults by name and ARN",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
+      "name": "Creating a bucket twice refuses both identical and changed tags and preserves the original",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
+      "name": "Bucket names are required and reject uppercase, trailing hyphens, adjacent periods and lengths outside 3 to 63",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
+      "name": "ListVectorBuckets filters dotted names by prefix and follows the token to a final summary page",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
+      "name": "Deleting an empty tagged bucket frees the name immediately and reusing its ARN starts with no tags",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
+      "name": "Bucket and index tags are independent maps that merge changes, replace values and remove only named keys",
+      "verifiedAt": "2026-12-17"
+    },
+    "T7": {
+      "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+      "name": "A new bucket accepts EventTime and DeliveryTime, replaces the prefix and clears logging with an empty status",
+      "verifiedAt": "2026-12-17"
+    },
+    "T8": {
+      "path": "tests/aws/s3vectors/vector-bucket/validation.test.ts",
+      "name": "Bucket creation defaults an empty encryption configuration to AES256 and requires a key ARN only with aws:kms",
+      "verifiedAt": "2026-12-17"
+    },
+    "T9": {
+      "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
+      "name": "An index inherits the bucket KMS key without GenerateDataKey, needs it for an explicit key and requires background decryption",
+      "verifiedAt": "2026-12-17"
+    },
+    "T10": {
+      "path": "tests/aws/s3vectors/vector-index/encryption.test.ts",
+      "name": "Both create calls report a missing KMS key as AccessDeniedException",
+      "verifiedAt": "2026-12-17"
+    },
+    "T11": {
+      "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
+      "name": "The bucket default accepts ENHANCED by either selector and refuses CLASSIC in new buckets",
+      "verifiedAt": "2026-12-17"
+    },
+    "T12": {
+      "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
+      "name": "Tag writes reject omitted or empty maps and a 51st tag, and untagging needs keys",
+      "verifiedAt": "2026-12-17"
+    },
+    "T13": {
+      "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
+      "name": "Creating buckets and indexes checks reserved tag keys, lengths and tag count, as does TagResource",
+      "verifiedAt": "2026-12-17"
+    },
+    "T14": {
+      "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+      "name": "Both logging calls need one bucket selector and enabling requires a complete, existing destination",
+      "verifiedAt": "2026-12-17"
+    },
+    "T15": {
+      "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+      "name": "Logging accepts a Requester Pays destination at configuration time",
+      "verifiedAt": "2026-12-17"
+    },
+    "T16": {
+      "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+      "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
+      "verifiedAt": "2026-12-17"
+    },
+    "T17": {
+      "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
+      "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
+      "verifiedAt": "2026-12-16"
+    },
+    "T18": {
+      "path": "tests/aws/s3vectors/vector-bucket/lifecycle.test.ts",
+      "name": "Deleting a nonempty bucket fails until its index is deleted, then both selectors report the missing bucket",
+      "verifiedAt": "2026-12-17"
+    },
+    "T19": {
+      "path": "tests/aws/s3vectors/vector-bucket/tags.test.ts",
+      "name": "All tag calls report a missing bucket or a missing index after deletion",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }

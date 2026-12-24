@@ -1,15 +1,23 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/s3vectors/vector-bucket-policy",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "provider": "AWS",
   "service": "S3 Vectors",
   "name": "VectorBucketPolicy",
   "title": "S3 Vectors vector bucket policy",
   "summary": "A JSON policy that controls access to a vector bucket and its indexes.",
-  "identity": { "fields": ["vectorBucketArn"], "notes": [] },
+  "identity": {
+    "fields": [
+      "vectorBucketArn"
+    ],
+    "notes": []
+  },
   "referencedResources": [
-    { "id": "aws/s3vectors/vector-bucket", "name": "VectorBucket" }
+    {
+      "id": "aws/s3vectors/vector-bucket",
+      "name": "VectorBucket"
+    }
   ],
   "fields": [
     {
@@ -17,39 +25,41 @@
       "description": "Bucket to which the policy applies.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["PutVectorBucketPolicy"],
+      "setOnCreateBy": [
+        "PutVectorBucketPolicy"
+      ],
       "references": {
         "resource": "aws/s3vectors/vector-bucket",
         "field": "vectorBucketArn",
         "whenMissing": {
           "result": "refused",
-          "calls": ["PutVectorBucketPolicy"],
+          "calls": [
+            "PutVectorBucketPolicy"
+          ],
           "error": {
             "code": "NotFoundException",
             "kind": "not found",
             "message": "The specified vector bucket could not be found"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "PutVectorBucketPolicy on a deleted bucket returned NotFoundException with the message \"The specified vector bucket could not be found\".",
+              "tests": [
+                "T1"
+              ]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "Deleting the bucket also removes its policy.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "removed": {
+              "statement": "After the bucket was deleted, the policy calls failed because the bucket was missing. A bucket created again with the same name had no policy.",
+              "tests": [
+                "T1"
+              ]
+            }
           }
         }
       },
@@ -58,29 +68,32 @@
         {
           "behaviour": "Putting a policy on a second bucket creates a separate policy and leaves the first in place.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectorBucketPolicy.html",
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Writing a policy to another bucket leaves the first policy in place",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "PutVectorBucketPolicy creates a policy for the vector bucket named or identified by ARN in the request.",
+              "provider": [
+                "S1"
+              ]
+            },
+            "separate": {
+              "statement": "Writing a policy to a second bucket left the policy of the first bucket unchanged.",
+              "tests": [
+                "T2"
+              ]
+            }
           },
           "appliesTo": "createOnly"
         }
       ],
       "neverReturned": {
         "note": "The ARN can occur inside the policy document as a resource.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-              "name": "Putting a policy expands the account principal and replaces the whole document by name or ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "The put, get and delete responses did not return the bucket ARN as a field.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       }
     },
@@ -92,14 +105,13 @@
       "requiredBy": [
         {
           "call": "PutVectorBucketPolicy",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Each policy call requires exactly one bucket selector and writes reject missing or invalid JSON policies",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "rejected": {
+              "statement": "PutVectorBucketPolicy without `policy` returned ValidationException.",
+              "tests": [
+                "T4"
+              ]
+            }
           },
           "error": {
             "code": "ValidationException",
@@ -108,108 +120,116 @@
           }
         }
       ],
-      "setOnCreateBy": ["PutVectorBucketPolicy"],
-      "updatedBy": ["PutVectorBucketPolicy"],
-      "returnedBy": ["GetVectorBucketPolicy"],
+      "setOnCreateBy": [
+        "PutVectorBucketPolicy"
+      ],
+      "updatedBy": [
+        "PutVectorBucketPolicy"
+      ],
+      "returnedBy": [
+        "GetVectorBucketPolicy"
+      ],
       "notes": [
         {
           "behaviour": "A read expands an AWS account ID in Principal to the account root ARN. Compare parsed JSON documents.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Putting a policy expands the account principal and replaces the whole document by name or ARN",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "expanded": {
+              "statement": "A policy written with a bare account ID as the AWS principal read back with that account's root ARN.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         },
         {
           "behaviour": "AWS accepts an s3vectors action that does not exist and a Resource that names another vector bucket. A successful write does not show that the policy grants the intended access.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Policy writes reject an unknown principal or another service's action but accept an unknown action or another bucket's ARN",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "accepted": {
+              "statement": "AWS accepted and stored a policy with an s3vectors action that does not exist, and one whose Resource names another vector bucket.",
+              "tests": [
+                "T5"
+              ]
+            }
           }
         }
       ],
       "rejectedInputs": [
         {
           "valueOrPattern": "Malformed JSON or an empty JSON object",
-          "calls": ["PutVectorBucketPolicy"],
+          "calls": [
+            "PutVectorBucketPolicy"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "The provided policy is malformed or invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Each policy call requires exactly one bucket selector and writes reject missing or invalid JSON policies",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "rejected": {
+              "statement": "PutVectorBucketPolicy rejected `{` and `{}` with ValidationException and no policy was stored.",
+              "tests": [
+                "T4"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "A document padded beyond the size limit",
-          "calls": ["PutVectorBucketPolicy"],
+          "calls": [
+            "PutVectorBucketPolicy"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "The provided policy is malformed or invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Policy writes accept 20480 bytes and count trailing spaces toward the limit",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "rejected": {
+              "statement": "A replacement policy padded to 20,481 bytes was rejected and the previous policy was still stored.",
+              "tests": [
+                "T6"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "A principal that does not exist",
-          "calls": ["PutVectorBucketPolicy"],
+          "calls": [
+            "PutVectorBucketPolicy"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "Invalid principal in policy"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Policy writes reject an unknown principal or another service's action but accept an unknown action or another bucket's ARN",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "rejected": {
+              "statement": "A principal naming a role that does not exist was rejected and the stored policy was unchanged.",
+              "tests": [
+                "T5"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "An action of another service",
-          "calls": ["PutVectorBucketPolicy"],
+          "calls": [
+            "PutVectorBucketPolicy"
+          ],
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
             "message": "The provided policy is malformed or invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Policy writes reject an unknown principal or another service's action but accept an unknown action or another bucket's ARN",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "rejected": {
+              "statement": "A statement with the action `s3:GetObject` was rejected and the stored policy was unchanged.",
+              "tests": [
+                "T5"
+              ]
+            }
           }
         }
       ]
@@ -224,27 +244,49 @@
           "type": "string",
           "text": "Select the bucket by name in the current account and Region."
         },
-        { "path": "vectorBucketArn", "field": "vectorBucketArn" },
-        { "path": "policy", "field": "policy" }
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        },
+        {
+          "path": "policy",
+          "field": "policy"
+        }
       ],
       "returns": [],
       "permission": "s3vectors:PutVectorBucketPolicy",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectorBucketPolicy.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-            "name": "Putting a policy expands the account principal and replaces the whole document by name or ARN",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-            "name": "Each policy call requires exactly one bucket selector and writes reject missing or invalid JSON policies",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "PutVectorBucketPolicy takes the bucket name or ARN and requires s3vectors:PutVectorBucketPolicy.",
+          "provider": [
+            "S1"
+          ]
+        },
+        "observed": {
+          "statement": "A second put replaced the whole policy, using either the bucket name or the ARN.",
+          "tests": [
+            "T3"
+          ]
+        },
+        "selector": {
+          "statement": "A put with neither or both of the bucket name and ARN returned ValidationException.",
+          "tests": [
+            "T4"
+          ]
+        }
       },
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [
+            [
+              "vectorBucketName"
+            ],
+            [
+              "vectorBucketArn"
+            ]
+          ]
+        }
+      ]
     },
     {
       "name": "GetVectorBucketPolicy",
@@ -254,24 +296,37 @@
           "type": "string",
           "text": "Select the bucket by name in the current account and Region."
         },
-        { "path": "vectorBucketArn", "field": "vectorBucketArn" }
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        }
       ],
-      "returns": [{ "path": "policy", "field": "policy" }],
+      "returns": [
+        {
+          "path": "policy",
+          "field": "policy"
+        }
+      ],
       "permission": "s3vectors:GetVectorBucketPolicy",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_GetVectorBucketPolicy.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-            "name": "Putting a policy expands the account principal and replaces the whole document by name or ARN",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-            "name": "Each policy call requires exactly one bucket selector and writes reject missing or invalid JSON policies",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "GetVectorBucketPolicy takes the bucket name or ARN and requires s3vectors:GetVectorBucketPolicy.",
+          "provider": [
+            "S2"
+          ]
+        },
+        "observed": {
+          "statement": "A get by either the bucket name or the ARN returned the stored policy.",
+          "tests": [
+            "T3"
+          ]
+        },
+        "selector": {
+          "statement": "A get with neither or both of the bucket name and ARN returned ValidationException.",
+          "tests": [
+            "T4"
+          ]
+        }
       },
       "notFound": {
         "error": {
@@ -279,31 +334,38 @@
           "kind": "not found",
           "message": "The specified vector bucket policy could not be found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-              "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "A get on a bucket without a policy returned NotFoundException with the message \"The specified vector bucket policy could not be found\".",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "inputChoices": [
-        { "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }
+        {
+          "oneOf": [
+            [
+              "vectorBucketName"
+            ],
+            [
+              "vectorBucketArn"
+            ]
+          ]
+        }
       ],
       "notes": [
         {
           "behaviour": "If the bucket itself is missing, AWS returns NotFoundException with the message “The specified vector bucket could not be found”.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "A get on a deleted bucket returned NotFoundException with the message \"The specified vector bucket could not be found\".",
+              "tests": [
+                "T1"
+              ]
+            }
           }
         }
       ]
@@ -316,122 +378,165 @@
           "type": "string",
           "text": "Select the bucket by name in the current account and Region."
         },
-        { "path": "vectorBucketArn", "field": "vectorBucketArn" }
+        {
+          "path": "vectorBucketArn",
+          "field": "vectorBucketArn"
+        }
       ],
       "returns": [],
       "permission": "s3vectors:DeleteVectorBucketPolicy",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_DeleteVectorBucketPolicy.html",
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-            "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-            "name": "Each policy call requires exactly one bucket selector and writes reject missing or invalid JSON policies",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "DeleteVectorBucketPolicy takes the bucket name or ARN and requires s3vectors:DeleteVectorBucketPolicy.",
+          "provider": [
+            "S3"
+          ]
+        },
+        "observed": {
+          "statement": "A delete removed the policy, using either the bucket name or the ARN.",
+          "tests": [
+            "T1"
+          ]
+        },
+        "selector": {
+          "statement": "A delete with neither or both of the bucket name and ARN returned ValidationException.",
+          "tests": [
+            "T4"
+          ]
+        }
       },
       "notFound": {
         "succeeds": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-              "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "absent": {
+            "statement": "Deleting an already deleted policy succeeded.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Deletion requires an existing bucket even when the policy is already absent.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-                "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "bucket": {
+              "statement": "Deleting the policy of a deleted bucket returned NotFoundException, although deleting an absent policy on an existing bucket succeeded.",
+              "tests": [
+                "T1"
+              ]
+            }
           }
         }
       ],
-      "inputChoices": [{ "oneOf": [["vectorBucketName"], ["vectorBucketArn"]] }]
+      "inputChoices": [
+        {
+          "oneOf": [
+            [
+              "vectorBucketName"
+            ],
+            [
+              "vectorBucketArn"
+            ]
+          ]
+        }
+      ]
     }
   ],
   "operations": [
     {
       "name": "create",
-      "steps": [{ "oneOfCalls": ["PutVectorBucketPolicy"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PutVectorBucketPolicy"
+          ]
+        }
+      ],
       "notes": [],
       "onCreateIfExists": {
         "sameInput": "kept",
         "differentInput": "changed",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-              "name": "Putting a policy expands the account principal and replaces the whole document by name or ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "same": {
+            "statement": "Putting the same policy again succeeded and left it stored.",
+            "tests": [
+              "T3"
+            ]
+          },
+          "changed": {
+            "statement": "Putting a different policy replaced the stored one.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-              "name": "Putting a policy expands the account principal and replaces the whole document by name or ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after the put returned the written policy.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       }
     },
     {
       "name": "read",
-      "steps": [{ "oneOfCalls": ["GetVectorBucketPolicy"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GetVectorBucketPolicy"
+          ]
+        }
+      ],
       "notes": []
     },
     {
       "name": "update",
-      "steps": [{ "oneOfCalls": ["PutVectorBucketPolicy"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PutVectorBucketPolicy"
+          ]
+        }
+      ],
       "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-              "name": "Putting a policy expands the account principal and replaces the whole document by name or ARN",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after the put returned the written policy.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       }
     },
     {
       "name": "delete",
-      "steps": [{ "oneOfCalls": ["DeleteVectorBucketPolicy"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DeleteVectorBucketPolicy"
+          ]
+        }
+      ],
       "notes": [],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-              "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after the delete reported the policy as missing.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       }
     }
@@ -442,8 +547,13 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists AccessDeniedException (HTTP 403) as an error of the whole service.",
+            "provider": [
+              "S4"
+            ]
+          }
         }
       }
     },
@@ -452,8 +562,13 @@
       "kind": "retry",
       "status": 500,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists InternalServerException (HTTP 500) as an error of the whole service.",
+            "provider": [
+              "S5"
+            ]
+          }
         }
       }
     },
@@ -462,8 +577,13 @@
       "kind": "retry",
       "status": 408,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists RequestTimeoutException (HTTP 408) as an error of the whole service.",
+            "provider": [
+              "S6"
+            ]
+          }
         }
       }
     },
@@ -472,8 +592,13 @@
       "kind": "retry",
       "status": 429,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists TooManyRequestsException (HTTP 429) as an error of the whole service.",
+            "provider": [
+              "S7"
+            ]
+          }
         }
       }
     },
@@ -482,8 +607,13 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists ValidationException as an error of the whole service.",
+            "provider": [
+              "S8"
+            ]
+          }
         }
       }
     },
@@ -492,8 +622,13 @@
       "kind": "not found",
       "status": 404,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists NotFoundException (HTTP 404) for each vector bucket policy operation.",
+            "provider": [
+              "S10"
+            ]
+          }
         }
       }
     },
@@ -502,8 +637,13 @@
       "kind": "retry",
       "status": 503,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists ServiceUnavailableException (HTTP 503) for each vector bucket policy operation.",
+            "provider": [
+              "S9"
+            ]
+          }
         }
       }
     }
@@ -513,16 +653,86 @@
       "scope": "call",
       "measure": "Policy document including whitespace",
       "max": "20,480 bytes",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
-            "name": "Policy writes accept 20480 bytes and count trailing spaces toward the limit",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "limit": {
+          "statement": "A 20,480 byte policy padded with trailing spaces was accepted and one of 20,481 bytes was rejected, so whitespace counts toward the limit.",
+          "tests": [
+            "T6"
+          ]
+        }
       },
-      "error": { "code": "ValidationException", "kind": "invalid input" }
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input"
+      }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_PutVectorBucketPolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Operation description, permissions and request parameters"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_GetVectorBucketPolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S2": "Operation description, permissions and request parameters"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_DeleteVectorBucketPolicy.html",
+      "basis": "specification",
+      "locations": {
+        "S3": "Operation description, permissions and request parameters"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/s3vectors/service/2025-07-15/s3vectors-2025-07-15.json",
+      "basis": "specification",
+      "locations": {
+        "S4": "AccessDeniedException shape and the service's errors list",
+        "S5": "InternalServerException shape and the service's errors list",
+        "S6": "RequestTimeoutException shape and the service's errors list",
+        "S7": "TooManyRequestsException shape and the service's errors list",
+        "S8": "ValidationException shape and the service's errors list",
+        "S9": "ServiceUnavailableException and the errors of each vector bucket policy operation",
+        "S10": "NotFoundException and the errors of each vector bucket policy operation"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
+      "name": "Reading a missing policy fails, deleting it succeeds, and deleting the bucket makes all policy calls fail",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
+      "name": "Writing a policy to another bucket leaves the first policy in place",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
+      "name": "Putting a policy expands the account principal and replaces the whole document by name or ARN",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
+      "name": "Each policy call requires exactly one bucket selector and writes reject missing or invalid JSON policies",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
+      "name": "Policy writes reject an unknown principal or another service's action but accept an unknown action or another bucket's ARN",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/aws/s3vectors/vector-bucket-policy/lifecycle.test.ts",
+      "name": "Policy writes accept 20480 bytes and count trailing spaces toward the limit",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }
