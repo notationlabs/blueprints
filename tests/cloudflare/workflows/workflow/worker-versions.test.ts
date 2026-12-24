@@ -131,6 +131,11 @@ test("a PUT restores the workflow of a deleted Worker once a new Worker has the 
   const { id } = await workflows.putWorkflow(input);
   await workers.deleteWorker(worker);
   await until(absent, (gone) => gone);
+  // Cloudflare sets the flag a moment after it deletes the Worker.
+  await until(
+    () => workflows.getWorkflow(at),
+    (w) => w.script_deleted === true,
+  );
   const replacement = await workers.createWorker({ ...account, name });
   worker.worker_id = replacement.id;
   await upload(worker);
