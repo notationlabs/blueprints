@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "vitest";
-import { a, cleanUp, dns, name, refusal, zone_id } from "../helpers.ts";
+import { a, cleanUp, dns, get, name, refusal, zone_id } from "../helpers.ts";
 
 afterAll(cleanUp);
 
@@ -24,6 +24,34 @@ test("a comment has at most 100 graphic characters, and its time is returned onl
     "9311",
     "invalid input",
   ]);
+});
+
+test("a comment loses the white space around it, and an empty or blank one is stored as null", async () => {
+  for (const [sent, stored] of [
+    [" x y\n", "x y"],
+    ["", null],
+    [" \t\n", null],
+  ] as const) {
+    const made = await a(name("blank"), { comment: sent });
+    expect((await get(made.id)).comment, "create").toBe(stored);
+    const key = { zone_id, dns_record_id: made.id };
+    const whole = {
+      type: "A",
+      name: made.name!,
+      content: "192.0.2.1",
+    } as const;
+    for (const send of [
+      () => dns.updateRecord({ ...key, comment: sent }),
+      () => dns.replaceRecord({ ...key, ...whole, comment: sent }),
+    ]) {
+      await dns.updateRecord({ ...key, comment: "before" });
+      await send();
+      const read = await get(made.id);
+      expect(read.comment).toBe(stored);
+      if (stored === null)
+        expect(read).not.toHaveProperty("comment_modified_on");
+    }
+  }
 });
 
 test("tags, CNAME flattening, single address families and private routing are refused on a Free zone", async () => {

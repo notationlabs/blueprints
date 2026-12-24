@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/dns/record",
-  "version": "1.0.2",
+  "version": "1.1.2",
   "provider": "Cloudflare",
   "service": "DNS",
   "name": "Record",
@@ -192,14 +192,24 @@
       ],
       "notes": [
         {
-          "behaviour": "A PATCH or a PUT can change the type. The response then has a message that says that this is deprecated.",
+          "behaviour": "A PATCH or a PUT can still change the type, although the docs say that this isn't supported after 2026-06-30. The `messages` of the response then have an entry without a code, with the message `DNS record type update is deprecated` and a `documentation_url` of `https://developers.cloudflare.com/fundamentals/api/reference/deprecations/#2026-01-23`.",
           "status": "verified",
           "claims": {
-            "change": {
-              "statement": "A PATCH or a PUT can change the type. The response then has a message that says that this is deprecated.",
+            "documented": {
+              "statement": "Changing the type of a record with a PATCH or a PUT isn't supported after 2026-06-30.",
+              "provider": ["S23"]
+            },
+            "observed": {
+              "statement": "A PATCH or a PUT still changed the type. The `messages` of the response had an entry without a code, with the message `DNS record type update is deprecated` and a `documentation_url` of `https://developers.cloudflare.com/fundamentals/api/reference/deprecations/#2026-01-23`.",
               "tests": ["T7"]
             }
-          }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "observed"],
+              "reason": "Cloudflare still changed the type on a date after the documented end of support."
+            }
+          ]
         }
       ]
     },
@@ -362,7 +372,10 @@
         },
         {
           "valueOrPattern": "an empty TXT record",
-          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
           "error": {
             "code": "9007",
             "kind": "invalid input",
@@ -370,20 +383,49 @@
             "claims": {
               "response": {
                 "statement": "The request failed with code 9007.",
-                "tests": ["T14"]
+                "tests": ["T14", "T55"]
               }
             }
           },
           "claims": {
             "invalid": {
-              "statement": "Cloudflare rejected empty TXT content on creation.",
-              "tests": ["T14"]
+              "statement": "Cloudflare rejected empty TXT content on a create and a PUT.",
+              "tests": ["T14", "T55"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a TXT record that starts and ends with `\"`, when a quote stays open (`\"a\" b\"` or `\"\\\"`), all the strings are empty (`\"\"`), a `;` or a line break is outside the quotes (`\"a\";\"b\"`), or a parenthesis outside the quotes has no other half. A line break between parentheses is accepted",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9007",
+            "kind": "invalid input",
+            "message": "Content for {type} record is invalid.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9007.",
+                "tests": ["T56", "T53"]
+              }
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a quoted TXT content with an open quote, only empty strings, a `;` or a line break outside the quotes, or an unmatched parenthesis. It accepted a line break between parentheses.",
+              "tests": ["T56", "T53"]
             }
           }
         },
         {
           "valueOrPattern": "a TXT record of more than 4096 bytes in the wire format, which has another byte for every 255 characters: 4081 characters without quotes",
-          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
           "error": {
             "code": "9015",
             "kind": "invalid input",
@@ -391,14 +433,14 @@
             "claims": {
               "response": {
                 "statement": "The request failed with code 9015.",
-                "tests": ["T14"]
+                "tests": ["T14", "T55"]
               }
             }
           },
           "claims": {
             "invalid": {
               "statement": "Cloudflare rejected a TXT value of 4081 unquoted characters, exceeding the 4096-byte wire limit.",
-              "tests": ["T14"]
+              "tests": ["T14", "T55"]
             }
           }
         },
@@ -451,30 +493,72 @@
       ],
       "notes": [
         {
-          "behaviour": "A host name is stored in lower case without a dot at its end, and an IPv6 address in its short form.",
+          "behaviour": "The host name of a CNAME, MX, NS or PTR record is stored in lower case and Punycode, without a dot at its end. `BÜCHER.Example.com.` becomes `xn--bcher-kva.example.com`, and `faß` becomes `xn--fa-hia`.",
           "status": "verified",
           "claims": {
-            "targets": {
-              "statement": "Cloudflare lowercased hostname targets and removed the trailing dot.",
-              "tests": ["T13"]
-            },
-            "ipv6": {
-              "statement": "Cloudflare shortened IPv6 addresses.",
-              "tests": ["T13"]
+            "hostnames": {
+              "statement": "The host name of a CNAME, MX, NS or PTR record is stored in lower case and Punycode, without a dot at its end. `BÜCHER.Example.com.` becomes `xn--bcher-kva.example.com`, and `faß` becomes `xn--fa-hia`.",
+              "tests": ["T13", "T49", "T50"]
             }
           }
         },
         {
-          "behaviour": "Cloudflare preserves TXT content with or without quotes. Sending an empty string in PATCH leaves the old content in place.",
+          "behaviour": "An IPv6 address is stored in lower case and in its short form. An IPv4-mapped address is stored with its last 32 bits as an IPv4 address, so `::ffff:c000:201` becomes `::ffff:192.0.2.1`. Other addresses are stored in hexadecimal only, so `64:ff9b::192.0.2.33` becomes `64:ff9b::c000:221`.",
           "status": "verified",
           "claims": {
-            "quotes": {
-              "statement": "A TXT record is stored as it is sent, with quotes or without them. A text sent without quotes is read back without them.",
-              "tests": ["T14"]
-            },
+            "ipv6": {
+              "statement": "An IPv6 address is stored in lower case and in its short form. An IPv4-mapped address is stored with its last 32 bits as an IPv4 address, so `::ffff:c000:201` becomes `::ffff:192.0.2.1`. Other addresses are stored in hexadecimal only, so `64:ff9b::192.0.2.33` becomes `64:ff9b::c000:221`.",
+              "tests": ["T13", "T51", "T50"]
+            }
+          }
+        },
+        {
+          "behaviour": "The white space around the content of a TXT record is removed. When the rest doesn't both start and end with `\"`, or is a single `\"`, it is stored as it is sent, with its backslashes, quotes, line breaks, non-ASCII characters and more than 255 characters. Such contents are `a\\b`, `\"a\" b`, `(\"a\" \"b\")` and `ünï`.",
+          "status": "verified",
+          "claims": {
+            "unquoted": {
+              "statement": "The white space around the content of a TXT record is removed. When the rest doesn't both start and end with `\"`, or is a single `\"`, it is stored as it is sent, with its backslashes, quotes, line breaks, non-ASCII characters and more than 255 characters. Such contents are `a\\b`, `\"a\" b`, `(\"a\" \"b\")` and `ünï`.",
+              "tests": ["T14", "T52", "T50"]
+            }
+          }
+        },
+        {
+          "behaviour": "When the content of a TXT record starts and ends with `\"`, Cloudflare reads it as a zone file does and writes it anew as quoted strings. A word outside the quotes becomes a string too, so `\"a\" b \"c\"` and `\"a\"b\"c\"` become `\"a\" \"b\" \"c\"`, and parentheses outside the quotes are removed. There is one space between two strings, so `\"a\"\"b\"` becomes `\"a\" \"b\"`. Only `\"` and `\\` keep a backslash, so `\"a\\;b\"` becomes `\"a;b\"`. A byte that isn't printable ASCII becomes a backslash and three decimal digits, so `\"é\"` becomes `\"\\195\\169\"`. A string of more than 255 bytes is split after each 255 bytes, even inside a character.",
+          "status": "verified",
+          "claims": {
+            "quoted": {
+              "statement": "When the content of a TXT record starts and ends with `\"`, Cloudflare reads it as a zone file does and writes it anew as quoted strings. A word outside the quotes becomes a string too, so `\"a\" b \"c\"` and `\"a\"b\"c\"` become `\"a\" \"b\" \"c\"`, and parentheses outside the quotes are removed. There is one space between two strings, so `\"a\"\"b\"` becomes `\"a\" \"b\"`. Only `\"` and `\\` keep a backslash, so `\"a\\;b\"` becomes `\"a;b\"`. A byte that isn't printable ASCII becomes a backslash and three decimal digits, so `\"é\"` becomes `\"\\195\\169\"`. A string of more than 255 bytes is split after each 255 bytes, even inside a character.",
+              "tests": ["T53", "T50"]
+            }
+          }
+        },
+        {
+          "behaviour": "A TXT record of `\"x\"` and one of `x` can have the same name, because their contents differ.",
+          "status": "verified",
+          "claims": {
+            "identical": {
+              "statement": "A TXT record of `\"x\"` and one of `x` can have the same name, because their contents differ.",
+              "tests": ["T54"]
+            }
+          }
+        },
+        {
+          "behaviour": "A PATCH of a TXT record with an empty string doesn't change the content.",
+          "status": "verified",
+          "claims": {
             "emptyPatch": {
               "statement": "A PATCH of a TXT record with an empty string doesn't change the content.",
               "tests": ["T16"]
+            }
+          }
+        },
+        {
+          "behaviour": "The content that a read returns stays the same when it is sent back. The tests send it in the `puts` of a batch, for AAAA, CNAME, MX, NS, PTR and TXT records.",
+          "status": "verified",
+          "claims": {
+            "roundTrip": {
+              "statement": "The content that a read returns stays the same when it is sent back. The tests send it in the `puts` of a batch, for AAAA, CNAME, MX, NS, PTR and TXT records.",
+              "tests": ["T52", "T53", "T49", "T51"]
             }
           }
         }
@@ -594,7 +678,88 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "In a CAA record: Cloudflare reads it as the text of a quoted string in a zone file and writes it anew. A quote gets a backslash, so `a\"b` becomes `a\\\"b`. A backslash before another character is removed, so `a\\b` becomes `ab`, and `a\\\\b` stays. A backslash and three decimal digits become the byte's character when it is printable ASCII, so `a\\065b` becomes `aAb`. Each byte of a non-ASCII character becomes a backslash and three decimal digits, so `ü` becomes `\\195\\188`. Case and spaces stay.",
+              "status": "verified",
+              "claims": {
+                "caa": {
+                  "statement": "In a CAA record: Cloudflare reads it as the text of a quoted string in a zone file and writes it anew. A quote gets a backslash, so `a\"b` becomes `a\\\"b`. A backslash before another character is removed, so `a\\b` becomes `ab`, and `a\\\\b` stays. A backslash and three decimal digits become the byte's character when it is printable ASCII, so `a\\065b` becomes `aAb`. Each byte of a non-ASCII character becomes a backslash and three decimal digits, so `ü` becomes `\\195\\188`. Case and spaces stay.",
+                  "tests": ["T59", "T50"]
+                }
+              }
+            },
+            {
+              "behaviour": "In an HTTPS or SVCB record, Cloudflare writes the parameters anew in the order sent, with one space between them and quotes around each value. `no-default-alpn alpn=h2` becomes `no-default-alpn=\"\" alpn=\"h2\"`. An IPv6 hint becomes its short form, a port loses its leading zeros, and in an unknown key such as `key65333` a space becomes `\\ ` and each byte of a non-ASCII character becomes a backslash and three decimal digits.",
+              "status": "verified",
+              "claims": {
+                "serviceParameters": {
+                  "statement": "In an HTTPS or SVCB record, Cloudflare writes the parameters anew in the order sent, with one space between them and quotes around each value. `no-default-alpn alpn=h2` becomes `no-default-alpn=\"\" alpn=\"h2\"`. An IPv6 hint becomes its short form, a port loses its leading zeros, and in an unknown key such as `key65333` a space becomes `\\ ` and each byte of a non-ASCII character becomes a backslash and three decimal digits.",
+                  "tests": ["T60", "T50"]
+                }
+              }
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "service parameters with a key that is unknown or in upper case, a port that isn't a number, or an IPv4-mapped address in `ipv6hint`",
+              "when": {
+                "field": "type",
+                "is": ["HTTPS", "SVCB"]
+              },
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9012",
+                "kind": "invalid input",
+                "message": "Value for {type} record is invalid.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9012.",
+                    "tests": ["T57"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected HTTPS and SVCB service parameters with an unknown or upper case key, a port that isn't a number, or an IPv4-mapped address in `ipv6hint`.",
+                  "tests": ["T57"]
+                }
+              }
+            },
+            {
+              "valueOrPattern": "a value with a control character, such as a tab or a line break. Its escape, such as `\\009`, is accepted",
+              "when": {
+                "field": "type",
+                "is": ["CAA", "HTTPS", "SVCB"]
+              },
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9333",
+                "kind": "invalid input",
+                "message": "Data field \"{member}\" contains non-printable characters. Use a zone file escape sequence (RFC 1035 section 5.1) instead.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9333.",
+                    "tests": ["T58", "T59", "T60"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected a control character in the value of a CAA, HTTPS or SVCB record, and accepted its escape.",
+                  "tests": ["T58", "T59", "T60"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "priority",
@@ -673,7 +838,69 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "In an SRV record, it is stored in lower case and Punycode, without a dot at its end. The root stays `.`.",
+              "status": "verified",
+              "claims": {
+                "srv": {
+                  "statement": "In an SRV record, it is stored in lower case and Punycode, without a dot at its end. The root stays `.`.",
+                  "tests": ["T49"]
+                }
+              }
+            },
+            {
+              "behaviour": "In an HTTPS or SVCB record, it keeps its case and gets a dot at its end. It isn't turned into Punycode. Each byte that isn't ASCII becomes a backslash and three decimal digits, so `Bücher.Example.com` becomes `B\\195\\188cher.Example.com.`. An empty string becomes `.`.",
+              "status": "verified",
+              "claims": {
+                "serviceBinding": {
+                  "statement": "In an HTTPS or SVCB record, it keeps its case and gets a dot at its end. It isn't turned into Punycode. Each byte that isn't ASCII becomes a backslash and three decimal digits, so `Bücher.Example.com` becomes `B\\195\\188cher.Example.com.`. An empty string becomes `.`.",
+                  "tests": ["T64", "T50"]
+                }
+              }
+            },
+            {
+              "behaviour": "In a URI record: Cloudflare reads it as the text of a quoted string in a zone file and writes it anew. A quote gets a backslash, so `a\"b` becomes `a\\\"b`. A backslash before another character is removed, so `a\\b` becomes `ab`, and `a\\\\b` stays. A backslash and three decimal digits become the byte's character when it is printable ASCII, so `a\\065b` becomes `aAb`. Each byte of a non-ASCII character becomes a backslash and three decimal digits, so `ü` becomes `\\195\\188`. Case and spaces stay.",
+              "status": "verified",
+              "claims": {
+                "uri": {
+                  "statement": "In a URI record: Cloudflare reads it as the text of a quoted string in a zone file and writes it anew. A quote gets a backslash, so `a\"b` becomes `a\\\"b`. A backslash before another character is removed, so `a\\b` becomes `ab`, and `a\\\\b` stays. A backslash and three decimal digits become the byte's character when it is printable ASCII, so `a\\065b` becomes `aAb`. Each byte of a non-ASCII character becomes a backslash and three decimal digits, so `ü` becomes `\\195\\188`. Case and spaces stay.",
+                  "tests": ["T59"]
+                }
+              }
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a value with a control character, such as a tab or a line break. Its escape, such as `\\009`, is accepted",
+              "when": {
+                "field": "type",
+                "is": ["URI"]
+              },
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9333",
+                "kind": "invalid input",
+                "message": "Data field \"{member}\" contains non-printable characters. Use a zone file escape sequence (RFC 1035 section 5.1) instead.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9333.",
+                    "tests": ["T58", "T59"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected a control character in the target of a URI record, and accepted its escape.",
+                  "tests": ["T58", "T59"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "algorithm",
@@ -712,7 +939,78 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "In a TLSA or SMIMEA record, it keeps its case.",
+              "status": "verified",
+              "claims": {
+                "case": {
+                  "statement": "In a TLSA or SMIMEA record, it keeps its case.",
+                  "tests": ["T65"]
+                }
+              }
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a value that isn't pairs of hexadecimal digits, such as one with a space",
+              "when": {
+                "field": "type",
+                "is": ["SMIMEA", "TLSA"]
+              },
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9215",
+                "kind": "invalid input",
+                "message": "{type} {member} is not a valid hexadecimal string of even length.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9215.",
+                    "tests": ["T61"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected an SMIMEA or TLSA certificate that wasn't pairs of hexadecimal digits.",
+                  "tests": ["T61"]
+                }
+              }
+            },
+            {
+              "valueOrPattern": "a value that isn't Base64 with its padding, such as `AQIDBA` or one with a space",
+              "when": {
+                "field": "type",
+                "is": ["CERT"]
+              },
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9216",
+                "kind": "invalid input",
+                "message": "CERT certificate is not a valid Base64 string with padding.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9216.",
+                    "tests": ["T61"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected a CERT certificate that wasn't Base64 with its padding.",
+                  "tests": ["T61"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "key_tag",
@@ -815,7 +1113,34 @@
               "statement": "DS digests were returned in uppercase.",
               "tests": ["T17"]
             }
-          }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a value that isn't pairs of hexadecimal digits, such as one with a space",
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9215",
+                "kind": "invalid input",
+                "message": "{type} {member} is not a valid hexadecimal string of even length.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9215.",
+                    "tests": ["T61"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected a digest that wasn't pairs of hexadecimal digits.",
+                  "tests": ["T61"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "digest_type",
@@ -860,7 +1185,34 @@
               "statement": "SSHFP fingerprints were returned in uppercase.",
               "tests": ["T18"]
             }
-          }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a value that isn't pairs of hexadecimal digits, such as one with a space",
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9215",
+                "kind": "invalid input",
+                "message": "{type} {member} is not a valid hexadecimal string of even length.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9215.",
+                    "tests": ["T61"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected a fingerprint that wasn't pairs of hexadecimal digits.",
+                  "tests": ["T61"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "usage",
@@ -998,11 +1350,22 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "It is stored as it is sent, with its backslashes and non-ASCII characters.",
+              "status": "verified",
+              "claims": {
+                "stored": {
+                  "statement": "It is stored as it is sent, with its backslashes and non-ASCII characters.",
+                  "tests": ["T66"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "replacement",
-          "description": "The replacement name. For NAPTR records. NAPTR replacement names gained a trailing dot.",
+          "description": "The replacement name. For NAPTR records.",
           "type": "string",
           "role": "input",
           "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
@@ -1017,13 +1380,18 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": [],
-          "claims": {
-            "replacement": {
-              "statement": "NAPTR replacement names gained a trailing dot.",
-              "tests": ["T18"]
+          "notes": [
+            {
+              "behaviour": "It keeps its case and gets a dot at its end. It isn't turned into Punycode or escaped, so `Bücher.Example.com` becomes `Bücher.Example.com.`. An empty string becomes `.`.",
+              "status": "verified",
+              "claims": {
+                "stored": {
+                  "statement": "It keeps its case and gets a dot at its end. It isn't turned into Punycode or escaped, so `Bücher.Example.com` becomes `Bücher.Example.com.`. An empty string becomes `.`.",
+                  "tests": ["T18", "T64"]
+                }
+              }
             }
-          }
+          ]
         },
         {
           "name": "lat_degrees",
@@ -1083,7 +1451,55 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "It is rounded to three decimals, and some values are then stored 0.001 lower. `12.3456` becomes `12.346` and `12.001` stays, but `1.005` becomes `1.004` and `2.01` becomes `2.009`.",
+              "status": "verified",
+              "claims": {
+                "rounding": {
+                  "statement": "It is rounded to three decimals, and some values are then stored 0.001 lower. `12.3456` becomes `12.346` and `12.001` stays, but `1.005` becomes `1.004` and `2.01` becomes `2.009`.",
+                  "tests": ["T63"]
+                }
+              }
+            },
+            {
+              "behaviour": "The values stored 0.001 lower are those whose product with 1000 is below a whole number in floating point, such as `1.005 * 1000`, because Cloudflare drops the fraction of the product.",
+              "status": "assumed",
+              "claims": {
+                "floatingPoint": {
+                  "statement": "The values stored 0.001 lower are those whose product with 1000 is below a whole number in floating point, such as `1.005 * 1000`, because Cloudflare drops the fraction of the product.",
+                  "tests": ["T63"]
+                }
+              }
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a value below 60 that is rounded to 60, such as `59.9996`",
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9007",
+                "kind": "invalid input",
+                "message": "Content for {type} record is invalid.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9007.",
+                    "tests": ["T62"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected a value below 60 that is rounded to 60, such as `59.9996`.",
+                  "tests": ["T62"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "long_degrees",
@@ -1143,7 +1559,55 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "It is rounded to three decimals, and some values are then stored 0.001 lower. `12.3456` becomes `12.346` and `12.001` stays, but `1.005` becomes `1.004` and `2.01` becomes `2.009`.",
+              "status": "verified",
+              "claims": {
+                "rounding": {
+                  "statement": "It is rounded to three decimals, and some values are then stored 0.001 lower. `12.3456` becomes `12.346` and `12.001` stays, but `1.005` becomes `1.004` and `2.01` becomes `2.009`.",
+                  "tests": ["T63"]
+                }
+              }
+            },
+            {
+              "behaviour": "The values stored 0.001 lower are those whose product with 1000 is below a whole number in floating point, such as `1.005 * 1000`, because Cloudflare drops the fraction of the product.",
+              "status": "assumed",
+              "claims": {
+                "floatingPoint": {
+                  "statement": "The values stored 0.001 lower are those whose product with 1000 is below a whole number in floating point, such as `1.005 * 1000`, because Cloudflare drops the fraction of the product.",
+                  "tests": ["T63"]
+                }
+              }
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a value below 60 that is rounded to 60, such as `59.9996`",
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9007",
+                "kind": "invalid input",
+                "message": "Content for {type} record is invalid.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9007.",
+                    "tests": ["T62"]
+                  }
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected a value below 60 that is rounded to 60, such as `59.9996`.",
+                  "tests": ["T62"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "altitude",
@@ -1163,7 +1627,18 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "It is rounded to two decimals, and most values are read back with a floating-point error. `10.1` is read as `10.10000000000582`, and `10.126` as `10.130000000004657`. Round it to two decimals to compare it.",
+              "status": "verified",
+              "claims": {
+                "rounding": {
+                  "statement": "It is rounded to two decimals, and most values are read back with a floating-point error. `10.1` is read as `10.10000000000582`, and `10.126` as `10.130000000004657`. Round it to two decimals to compare it.",
+                  "tests": ["T63"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "size",
@@ -1183,7 +1658,18 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "It is rounded to two decimals. Cloudflare then keeps the first digit that isn't zero, and sets the digits after it to zero. `1.9` becomes `1`, `99` becomes `90`, `0.29` becomes `0.2` and `0.055` becomes `0.06`.",
+              "status": "verified",
+              "claims": {
+                "rounding": {
+                  "statement": "It is rounded to two decimals. Cloudflare then keeps the first digit that isn't zero, and sets the digits after it to zero. `1.9` becomes `1`, `99` becomes `90`, `0.29` becomes `0.2` and `0.055` becomes `0.06`.",
+                  "tests": ["T63", "T50"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "precision_horz",
@@ -1203,7 +1689,18 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "It is rounded to two decimals. Cloudflare then keeps the first digit that isn't zero, and sets the digits after it to zero. `1.9` becomes `1`, `99` becomes `90`, `0.29` becomes `0.2` and `0.055` becomes `0.06`.",
+              "status": "verified",
+              "claims": {
+                "rounding": {
+                  "statement": "It is rounded to two decimals. Cloudflare then keeps the first digit that isn't zero, and sets the digits after it to zero. `1.9` becomes `1`, `99` becomes `90`, `0.29` becomes `0.2` and `0.055` becomes `0.06`.",
+                  "tests": ["T63"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "precision_vert",
@@ -1223,7 +1720,18 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "It is rounded to two decimals. Cloudflare then keeps the first digit that isn't zero, and sets the digits after it to zero. `1.9` becomes `1`, `99` becomes `90`, `0.29` becomes `0.2` and `0.055` becomes `0.06`.",
+              "status": "verified",
+              "claims": {
+                "rounding": {
+                  "statement": "It is rounded to two decimals. Cloudflare then keeps the first digit that isn't zero, and sets the digits after it to zero. `1.9` becomes `1`, `99` becomes `90`, `0.29` becomes `0.2` and `0.055` becomes `0.06`.",
+                  "tests": ["T63"]
+                }
+              }
+            }
+          ]
         },
         {
           "name": "lat_direction",
@@ -1278,6 +1786,16 @@
             "partial": {
               "statement": "CAA PATCH preserved omitted data members and PUT required them all.",
               "tests": ["T19"]
+            }
+          }
+        },
+        {
+          "behaviour": "Cloudflare writes some members anew, as their notes say. The `data` that a read returns stays the same when it is sent back. The tests send it in the `puts` of a batch, for CAA, HTTPS, LOC, NAPTR, SMIMEA, SRV, SVCB, TLSA and URI records.",
+          "status": "verified",
+          "claims": {
+            "roundTrip": {
+              "statement": "Cloudflare writes some members anew, as their notes say. The `data` that a read returns stays the same when it is sent back. The tests send it in the `puts` of a batch, for CAA, HTTPS, LOC, NAPTR, SMIMEA, SRV, SVCB, TLSA and URI records.",
+              "tests": ["T59", "T60", "T64", "T63", "T49", "T65"]
             }
           }
         },
@@ -1573,7 +2091,18 @@
           }
         }
       },
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "The white space around it is removed. An empty or blank comment is stored as null.",
+          "status": "verified",
+          "claims": {
+            "trimmed": {
+              "statement": "The white space around it is removed. An empty or blank comment is stored as null.",
+              "tests": ["T67"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "comment_modified_on",
@@ -3335,7 +3864,8 @@
         },
         {
           "path": "messages[].code",
-          "type": "integer"
+          "type": "integer",
+          "omittedFromResponseWhen": "The message says that a change of the type is deprecated."
         },
         {
           "path": "messages[].message",
@@ -3561,6 +4091,12 @@
         {
           "path": "result.meta.shadowed_records_count",
           "field": "meta.shadowed_records_count"
+        },
+        {
+          "path": "messages[].documentation_url",
+          "type": "string",
+          "text": "The page that explains the message.",
+          "omittedFromResponseWhen": "The message has no page, or the response has no message."
         }
       ],
       "onOmittedFields": "kept",
@@ -3586,6 +4122,10 @@
         "observed": {
           "statement": "PATCH kept omitted fields.",
           "tests": ["T5"]
+        },
+        "typeChange": {
+          "statement": "The call changed the type, and the response said that this is deprecated.",
+          "tests": ["T7"]
         }
       }
     },
@@ -3671,7 +4211,8 @@
         },
         {
           "path": "messages[].code",
-          "type": "integer"
+          "type": "integer",
+          "omittedFromResponseWhen": "The message says that a change of the type is deprecated."
         },
         {
           "path": "messages[].message",
@@ -3897,6 +4438,12 @@
         {
           "path": "result.meta.shadowed_records_count",
           "field": "meta.shadowed_records_count"
+        },
+        {
+          "path": "messages[].documentation_url",
+          "type": "string",
+          "text": "The page that explains the message.",
+          "omittedFromResponseWhen": "The message has no page, or the response has no message."
         }
       ],
       "onOmittedFields": "removed",
@@ -3922,8 +4469,24 @@
         "observed": {
           "statement": "PUT reset omitted fields to their defaults.",
           "tests": ["T6"]
+        },
+        "typeChange": {
+          "statement": "The call changed the type, and the response said that this is deprecated.",
+          "tests": ["T7"]
         }
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "A PUT without `ttl` sets it to 1, and a PUT without `comment` sets it to null and removes `comment_modified_on`.",
+          "status": "verified",
+          "claims": {
+            "defaults": {
+              "statement": "A PUT without `ttl` sets it to 1, and a PUT without `comment` sets it to null and removes `comment_modified_on`.",
+              "tests": ["T6"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
@@ -5169,11 +5732,19 @@
       "kind": "invalid input",
       "message": "Content for AAAA record must be a valid IPv6 address.",
       "status": 400,
-      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
       "claims": {
         "response": {
           "statement": "Cloudflare returned HTTP 400 with code 9006 for missing AAAA content.",
           "tests": ["T12"]
+        },
+        "update": {
+          "statement": "Cloudflare rejected an invalid AAAA content in a PATCH or a PUT with code 9006.",
+          "tests": ["T55"]
         }
       }
     },
@@ -5182,11 +5753,19 @@
       "kind": "invalid input",
       "message": "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
       "status": 400,
-      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
       "claims": {
         "response": {
           "statement": "Cloudflare returned HTTP 400 with code 9009 for missing MX content.",
           "tests": ["T12"]
+        },
+        "update": {
+          "statement": "Cloudflare rejected an IP address as MX content in a PATCH or a PUT with code 9009.",
+          "tests": ["T55"]
         }
       }
     },
@@ -5195,11 +5774,15 @@
       "kind": "invalid input",
       "message": "Content for {type} record is invalid.",
       "status": 400,
-      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
       "claims": {
         "response": {
           "statement": "Cloudflare returned HTTP 400 with code 9007 for invalid record content.",
-          "tests": ["T14", "T12"]
+          "tests": ["T14", "T12", "T56", "T62", "T55"]
         }
       }
     },
@@ -5208,11 +5791,19 @@
       "kind": "invalid input",
       "message": "Record content exceeds the allowed length of 4096 wire format bytes.",
       "status": 400,
-      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
       "claims": {
         "response": {
           "statement": "Cloudflare returned HTTP 400 with code 9015 for oversized TXT content.",
           "tests": ["T14"]
+        },
+        "update": {
+          "statement": "Cloudflare rejected oversized TXT content in a PATCH or a PUT with code 9015.",
+          "tests": ["T55"]
         }
       }
     },
@@ -5255,6 +5846,74 @@
         "response": {
           "statement": "Cloudflare returned HTTP 400 with code 9101 for missing structured record data.",
           "tests": ["T8", "T19"]
+        }
+      }
+    },
+    {
+      "code": "9012",
+      "kind": "invalid input",
+      "message": "Value for {type} record is invalid.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9012 for invalid service parameters.",
+          "tests": ["T57"]
+        }
+      }
+    },
+    {
+      "code": "9215",
+      "kind": "invalid input",
+      "message": "{type} {member} is not a valid hexadecimal string of even length.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9215 for a value that isn't hexadecimal.",
+          "tests": ["T61"]
+        }
+      }
+    },
+    {
+      "code": "9216",
+      "kind": "invalid input",
+      "message": "CERT certificate is not a valid Base64 string with padding.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9216 for a CERT certificate that isn't padded Base64.",
+          "tests": ["T61"]
+        }
+      }
+    },
+    {
+      "code": "9333",
+      "kind": "invalid input",
+      "message": "Data field \"{member}\" contains non-printable characters. Use a zone file escape sequence (RFC 1035 section 5.1) instead.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9333 for a control character in a data member.",
+          "tests": ["T58"]
         }
       }
     },
@@ -5624,18 +6283,25 @@
       "locations": {
         "S22": "Size of an imported zone file"
       }
+    },
+    {
+      "url": "https://developers.cloudflare.com/fundamentals/api/reference/deprecations/",
+      "basis": "specification",
+      "locations": {
+        "S23": "2026-01-23, DNS record type updates"
+      }
     }
   ],
   "tests": {
     "T1": {
       "path": "tests/cloudflare/dns/record/conflicts.test.ts",
       "name": "a record with the type, name and content of another is refused, even with another TTL",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T2": {
       "path": "tests/cloudflare/dns/record/conflicts.test.ts",
       "name": "MX, URI and SRV records of the same name and content coexist when their priorities differ",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T3": {
       "path": "tests/cloudflare/dns/record/list.test.ts",
@@ -5650,112 +6316,112 @@
     "T5": {
       "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
       "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T6": {
       "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
       "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T7": {
       "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
       "name": "a PATCH and a PUT can change the type, and the response says that this is deprecated",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T8": {
       "path": "tests/cloudflare/dns/record/data.test.ts",
       "name": "a structured type is refused without its data, and data wins over content",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T9": {
       "path": "tests/cloudflare/dns/record/updates.test.ts",
       "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T10": {
       "path": "tests/cloudflare/dns/record/names.test.ts",
       "name": "a missing name, a label over 63 characters and a space are refused",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T11": {
       "path": "tests/cloudflare/dns/record/names.test.ts",
       "name": "a name is stored whole, in lower case and Punycode, and a name outside the zone is put below it",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T12": {
       "path": "tests/cloudflare/dns/record/content.test.ts",
       "name": "a record without content is refused with the error of its type",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T13": {
       "path": "tests/cloudflare/dns/record/content.test.ts",
       "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T14": {
       "path": "tests/cloudflare/dns/record/content.test.ts",
       "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T15": {
       "path": "tests/cloudflare/dns/record/proxied.test.ts",
       "name": "only A, AAAA and CNAME records with a public target can be proxied",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T16": {
       "path": "tests/cloudflare/dns/record/updates.test.ts",
       "name": "a PATCH of a TXT record with an empty content is ignored",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T17": {
       "path": "tests/cloudflare/dns/record/data.test.ts",
       "name": "a DS record needs an NS record of its name, and a DNSKEY record has to be at the zone's apex",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T18": {
       "path": "tests/cloudflare/dns/record/data.test.ts",
       "name": "each structured type takes data and returns it with the content built from it",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T19": {
       "path": "tests/cloudflare/dns/record/updates.test.ts",
       "name": "a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T20": {
       "path": "tests/cloudflare/dns/record/data.test.ts",
       "name": "an A record ignores data",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T21": {
       "path": "tests/cloudflare/dns/record/content.test.ts",
       "name": "MX and URI records need a priority, and an A record ignores it",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T22": {
       "path": "tests/cloudflare/dns/record/ttl.test.ts",
       "name": "the TTL is 1 or from 60 to 86400, and 0 is stored as 1",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T23": {
       "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
       "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T24": {
       "path": "tests/cloudflare/dns/record/proxied.test.ts",
       "name": "a proxied record has the TTL 1 whatever it sends, and keeps it when it stops being proxied",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T25": {
       "path": "tests/cloudflare/dns/record/attributes.test.ts",
       "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T26": {
       "path": "tests/cloudflare/dns/record/attributes.test.ts",
       "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T27": {
       "path": "tests/cloudflare/dns/record/managed.test.ts",
@@ -5775,7 +6441,7 @@
     "T30": {
       "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
       "name": "a DELETE returns the id, and every later call on the id is refused",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T31": {
       "path": "tests/cloudflare/dns/record/list.test.ts",
@@ -5840,7 +6506,7 @@
     "T43": {
       "path": "tests/cloudflare/dns/record/conflicts.test.ts",
       "name": "an NS record can share its name with an A record",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T44": {
       "path": "tests/cloudflare/dns/zone.test.ts",
@@ -5850,12 +6516,12 @@
     "T45": {
       "path": "tests/cloudflare/dns/record/updates.test.ts",
       "name": "an update that would make a record identical to another, or a CNAME beside an A record, is refused",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T46": {
       "path": "tests/cloudflare/dns/record/conflicts.test.ts",
       "name": "a CNAME record can't share its name with an A, AAAA or CNAME record",
-      "verifiedAt": "2026-12-19"
+      "verifiedAt": "2026-12-24"
     },
     "T47": {
       "path": "tests/cloudflare/dns/record/batch.test.ts",
@@ -5866,6 +6532,101 @@
       "path": "tests/cloudflare/email-sending/sending-domain/dns.test.ts",
       "name": "a create adds three MX, an SPF and a DKIM record that are locked, and a DMARC record that isn't",
       "verifiedAt": "2026-12-19"
+    },
+    "T49": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a host name in a CNAME, MX, NS, PTR or SRV record is stored in lower case and Punycode without a dot at its end",
+      "verifiedAt": "2026-12-24"
+    },
+    "T50": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a PATCH and a PUT rewrite a value as a create does",
+      "verifiedAt": "2026-12-24"
+    },
+    "T51": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "an IPv6 address is stored in its short form, and an IPv4-mapped one with its last 32 bits as an IPv4 address",
+      "verifiedAt": "2026-12-24"
+    },
+    "T52": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a TXT record that doesn't both start and end with a quote loses the white space around it and nothing else",
+      "verifiedAt": "2026-12-24"
+    },
+    "T53": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a TXT record that starts and ends with a quote is written anew as quoted strings, with one space between them, only the escapes that they need and at most 255 bytes in each",
+      "verifiedAt": "2026-12-24"
+    },
+    "T54": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a TXT record with quotes isn't identical to the one without them, and one with outer white space is",
+      "verifiedAt": "2026-12-24"
+    },
+    "T55": {
+      "path": "tests/cloudflare/dns/record/updates.test.ts",
+      "name": "a PATCH and a PUT refuse an invalid content of AAAA, MX and TXT records, and a PUT refuses an empty one of CNAME and TXT records",
+      "verifiedAt": "2026-12-24"
+    },
+    "T56": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a TXT record that starts and ends with a quote is refused when a quote stays open, all its strings are empty, a semicolon or a line break is outside the quotes, or a parenthesis has no other half",
+      "verifiedAt": "2026-12-24"
+    },
+    "T57": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "an HTTPS or SVCB record is refused when its value has an unknown or upper case key, a bad number or an IPv4-mapped IPv6 address",
+      "verifiedAt": "2026-12-24"
+    },
+    "T58": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a control character is refused in the value of a CAA, HTTPS or SVCB record and in the target of a URI record",
+      "verifiedAt": "2026-12-24"
+    },
+    "T59": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "the value of a CAA record and the target of a URI record are read with their escapes and written anew, with their case and spaces",
+      "verifiedAt": "2026-12-24"
+    },
+    "T60": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "the value of an HTTPS or SVCB record is written anew, with quotes around each value and the parameters in the order sent",
+      "verifiedAt": "2026-12-24"
+    },
+    "T61": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a certificate, digest or fingerprint is refused when it isn't pairs of hexadecimal digits, or Base64 with padding in a CERT record",
+      "verifiedAt": "2026-12-24"
+    },
+    "T62": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a LOC record is refused when its seconds are rounded to 60",
+      "verifiedAt": "2026-12-24"
+    },
+    "T63": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "the numbers of a LOC record are rounded, and the altitude is read back with a floating-point error",
+      "verifiedAt": "2026-12-24"
+    },
+    "T64": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "a host name in an HTTPS, SVCB or NAPTR record keeps its case and gets a dot at its end, and isn't turned into Punycode",
+      "verifiedAt": "2026-12-24"
+    },
+    "T65": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "the certificate of a TLSA or SMIMEA record keeps its case",
+      "verifiedAt": "2026-12-24"
+    },
+    "T66": {
+      "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+      "name": "the regex of a NAPTR record is stored as it is sent",
+      "verifiedAt": "2026-12-24"
+    },
+    "T67": {
+      "path": "tests/cloudflare/dns/record/attributes.test.ts",
+      "name": "a comment loses the white space around it, and an empty or blank one is stored as null",
+      "verifiedAt": "2026-12-24"
     }
   }
 }

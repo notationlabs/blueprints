@@ -133,6 +133,32 @@ const errors = {
       message: "{member} is a required data field.",
     },
     {
+      kind: "invalid input",
+      code: "9012",
+      status: 400,
+      message: "Value for {type} record is invalid.",
+    },
+    {
+      kind: "invalid input",
+      code: "9215",
+      status: 400,
+      message:
+        "{type} {member} is not a valid hexadecimal string of even length.",
+    },
+    {
+      kind: "invalid input",
+      code: "9216",
+      status: 400,
+      message: "CERT certificate is not a valid Base64 string with padding.",
+    },
+    {
+      kind: "invalid input",
+      code: "9333",
+      status: 400,
+      message:
+        'Data field "{member}" contains non-printable characters. Use a zone file escape sequence (RFC 1035 section 5.1) instead.',
+    },
+    {
       kind: "refused",
       code: "9210",
       status: 400,
@@ -291,6 +317,58 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "9006",
+      status: 400,
+      message: "Content for AAAA record must be a valid IPv6 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9009",
+      status: 400,
+      message:
+        "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
+    },
+    {
+      kind: "invalid input",
+      code: "9007",
+      status: 400,
+      message: "Content for {type} record is invalid.",
+    },
+    {
+      kind: "invalid input",
+      code: "9015",
+      status: 400,
+      message:
+        "Record content exceeds the allowed length of 4096 wire format bytes.",
+    },
+    {
+      kind: "invalid input",
+      code: "9012",
+      status: 400,
+      message: "Value for {type} record is invalid.",
+    },
+    {
+      kind: "invalid input",
+      code: "9215",
+      status: 400,
+      message:
+        "{type} {member} is not a valid hexadecimal string of even length.",
+    },
+    {
+      kind: "invalid input",
+      code: "9216",
+      status: 400,
+      message: "CERT certificate is not a valid Base64 string with padding.",
+    },
+    {
+      kind: "invalid input",
+      code: "9333",
+      status: 400,
+      message:
+        'Data field "{member}" contains non-printable characters. Use a zone file escape sequence (RFC 1035 section 5.1) instead.',
+    },
+    {
+      kind: "invalid input",
       code: "9313",
       status: 400,
       message:
@@ -369,9 +447,61 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "9006",
+      status: 400,
+      message: "Content for AAAA record must be a valid IPv6 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9009",
+      status: 400,
+      message:
+        "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
+    },
+    {
+      kind: "invalid input",
+      code: "9007",
+      status: 400,
+      message: "Content for {type} record is invalid.",
+    },
+    {
+      kind: "invalid input",
+      code: "9015",
+      status: 400,
+      message:
+        "Record content exceeds the allowed length of 4096 wire format bytes.",
+    },
+    {
+      kind: "invalid input",
       code: "9101",
       status: 400,
       message: "{member} is a required data field.",
+    },
+    {
+      kind: "invalid input",
+      code: "9012",
+      status: 400,
+      message: "Value for {type} record is invalid.",
+    },
+    {
+      kind: "invalid input",
+      code: "9215",
+      status: 400,
+      message:
+        "{type} {member} is not a valid hexadecimal string of even length.",
+    },
+    {
+      kind: "invalid input",
+      code: "9216",
+      status: 400,
+      message: "CERT certificate is not a valid Base64 string with padding.",
+    },
+    {
+      kind: "invalid input",
+      code: "9333",
+      status: 400,
+      message:
+        'Data field "{member}" contains non-printable characters. Use a zone file escape sequence (RFC 1035 section 5.1) instead.',
     },
     {
       kind: "invalid input",
