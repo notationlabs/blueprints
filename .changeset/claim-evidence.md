@@ -2,4 +2,4 @@
 "@notation/blueprints-schema": major
 ---
 
-Replace direct `proof` properties with named claims in `evidence.claims` on the part of a blueprint they describe. Each claim can cite provider material, third-party material and tests independently. Use `evidence.conflicts` to identify conflicting claims by key and explain the disagreement.
+Replace `proof` with named claims. `claims` sits on the part of the blueprint that it describes, and each claim has a statement. A claim cites the provider's material in `provider`, other authors' material in `thirdParty` and tests in `tests`. The citations are IDs that resolve to `sources` and `tests` at the root of the blueprint. `conflicts` names pairs of claims that disagree and explains why. It replaces `contradicts`.
