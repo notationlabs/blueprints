@@ -77,7 +77,7 @@ test("patterns that differ in the scheme, or in the case of the host name or the
   expect(made).toEqual(expect.arrayContaining(patterns));
 });
 
-test("a pattern is returned as it was sent, with a wildcard, without a path, and with encoded, Unicode and repeated characters", async () => {
+test("a pattern is returned as it was sent, with a wildcard, without a path, with encoded, Unicode and repeated characters, and for a name that only ends in the zone's name", async () => {
   const name = host("sent");
   for (const pattern of [
     name,
@@ -92,6 +92,8 @@ test("a pattern is returned as it was sent, with a wildcard, without a path, and
     `${name}/a/../b/./*`,
     `${name}//a//*`,
     `${name}/a+b,c;d=e&f@g:h!$'()/*`,
+    // Cloudflare only compares the end of the host name with the zone's name.
+    `${unique("no-dot")}${zoneName}/*`,
   ]) {
     const { id: route_id } = await makeRoute(pattern);
     const route = await routing.getRoute({ zone_id, route_id });
@@ -155,10 +157,32 @@ test("a pattern with a scheme other than http and https in lower case, or with a
   }
 });
 
-test("a create or a PUT without a pattern is refused", async () => {
-  for (const error of await refusals({})) {
-    expect(error).toMatchObject(invalid);
-    expect(error.message).toBe("Route pattern must include zone name: ");
+test("a create or a PUT without a pattern, or with an empty one, is refused", async () => {
+  for (const params of [{}, { pattern: "" }]) {
+    for (const error of await refusals(params)) {
+      expect(error).toMatchObject(invalid);
+      expect(error.message).toBe("Route pattern must include zone name: ");
+    }
+  }
+});
+
+test("a create or a PUT with a value of the wrong type is refused", async () => {
+  const pattern = `${host("type")}/*`;
+  for (const params of [
+    { pattern: 5 },
+    { pattern, script: 5 },
+    { pattern, request_limit_fail_open: "true" },
+  ]) {
+    for (const error of await refusals(params as never)) {
+      expect(error).toMatchObject({
+        status: 400,
+        code: "10026",
+        matched: { kind: "invalid input" },
+      });
+      expect(error.message).toBe(
+        "Could not parse request body. Please ensure the request is valid and try again.",
+      );
+    }
   }
 });
 

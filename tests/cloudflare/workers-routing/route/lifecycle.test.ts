@@ -125,7 +125,7 @@ test("deleting a Worker without force succeeds and deletes its routes, and leave
   expect(await listed(moved)).toMatchObject({ pattern, script: other });
 });
 
-test("request_limit_fail_open is false by default, can be set by a create and a PUT, and stays when a PUT leaves it out and removes the Worker", async () => {
+test("request_limit_fail_open is false by default, can be set by a create and a PUT, and stays when a PUT leaves it out or sends null", async () => {
   const pattern = `${host("open")}/*`;
   const open = await routing.createRoute({
     zone_id,
@@ -139,7 +139,15 @@ test("request_limit_fail_open is false by default, can be set by a create and a 
     (await routing.getRoute({ zone_id, route_id: open.id }))
       .request_limit_fail_open;
 
+  const script = await makeWorker("open");
+  await routing.replaceRoute({ ...key, script });
+  expect(await read()).toBe(true);
   expect(await routing.replaceRoute(key)).toMatchObject({ script: null });
+  expect(await read()).toBe(true);
+  await routing.replaceRoute({
+    ...key,
+    request_limit_fail_open: null,
+  } as never);
   expect(await read()).toBe(true);
   await routing.replaceRoute({ ...key, request_limit_fail_open: false });
   expect(await read()).toBe(false);

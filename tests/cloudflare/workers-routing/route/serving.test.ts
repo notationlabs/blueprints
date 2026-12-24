@@ -1,3 +1,4 @@
+import { request } from "node:https";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
@@ -32,6 +33,34 @@ const get = (url: string) =>
     (response) => response.text(),
     () => undefined,
   );
+
+/**
+ * Sends a request for `hostname` to the address of `name`, and returns the
+ * status and the body. `fetch` can't do this. It sends the host name in lower
+ * case, and only to a name that has a DNS record.
+ */
+const getFrom = (name: string, hostname: string) =>
+  new Promise<{ status?: number; body: string }>((resolve, reject) => {
+    request(
+      {
+        host: name,
+        servername: hostname.toLowerCase(),
+        headers: { Host: hostname },
+        signal: AbortSignal.timeout(30_000),
+      },
+      async (response) => {
+        try {
+          let body = "";
+          for await (const chunk of response) body += chunk;
+          resolve({ status: response.statusCode, body });
+        } catch (error) {
+          reject(error);
+        }
+      },
+    )
+      .on("error", reject)
+      .end();
+  });
 
 const poll = (url: string, timeout = 60_000) =>
   expect.poll(() => get(url), { timeout, interval: 1_000 });
@@ -93,12 +122,16 @@ test("a pattern with upper-case letters in the host name matches no requests unt
   await makeRoute(control, narrow);
   await poll(at("/control/a")).toBe(narrow);
   await sleep(10_000);
-  for (const url of [`https://${mixed}/`, `https://${mixed.toLowerCase()}/`])
-    expect((await fetch(url)).status).toBe(522);
+  for (const sent of [mixed, mixed.toLowerCase()])
+    expect((await getFrom(name, sent)).status).toBe(522);
 
   const pattern = `${mixed.toLowerCase()}/*`;
   await routing.replaceRoute({ zone_id, route_id, pattern, script: wide });
-  await poll(`https://${mixed}/`).toBe(wide);
+  await poll(`https://${mixed.toLowerCase()}/`).toBe(wide);
+  // A request can still get the old answer after another one got the new one.
+  await expect
+    .poll(() => getFrom(name, mixed), { timeout: 60_000, interval: 1_000 })
+    .toEqual({ status: 200, body: wide });
 });
 
 test("a pattern with Unicode in the host name matches the requests for the name in Punycode", async () => {
@@ -106,13 +139,81 @@ test("a pattern with Unicode in the host name matches the requests for the name 
   await poll(new URL(`https://${unicode}/`).href).toBe(wide);
 });
 
-test("an exact host name wins over a wildcard, and `*name` also matches the names that end in `name`", async () => {
+test("`*name` matches `name` and the names that end in it, and `*.name` doesn't match `name`", async () => {
   const [short, long] = [`${wild}.${zoneName}`, `${sub}${wild}.${zoneName}`];
-  await makeRoute(`${long}/exact/*`, narrow);
+  await makeRoute(`*.${short}/dot/*`, narrow);
   await makeRoute(`*${short}/*`, wide);
   await poll(`https://${short}/`).toBe(wide);
   await poll(`https://${long}/`).toBe(wide);
-  await poll(`https://${long}/exact/a`).toBe(narrow);
+  await sleep(15_000);
+  for (let i = 0; i < 5; i++)
+    expect(await get(`https://${short}/dot/a`)).not.toBe(narrow);
+  await poll(`https://${short}/dot/a`).toBe(wide);
+});
+
+test("which of two matching patterns wins doesn't depend on which route is older, and isn't always the more specific one", async () => {
+  const name = `${sub}${wild}.${zoneName}`;
+  // A wildcard host name that is shorter than the name that it matches.
+  const shorter = `*${wild}.${zoneName}`;
+  const pairs: [winner: string, loser: string, path: string][] = [
+    [`${name}/P/a/*`, `${name}/P/*`, "/P/a/b"],
+    [`${name}/P/a`, `${name}/P/*`, "/P/a"],
+    [`${name}/P/a`, `${name}/P*`, "/P/a"],
+    [`${name}/P/a/b/*`, `${name}/P*`, "/P/a/b/c"],
+    // The pattern that matches more URLs wins.
+    [`${name}/P*`, `${name}/P`, "/P"],
+    [`${name}/P*`, `${name}/P/*`, "/P/a"],
+    [`${name}/P*`, `${name}/Px/*`, "/Px/a"],
+    [`*${name}/P/*`, `${name}/P/*`, "/P/a"],
+    [`${name}/P/*`, `${shorter}/P/*`, "/P/a"],
+    [`https://${name}/P/*`, `${name}/P/*`, "/P/a"],
+    // The longer path wins over the host name and the scheme.
+    [`${shorter}/P/a/*`, `${name}/P/*`, "/P/a/b"],
+    [`${name}/P/a/*`, `https://${name}/P/*`, "/P/a/b"],
+  ];
+  const urls = await Promise.all(
+    pairs.flatMap(([winner, loser, path], i) =>
+      ["older", "newer"].map(async (age) => {
+        const own = (text: string) => text.replace("/P", `/${age}${i}-`);
+        const routes = [
+          [own(winner), narrow],
+          [own(loser), wide],
+        ] as const;
+        for (const route of age === "older" ? routes : routes.toReversed())
+          await makeRoute(...route);
+        return `https://${name}${own(path)}`;
+      }),
+    ),
+  );
+  for (const url of urls) await poll(url).toBe(narrow);
+  // The answers must not change once every location has the routes.
+  await sleep(15_000);
+  for (const url of urls) expect(await get(url), url).toBe(narrow);
+});
+
+test("a path with a space or with `%20` matches the encoded space of a request, and a path with a letter outside ASCII or with `%2F` doesn't match its encoded form", async () => {
+  await makeRoute(`${name}/one space/*`, narrow);
+  await makeRoute(`${name}/two%20spaces/*`, narrow);
+  await makeRoute(`${name}/café/*`, narrow);
+  await makeRoute(`${name}/th%C3%A9/*`, narrow);
+  await makeRoute(`${name}/slash%2Fed/*`, narrow);
+  await makeRoute(`${name}/encoded/*`, narrow);
+  await poll(at("/encoded/a")).toBe(narrow);
+  await poll(at("/one%20space/a")).toBe(narrow);
+  await poll(at("/two%20spaces/a")).toBe(narrow);
+  await sleep(15_000);
+  for (const path of ["/caf%C3%A9/a", "/th%C3%A9/a", "/slash%2Fed/a"])
+    expect(await get(at(path)), path).toBe(wide);
+});
+
+test("a route answers for a host name without a DNS record, when a request reaches Cloudflare", async () => {
+  const [served, other] = [host("no-record"), host("no-record")];
+  await makeRoute(`${served}/*`, wide);
+  await expect
+    .poll(() => getFrom(name, served), { timeout: 60_000, interval: 1_000 })
+    .toEqual({ status: 200, body: wide });
+  // Without a route, Cloudflare looks for the origin and finds no record.
+  expect((await getFrom(name, other)).status).toBe(530);
 });
 
 test("a pattern without a scheme matches HTTPS, and one with `http://` doesn't", async () => {

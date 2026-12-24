@@ -117,6 +117,13 @@ const errors = {
       message:
         "Cannot configure a route for a Worker which does not exist. Please ensure this Worker exists and try again.",
     },
+    {
+      kind: "invalid input",
+      code: "10026",
+      status: 400,
+      message:
+        "Could not parse request body. Please ensure the request is valid and try again.",
+    },
   ],
   getRoute: [
     {
@@ -156,6 +163,13 @@ const errors = {
       status: 400,
       message:
         "Cannot configure a route for a Worker which does not exist. Please ensure this Worker exists and try again.",
+    },
+    {
+      kind: "invalid input",
+      code: "10026",
+      status: 400,
+      message:
+        "Could not parse request body. Please ensure the request is valid and try again.",
     },
   ],
   deleteRoute: [
