@@ -119,3 +119,54 @@ test("each retention setting refuses malformed durations and durations over 30 d
     result.version_id,
   ]);
 });
+
+test("retention accepts spaces around a number without a unit, digits as a unit, and a fraction over 30 days", async () => {
+  await expectStored([
+    [" 5000 ", 5000],
+    ["10 5", 10],
+    ["10 h_2", 10],
+    [30 * DAY + 0.5, 30 * DAY],
+  ]);
+});
+
+test("each retention setting refuses zero, negative and infinite numbers and a unit with other letters than ASCII", async () => {
+  const { at, input, result } = await create();
+  for (const setting of ["success_retention", "error_retention"])
+    for (const duration of [
+      0,
+      "0",
+      "0 hours",
+      "0 h",
+      -1,
+      "-5",
+      "-5 h",
+      "Infinity hours",
+      "10 é",
+    ])
+      await invalid(
+        workflows.putWorkflow({
+          ...input,
+          default_retention: { [setting]: duration },
+        } as never),
+      );
+  expect((await workflows.listVersions(at)).result.map((v) => v.id)).toEqual([
+    result.version_id,
+  ]);
+});
+
+test("retention settings with the same milliseconds reuse the version and going back to earlier settings creates one", async () => {
+  const { input } = await create();
+  const put = async (success_retention: string | number) =>
+    (
+      await workflows.putWorkflow({
+        ...input,
+        default_retention: { success_retention },
+      } as PutWorkflowInput)
+    ).version_id;
+  const first = await put("1 hour");
+  for (const same of [HOUR, "60 minutes", "3600000 h"])
+    expect(await put(same)).toBe(first);
+  const second = await put("2 hours");
+  const third = await put("1 hour");
+  expect(new Set([first, second, third]).size).toBe(3);
+});

@@ -14,7 +14,14 @@ import {
   uniqueName,
   workflows,
 } from "../helpers.ts";
-import { create, reserve, source, until, workers } from "../fixtures.ts";
+import {
+  create,
+  program,
+  reserve,
+  source,
+  until,
+  workers,
+} from "../fixtures.ts";
 
 type WorkerKey = { account_id: string; worker_id: string };
 
@@ -114,4 +121,62 @@ test("an identical PUT creates a workflow version after every new Worker version
   expect((await workflows.listVersions(at)).result.map((v) => v.id)).toEqual(
     versions,
   );
+});
+
+test("a PUT restores the workflow of a deleted Worker once a new Worker has the name", async () => {
+  const { name, worker, absent } = await workerWithoutVersion();
+  await upload(worker);
+  const at = await reserve();
+  const input = { ...at, script_name: name, class_name: "Echo" };
+  const { id } = await workflows.putWorkflow(input);
+  await workers.deleteWorker(worker);
+  await until(absent, (gone) => gone);
+  const replacement = await workers.createWorker({ ...account, name });
+  worker.worker_id = replacement.id;
+  await upload(worker);
+  expect((await workflows.getWorkflow(at)).script_deleted).toBe(true);
+  expect((await workflows.putWorkflow(input)).id).toBe(id);
+  expect(await workflows.getWorkflow(at)).not.toHaveProperty("script_deleted");
+});
+
+test("a workflow version shows the code of the newest Worker version, and deploying that version or an older one creates no workflow version", async () => {
+  const code = (step: string) =>
+    program(`await step.do("${step}", async () => 1);`);
+  const { at, input, result, worker } = await create({}, code("older"));
+  const steps = async (version_id: string) => {
+    const { graph } = await until(
+      () => workflows.getVersionGraph({ ...at, version_id }),
+      (v) => v.graph !== null,
+    );
+    return graph!.workflow.nodes;
+  };
+  expect(await steps(result.version_id)).toMatchObject([{ name: "older" }]);
+  const newest = await upload(worker.at, {
+    ...modules(code("newer")),
+    deploy: false,
+  });
+  const { version_id } = await workflows.putWorkflow(input);
+  expect(version_id).not.toBe(result.version_id);
+  expect(await steps(version_id)).toMatchObject([{ name: "newer" }]);
+  const script = { ...account, script_name: worker.script_name };
+  for (const deployed of [newest.id, worker.version.id]) {
+    await workers.createDeployment({
+      ...script,
+      strategy: "percentage",
+      versions: [{ version_id: deployed, percentage: 100 }],
+    });
+    await until(
+      () => workers.listDeployments(script),
+      ({ result }) =>
+        result.deployments[0]?.versions[0]?.version_id === deployed,
+    );
+    expect((await workflows.putWorkflow(input)).version_id).toBe(version_id);
+  }
+  // The older Worker version is deployed again here.
+  const changed = await workflows.putWorkflow({
+    ...input,
+    limits: { steps: 7 },
+  });
+  expect(changed.version_id).not.toBe(version_id);
+  expect(await steps(changed.version_id)).toMatchObject([{ name: "newer" }]);
 });
