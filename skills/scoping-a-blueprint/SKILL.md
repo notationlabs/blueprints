@@ -100,7 +100,7 @@ If the sub-resource is a child of many resources, and, in each case, it is manag
 
 1. For each blueprint in the inventory, go through the [questions](#choosing-what-to-investigate) and the [topics](#topics-to-cover). For each assumption that a caller needs to make – whether implicit or explicit – design a test that could falsify it. Add a row for each test case to `oracles.md`, with the columns described under [Behavioural oracle](#behavioural-oracle). Only include tests that could change how the caller manages the resource.
 2. Compare the extracts with the [blueprint schema](../../schema/index.d.ts). For each property that the sources omit or disagree about, add a test case to `oracles.md` if the result could change how the caller manages the resource.
-3. Copy each prediction into the `Predictions` column with every condition and exception that the source gives. For example, “rules can't overlap” and “rules for the same queue can't overlap” predict different results when a bucket has two queues.
+3. Copy each prediction into the `Predictions` column with every condition and exception that the source gives. For example, “alias names must be unique” and “alias names must be unique within a state machine” predict different results when two state machines each have an alias named `live`.
 4. Under each blueprint, list any access or resources needed to run its tests. If the test account lacks any of them, tell the user what is missing straight away.
 
 Verify first-party claims, because they are sometimes wrong. Only trust a third-party claim once you have verified it.
@@ -124,7 +124,7 @@ Verify first-party claims, because they are sometimes wrong. Only trust a third-
 | Topic | What to look for in the extracts |
 |---|---|
 | Deprecated operations | The operation that replaces each one, and any behaviour that differs. |
-| Identifiers | An ID that has a different name or format in another call, such as a queue ID with and without hyphens. |
+| Identifiers | An ID that has a different name or format in another call, such as a function name in one call and its ARN in another. |
 | Omitted fields | What an update does to a field the caller leaves out, and what a read returns for a field that was never set. |
 | Errors | The error for a missing resource, a missing parent and a repeated request. |
 | Deletion | What must be removed first, and what is left behind. |
