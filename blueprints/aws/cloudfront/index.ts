@@ -74,9 +74,6 @@ import {
   ListConflictingAliasesCommand,
   AssociateDistributionWebACLCommand,
   DisassociateDistributionWebACLCommand,
-  TagResourceCommand,
-  UntagResourceCommand,
-  ListTagsForResourceCommand,
   CreateFieldLevelEncryptionConfigCommand,
   GetFieldLevelEncryptionCommand,
   GetFieldLevelEncryptionConfigCommand,
@@ -108,9 +105,9 @@ import {
   ListKeyGroupsCommand,
   CreateKeyValueStoreCommand,
   DescribeKeyValueStoreCommand,
+  ListKeyValueStoresCommand,
   UpdateKeyValueStoreCommand,
   DeleteKeyValueStoreCommand,
-  ListKeyValueStoresCommand,
   CreateMonitoringSubscriptionCommand,
   GetMonitoringSubscriptionCommand,
   DeleteMonitoringSubscriptionCommand,
@@ -152,6 +149,9 @@ import {
   UpdateResponseHeadersPolicyCommand,
   DeleteResponseHeadersPolicyCommand,
   ListResponseHeadersPoliciesCommand,
+  ListTagsForResourceCommand,
+  TagResourceCommand,
+  UntagResourceCommand,
   CreateTrustStoreCommand,
   GetTrustStoreCommand,
   UpdateTrustStoreCommand,
@@ -4556,89 +4556,6 @@ const errors = {
       message: "Rate exceeded",
     },
   ],
-  tagResource: [
-    {
-      kind: "invalid input",
-      code: "InvalidTagging",
-      status: 400,
-      message: "Duplicate tag key: '{key}'.",
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidTagging",
-      status: 400,
-      message: "Tag key cannot start with 'aws:'.",
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidTagging",
-      status: 400,
-      message:
-        'Invalid System Tag: {key} must be prefixed with "aws:" in lowercase.',
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidTagging",
-      status: 400,
-      message: "Too many tags.",
-    },
-    { kind: "permission", code: "AccessDenied", status: 403 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    { kind: "invalid input", code: "InvalidTagging", status: 400 },
-    { kind: "not found", code: "NoSuchResource", status: 404 },
-    { kind: "invalid input", code: "MalformedXML", status: 400 },
-    { kind: "permission", code: "InvalidClientTokenId", status: 403 },
-    {
-      kind: "retry",
-      code: "Throttling",
-      status: 400,
-      message: "Rate exceeded",
-    },
-  ],
-  untagResource: [
-    {
-      kind: "invalid input",
-      code: "InvalidTagging",
-      status: 400,
-      message: "Duplicate tag key: '{key}'.",
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidTagging",
-      status: 400,
-      message: "Too many tags.",
-    },
-    { kind: "permission", code: "AccessDenied", status: 403 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    { kind: "invalid input", code: "InvalidTagging", status: 400 },
-    { kind: "not found", code: "NoSuchResource", status: 404 },
-    { kind: "invalid input", code: "MalformedXML", status: 400 },
-    { kind: "permission", code: "InvalidClientTokenId", status: 403 },
-    {
-      kind: "retry",
-      code: "Throttling",
-      status: 400,
-      message: "Rate exceeded",
-    },
-  ],
-  listTagsForResource: [
-    {
-      kind: "invalid input",
-      code: "InvalidTagging",
-      status: 400,
-      message: "Too many tags.",
-    },
-    { kind: "permission", code: "AccessDenied", status: 403 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    { kind: "invalid input", code: "InvalidTagging", status: 400 },
-    { kind: "not found", code: "NoSuchResource", status: 404 },
-    {
-      kind: "retry",
-      code: "Throttling",
-      status: 400,
-      message: "Rate exceeded",
-    },
-  ],
   createFieldLevelEncryptionConfig: [
     {
       kind: "invalid input",
@@ -6102,7 +6019,14 @@ const errors = {
       code: "MalformedXML",
       status: 400,
       message:
-        "{count} validation error{s} detected: Value '{name}' at 'name' failed to satisfy constraint: {constraint}",
+        "1 validation error detected: Value '{name}' at 'name' failed to satisfy constraint: Member must satisfy regular expression pattern: [a-zA-Z0-9-_]{1,64}",
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "2 validation errors detected: Value '{name}' at 'name' failed to satisfy constraint: Member must have length less than or equal to 64; Value '{name}' at 'name' failed to satisfy constraint: Member must satisfy regular expression pattern: [a-zA-Z0-9-_]{1,64}",
     },
     {
       kind: "invalid input",
@@ -6123,7 +6047,7 @@ const errors = {
       code: "MalformedXML",
       status: 400,
       message:
-        "1 validation error detected: Value '{value}' at 'importSource.sourceType' failed to satisfy constraint: Member must satisfy enum value set: [S3]",
+        "1 validation error detected: Value '{SourceType}' at 'importSource.sourceType' failed to satisfy constraint: Member must satisfy enum value set: [S3]",
     },
     {
       kind: "invalid input",
@@ -6143,21 +6067,14 @@ const errors = {
       code: "InvalidArgument",
       status: 400,
       message:
-        "The parameter ImportSource does not satisfy the json schema constraints; Source file is invalid. Check the specifications of the datasource file {details}",
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidArgument",
-      status: 400,
-      message:
-        "The parameter ImportSource does not satisfy the json schema constraints; Source has duplicate keys {details}",
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidArgument",
-      status: 400,
-      message:
         "The parameter ImportSource exceeds the allowed size for import.",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message:
+        "The parameter ImportSource does not satisfy the json schema constraints; {reason}",
     },
     {
       kind: "invalid input",
@@ -6166,92 +6083,54 @@ const errors = {
       message: "The parameter SourceARN is inaccessible or does not exist.",
     },
     {
-      kind: "invalid input",
-      code: "MalformedXML",
-      status: 400,
-      message:
-        "1 validation error detected: Value '{key}' at 'tags.items.{index}.member.key' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}",
-    },
-    {
-      kind: "permission",
-      code: "AccessDenied",
-      status: 403,
-      message:
-        "User: {principal} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
-    },
-    {
       kind: "already exists",
       code: "EntityAlreadyExists",
       status: 409,
-      message: "UnknownError",
-    },
-    { kind: "quota", code: "EntityLimitExceeded", status: 400 },
-    { kind: "invalid input", code: "EntitySizeLimitExceeded", status: 413 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    {
-      kind: "invalid input",
-      code: "MalformedXML",
-      status: 400,
-      message: "{count} validation error{s} detected: {details}",
-    },
-    {
-      kind: "invalid input",
-      code: "InternalFailure",
-      status: 500,
-      message: "UnknownError",
       callMayHaveApplied: false,
     },
-    { kind: "refused", code: "UnsupportedOperation", status: 400 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "invalid input", code: "MalformedXML", status: 400 },
     {
-      kind: "retry",
-      code: "Throttling",
+      kind: "invalid input",
+      code: "MalformedInput",
       status: 400,
-      message: "Rate exceeded",
+      message: "Could not parse XML",
     },
+    { kind: "invalid input", code: "InvalidTagging", status: 400 },
+    {
+      kind: "quota",
+      code: "InvalidTagging",
+      status: 400,
+      message: "Too many tags.",
+    },
+    { kind: "quota", code: "EntityLimitExceeded", status: 400 },
+    { kind: "quota", code: "EntitySizeLimitExceeded", status: 413 },
+    { kind: "unknown", code: "InternalFailure", status: 500 },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "refused", code: "UnsupportedOperation", status: 400 },
+    { kind: "retry", code: "Throttling", message: "Rate exceeded" },
   ],
   describeKeyValueStore: [
-    {
-      kind: "invalid input",
-      code: "InvalidArgument",
-      status: 400,
-      message: "Invalid parameter received.",
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidArgument",
-      status: 400,
-      message:
-        "The parameter ImportSource exceeds the allowed size for import.",
-    },
-    {
-      kind: "permission",
-      code: "AccessDenied",
-      status: 403,
-      message:
-        "User: {principal} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
-    },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
     {
       kind: "not found",
       code: "EntityNotFound",
       status: 404,
       message: "The specified KeyValueStore does not exist.",
     },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "refused", code: "UnsupportedOperation", status: 400 },
-    {
-      kind: "retry",
-      code: "Throttling",
-      status: 400,
-      message: "Rate exceeded",
-    },
+    { kind: "retry", code: "Throttling", message: "Rate exceeded" },
+  ],
+  listKeyValueStores: [
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "invalid input", code: "MalformedXML", status: 400 },
+    { kind: "unknown", code: "InternalError", status: 500 },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "refused", code: "UnsupportedOperation", status: 400 },
+    { kind: "retry", code: "Throttling", message: "Rate exceeded" },
   ],
   updateKeyValueStore: [
-    {
-      kind: "invalid input",
-      code: "InvalidArgument",
-      status: 400,
-      message: "Invalid parameter received.",
-    },
     {
       kind: "invalid input",
       code: "MalformedXML",
@@ -6274,37 +6153,10 @@ const errors = {
         "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null",
     },
     {
-      kind: "invalid input",
-      code: "InvalidArgument",
-      status: 400,
-      message:
-        "The parameter ImportSource exceeds the allowed size for import.",
-    },
-    {
-      kind: "permission",
-      code: "AccessDenied",
-      status: 403,
-      message:
-        "User: {principal} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
-    },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    {
-      kind: "invalid input",
-      code: "MalformedXML",
-      status: 400,
-      message: "{count} validation error{s} detected: {details}",
-    },
-    {
       kind: "not found",
       code: "EntityNotFound",
       status: 404,
       message: "The specified KeyValueStore does not exist.",
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidIfMatchVersion",
-      status: 400,
-      message: "The If-Match version is missing or not valid for the resource.",
     },
     {
       kind: "refused",
@@ -6312,22 +6164,28 @@ const errors = {
       status: 412,
       message:
         "The request failed because it didn't meet the preconditions in one or more request-header fields.",
+      callMayHaveApplied: false,
     },
-    { kind: "refused", code: "UnsupportedOperation", status: 400 },
-    {
-      kind: "retry",
-      code: "Throttling",
-      status: 400,
-      message: "Rate exceeded",
-    },
-  ],
-  deleteKeyValueStore: [
     {
       kind: "invalid input",
-      code: "InvalidArgument",
+      code: "InvalidIfMatchVersion",
       status: 400,
-      message: "Invalid parameter received.",
+      message: "The If-Match version is missing or not valid for the resource.",
+      callMayHaveApplied: false,
     },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "invalid input", code: "MalformedXML", status: 400 },
+    {
+      kind: "invalid input",
+      code: "MalformedInput",
+      status: 400,
+      message: "Could not parse XML",
+    },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "refused", code: "UnsupportedOperation", status: 400 },
+    { kind: "retry", code: "Throttling", message: "Rate exceeded" },
+  ],
+  deleteKeyValueStore: [
     {
       kind: "invalid input",
       code: "MalformedXML",
@@ -6336,44 +6194,10 @@ const errors = {
         "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null",
     },
     {
-      kind: "invalid input",
-      code: "InvalidArgument",
-      status: 400,
-      message:
-        "The parameter ImportSource exceeds the allowed size for import.",
-    },
-    {
-      kind: "permission",
-      code: "AccessDenied",
-      status: 403,
-      message:
-        "User: {principal} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
-    },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    {
-      kind: "invalid input",
-      code: "MalformedXML",
-      status: 400,
-      message: "{count} validation error{s} detected: {details}",
-    },
-    {
       kind: "not found",
       code: "EntityNotFound",
       status: 404,
       message: "The specified KeyValueStore does not exist.",
-    },
-    {
-      kind: "invalid input",
-      code: "InvalidIfMatchVersion",
-      status: 400,
-      message: "The If-Match version is missing or not valid for the resource.",
-    },
-    {
-      kind: "refused",
-      code: "PreconditionFailed",
-      status: 412,
-      message:
-        "The request failed because it didn't meet the preconditions in one or more request-header fields.",
     },
     {
       kind: "refused",
@@ -6382,43 +6206,26 @@ const errors = {
       message:
         "Cannot delete KeyValueStore {name} because it is associated with a function",
     },
-    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
-      kind: "retry",
-      code: "Throttling",
-      status: 400,
-      message: "Rate exceeded",
+      kind: "refused",
+      code: "PreconditionFailed",
+      status: 412,
+      message:
+        "The request failed because it didn't meet the preconditions in one or more request-header fields.",
+      callMayHaveApplied: false,
     },
-  ],
-  listKeyValueStores: [
     {
       kind: "invalid input",
-      code: "InvalidArgument",
+      code: "InvalidIfMatchVersion",
       status: 400,
-      message:
-        "The parameter ImportSource exceeds the allowed size for import.",
-    },
-    {
-      kind: "permission",
-      code: "AccessDenied",
-      status: 403,
-      message:
-        "User: {principal} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
+      message: "The If-Match version is missing or not valid for the resource.",
+      callMayHaveApplied: false,
     },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    {
-      kind: "invalid input",
-      code: "MalformedXML",
-      status: 400,
-      message: "{count} validation error{s} detected: {details}",
-    },
+    { kind: "invalid input", code: "MalformedXML", status: 400 },
+    { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "refused", code: "UnsupportedOperation", status: 400 },
-    {
-      kind: "retry",
-      code: "Throttling",
-      status: 400,
-      message: "Rate exceeded",
-    },
+    { kind: "retry", code: "Throttling", message: "Rate exceeded" },
   ],
   createMonitoringSubscription: [
     { kind: "permission", code: "AccessDenied", status: 403 },
@@ -9600,6 +9407,209 @@ const errors = {
       status: 403,
       message:
         "User: {arn} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
+  ],
+  listTagsForResource: [
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message: "Resource should not be null",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message: "Too many tags.",
+      callMayHaveApplied: false,
+    },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "NoSuchResource", status: 404 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
+  ],
+  tagResource: [
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message: "Resource should not be null",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message: "ARNs must start with 'arn:'",
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value null at 'tags.items.{n}.member.key' failed to satisfy constraint: Member must not be null",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value '{value}' at 'tags.items.{n}.member.key' failed to satisfy constraint: Member must satisfy regular expression pattern: ([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value '{value}' at 'tags.items.{n}.member.key' failed to satisfy constraint: Member must have length greater than or equal to 1",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value '{value}' at 'tags.items.{n}.member.key' failed to satisfy constraint: Member must have length less than or equal to 128",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message:
+        "'{value}' is not a valid value for com.amazon.aws.platform.billing.tagset.type.TagKey - it is too long",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message: "Tag key cannot start with 'aws:'.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message:
+        'Invalid System Tag: {key} must be prefixed with "aws:" in lowercase.',
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message: "Duplicate tag key: '{key}'.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value '{value}' at 'tags.items.{n}.member.value' failed to satisfy constraint: Member must satisfy regular expression pattern: ([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value '{value}' at 'tags.items.{n}.member.value' failed to satisfy constraint: Member must have length less than or equal to 256",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message:
+        "'{value}' is not a valid value for com.amazon.aws.platform.billing.tagset.type.TagValue - it is too long",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message: "Too many tags.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      callMayHaveApplied: false,
+    },
+    { kind: "permission", code: "InvalidClientTokenId", status: 403 },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "NoSuchResource", status: 404 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
+  ],
+  untagResource: [
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message: "Resource should not be null",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message: "Duplicate tag key: '{key}'.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      message: "Too many tags.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      callMayHaveApplied: false,
+    },
+    { kind: "permission", code: "InvalidClientTokenId", status: 403 },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "NoSuchResource", status: 404 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidTagging",
+      status: 400,
+      callMayHaveApplied: false,
     },
     {
       kind: "retry",
@@ -16195,32 +16205,6 @@ export type DisassociateDistributionWebACLInput = {
 /** What the method `disassociateDistributionWebACL` returns. */
 export type DisassociateDistributionWebACLOutput = { Id: string; ETag: string };
 
-/** The input of the method `tagResource`. */
-export type TagResourceInput = {
-  Resource: string;
-  Tags: { Items?: Array<{ Key: string; Value?: string }> };
-};
-
-/** What the method `tagResource` returns. */
-export type TagResourceOutput = {};
-
-/** The input of the method `untagResource`. */
-export type UntagResourceInput = {
-  Resource: string;
-  TagKeys: { Items?: Array<string> };
-};
-
-/** What the method `untagResource` returns. */
-export type UntagResourceOutput = {};
-
-/** The input of the method `listTagsForResource`. */
-export type ListTagsForResourceInput = { Resource: string };
-
-/** What the method `listTagsForResource` returns. */
-export type ListTagsForResourceOutput = {
-  Tags: { Items: Array<{ Key: string; Value: string }> };
-};
-
 /** The input of the method `createFieldLevelEncryptionConfig`. */
 export type CreateFieldLevelEncryptionConfigInput = {
   FieldLevelEncryptionConfig: {
@@ -16991,9 +16975,9 @@ export type CreateKeyValueStoreOutput = {
   KeyValueStore: {
     Name: string;
     Id: string;
-    Comment?: string;
     ARN: string;
-    Status: string;
+    Comment?: string;
+    Status: keyValueStore.KeyValueStoreStatus;
     LastModifiedTime: Date;
   };
   ETag: string;
@@ -17008,19 +16992,42 @@ export type DescribeKeyValueStoreOutput = {
   KeyValueStore: {
     Name: string;
     Id: string;
-    Comment?: string;
     ARN: string;
-    Status: string;
+    Comment?: string;
+    Status: keyValueStore.KeyValueStoreStatus;
     LastModifiedTime: Date;
   };
   ETag: string;
 };
 
+/** The input of the method `listKeyValueStores`. */
+export type ListKeyValueStoresInput = {
+  Marker?: string;
+  MaxItems?: number;
+  Status?: "PROVISIONING" | "READY" | "IMPORT_FAILURE";
+};
+
+/** What the method `listKeyValueStores` returns. */
+export type ListKeyValueStoresOutput = {
+  KeyValueStoreList: {
+    Items: Array<{
+      Name: string;
+      Id: string;
+      ARN: string;
+      Status: keyValueStore.KeyValueStoreStatus;
+      LastModifiedTime: Date;
+    }>;
+    NextMarker?: string;
+    MaxItems: number;
+    Quantity: number;
+  };
+};
+
 /** The input of the method `updateKeyValueStore`. */
 export type UpdateKeyValueStoreInput = {
   Name: string;
-  IfMatch: string;
   Comment: string;
+  IfMatch: string;
 };
 
 /** What the method `updateKeyValueStore` returns. */
@@ -17028,9 +17035,9 @@ export type UpdateKeyValueStoreOutput = {
   KeyValueStore: {
     Name: string;
     Id: string;
-    Comment?: string;
     ARN: string;
-    Status: string;
+    Comment?: string;
+    Status: keyValueStore.KeyValueStoreStatus;
     LastModifiedTime: Date;
   };
   ETag: string;
@@ -17041,29 +17048,6 @@ export type DeleteKeyValueStoreInput = { Name: string; IfMatch: string };
 
 /** What the method `deleteKeyValueStore` returns. */
 export type DeleteKeyValueStoreOutput = {};
-
-/** The input of the method `listKeyValueStores`. */
-export type ListKeyValueStoresInput = {
-  Marker?: string;
-  MaxItems?: number;
-  Status?: string;
-};
-
-/** What the method `listKeyValueStores` returns. */
-export type ListKeyValueStoresOutput = {
-  KeyValueStoreList: {
-    Items: Array<{
-      Name: string;
-      Id: string;
-      ARN: string;
-      Status: string;
-      LastModifiedTime: Date;
-    }>;
-    NextMarker?: string;
-    MaxItems: number;
-    Quantity: number;
-  };
-};
 
 /** The input of the method `createMonitoringSubscription`. */
 export type CreateMonitoringSubscriptionInput = {
@@ -18248,6 +18232,32 @@ export type ListResponseHeadersPoliciesOutput = {
   };
 };
 
+/** The input of the method `listTagsForResource`. */
+export type ListTagsForResourceInput = { Resource: string };
+
+/** What the method `listTagsForResource` returns. */
+export type ListTagsForResourceOutput = {
+  Tags: { Items: Array<{ Key: string; Value: string }> };
+};
+
+/** The input of the method `tagResource`. */
+export type TagResourceInput = {
+  Resource: string;
+  Tags: { Items?: Array<{ Key: string; Value?: string }> };
+};
+
+/** What the method `tagResource` returns. */
+export type TagResourceOutput = {};
+
+/** The input of the method `untagResource`. */
+export type UntagResourceInput = {
+  Resource: string;
+  TagKeys: { Items?: Array<string> };
+};
+
+/** What the method `untagResource` returns. */
+export type UntagResourceOutput = {};
+
 /** The input of the method `createTrustStore`. */
 export type CreateTrustStoreInput = {
   Name: string;
@@ -18519,7 +18529,7 @@ export type ListVpcOriginsOutput = {
 
 /**
  * Builds the `Resource` of the CloudFront distribution,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:distribution/{Id}`.
  */
 export function distributionArn(values: {
@@ -18531,7 +18541,7 @@ export function distributionArn(values: {
 
 /**
  * Builds the `Resource` of the CloudFront function,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:function/{Name}`.
  */
 export function functionArn(values: { account: string; Name: string }): string {
@@ -18540,7 +18550,7 @@ export function functionArn(values: { account: string; Name: string }): string {
 
 /**
  * Builds the `Resource` of the CloudFront KeyValueStore,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:key-value-store/{Id}`.
  */
 export function keyValueStoreArn(values: {
@@ -18552,7 +18562,7 @@ export function keyValueStoreArn(values: {
 
 /**
  * Builds the `Resource` of the CloudFront connection function,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:connection-function/{Id}`.
  */
 export function connectionFunctionArn(values: {
@@ -18564,7 +18574,7 @@ export function connectionFunctionArn(values: {
 
 /**
  * Builds the `Resource` of the CloudFront trust store,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:trust-store/{Id}`.
  */
 export function trustStoreArn(values: { account: string; Id: string }): string {
@@ -18573,7 +18583,7 @@ export function trustStoreArn(values: { account: string; Id: string }): string {
 
 /**
  * Builds the `Resource` of the CloudFront connection group,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:connection-group/{Id}`.
  */
 export function connectionGroupArn(values: {
@@ -18585,7 +18595,7 @@ export function connectionGroupArn(values: {
 
 /**
  * Builds the `Resource` of the CloudFront distribution tenant,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:distribution-tenant/{Id}`.
  */
 export function distributionTenantArn(values: {
@@ -18597,7 +18607,7 @@ export function distributionTenantArn(values: {
 
 /**
  * Builds the `Resource` of the CloudFront VPC origin,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:vpcorigin/{Id}`.
  */
 export function vpcOriginArn(values: { account: string; Id: string }): string {
@@ -18606,7 +18616,7 @@ export function vpcOriginArn(values: { account: string; Id: string }): string {
 
 /**
  * Builds the `Resource` of the CloudFront Anycast static IP list,
- * which TagResource, UntagResource and ListTagsForResource take:
+ * which ListTagsForResource, TagResource and UntagResource take:
  * `arn:aws:cloudfront::{account}:anycast-ip-list/{Id}`.
  */
 export function anycastIpListArn(values: {
@@ -19501,42 +19511,6 @@ export class CloudFront extends AwsClient {
     (input) => new DisassociateDistributionWebACLCommand(input),
   );
 
-  /** `TagResource` */
-  readonly tagResource = method<
-    TagResourceInput,
-    TagResourceOutput,
-    Errors<"tagResource">
-  >(
-    this,
-    "TagResource",
-    errors.tagResource,
-    (input) => new TagResourceCommand(input),
-  );
-
-  /** `UntagResource` */
-  readonly untagResource = method<
-    UntagResourceInput,
-    UntagResourceOutput,
-    Errors<"untagResource">
-  >(
-    this,
-    "UntagResource",
-    errors.untagResource,
-    (input) => new UntagResourceCommand(input),
-  );
-
-  /** `ListTagsForResource` */
-  readonly listTagsForResource = method<
-    ListTagsForResourceInput,
-    ListTagsForResourceOutput,
-    Errors<"listTagsForResource">
-  >(
-    this,
-    "ListTagsForResource",
-    errors.listTagsForResource,
-    (input) => new ListTagsForResourceCommand(input),
-  );
-
   /** `CreateFieldLevelEncryptionConfig` */
   readonly createFieldLevelEncryptionConfig = method<
     CreateFieldLevelEncryptionConfigInput,
@@ -19909,6 +19883,18 @@ export class CloudFront extends AwsClient {
     (input) => new DescribeKeyValueStoreCommand(input),
   );
 
+  /** `ListKeyValueStores` */
+  readonly listKeyValueStores = method<
+    ListKeyValueStoresInput,
+    ListKeyValueStoresOutput,
+    Errors<"listKeyValueStores">
+  >(
+    this,
+    "ListKeyValueStores",
+    errors.listKeyValueStores,
+    (input) => new ListKeyValueStoresCommand(input),
+  );
+
   /** `UpdateKeyValueStore` */
   readonly updateKeyValueStore = method<
     UpdateKeyValueStoreInput,
@@ -19931,18 +19917,6 @@ export class CloudFront extends AwsClient {
     "DeleteKeyValueStore",
     errors.deleteKeyValueStore,
     (input) => new DeleteKeyValueStoreCommand(input),
-  );
-
-  /** `ListKeyValueStores` */
-  readonly listKeyValueStores = method<
-    ListKeyValueStoresInput,
-    ListKeyValueStoresOutput,
-    Errors<"listKeyValueStores">
-  >(
-    this,
-    "ListKeyValueStores",
-    errors.listKeyValueStores,
-    (input) => new ListKeyValueStoresCommand(input),
   );
 
   /** `CreateMonitoringSubscription` */
@@ -20435,6 +20409,42 @@ export class CloudFront extends AwsClient {
     "ListResponseHeadersPolicies",
     errors.listResponseHeadersPolicies,
     (input) => new ListResponseHeadersPoliciesCommand(input),
+  );
+
+  /** `ListTagsForResource` */
+  readonly listTagsForResource = method<
+    ListTagsForResourceInput,
+    ListTagsForResourceOutput,
+    Errors<"listTagsForResource">
+  >(
+    this,
+    "ListTagsForResource",
+    errors.listTagsForResource,
+    (input) => new ListTagsForResourceCommand(input),
+  );
+
+  /** `TagResource` */
+  readonly tagResource = method<
+    TagResourceInput,
+    TagResourceOutput,
+    Errors<"tagResource">
+  >(
+    this,
+    "TagResource",
+    errors.tagResource,
+    (input) => new TagResourceCommand(input),
+  );
+
+  /** `UntagResource` */
+  readonly untagResource = method<
+    UntagResourceInput,
+    UntagResourceOutput,
+    Errors<"untagResource">
+  >(
+    this,
+    "UntagResource",
+    errors.untagResource,
+    (input) => new UntagResourceCommand(input),
   );
 
   /** `CreateTrustStore` */

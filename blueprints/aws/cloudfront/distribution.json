@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/distribution",
-  "version": "1.5.5",
+  "version": "2.0.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "Distribution",
@@ -214,7 +214,17 @@
         "ListDistributionsByTrustStore",
         "ListDistributionsByWebACLId"
       ],
-      "notes": []
+      "notes": [],
+      "claims": {
+        "taggingRefused": {
+          "statement": "TagResource, UntagResource and ListTagsForResource refused a Resource that isn't the ARN of one of the account's distributions.",
+          "tests": ["T105"]
+        },
+        "taggingDeleted": {
+          "statement": "TagResource, UntagResource and ListTagsForResource with the ARN of a deleted distribution failed with NoSuchResource.",
+          "tests": ["T106"]
+        }
+      }
     },
     {
       "name": "CallerReference",
@@ -11417,19 +11427,20 @@
               "constraints": "1 to 128 characters. Matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`.",
               "role": "input",
               "setOnCreateBy": ["CreateDistributionWithTags"],
-              "updatedBy": ["TagResource"],
-              "returnedBy": ["ListTagsForResource"],
+              "updatedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/tag",
+                  "call": "TagResource"
+                }
+              ],
+              "returnedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/tag",
+                  "call": "ListTagsForResource"
+                }
+              ],
               "notes": [],
               "requiredBy": [
-                {
-                  "call": "TagResource",
-                  "claims": {
-                    "required": {
-                      "statement": "The API model marks Key as a required member of Tag, which TagResource uses.",
-                      "provider": ["S82"]
-                    }
-                  }
-                },
                 {
                   "call": "CreateDistributionWithTags",
                   "claims": {
@@ -11448,7 +11459,13 @@
                     "kind": "invalid input",
                     "message": "Tag key cannot start with 'aws:'."
                   },
-                  "calls": ["CreateDistributionWithTags", "TagResource"],
+                  "calls": [
+                    "CreateDistributionWithTags",
+                    {
+                      "blueprintId": "aws/cloudfront/tag",
+                      "call": "TagResource"
+                    }
+                  ],
                   "claims": {
                     "create": {
                       "statement": "CreateDistributionWithTags refused a key starting with `aws:` with this error.",
@@ -11467,7 +11484,13 @@
                     "kind": "invalid input",
                     "message": "Invalid System Tag: {key} must be prefixed with \"aws:\" in lowercase."
                   },
-                  "calls": ["CreateDistributionWithTags", "TagResource"],
+                  "calls": [
+                    "CreateDistributionWithTags",
+                    {
+                      "blueprintId": "aws/cloudfront/tag",
+                      "call": "TagResource"
+                    }
+                  ],
                   "claims": {
                     "create": {
                       "statement": "CreateDistributionWithTags refused a key starting with `AWS:` with this error.",
@@ -11479,7 +11502,13 @@
                     }
                   }
                 }
-              ]
+              ],
+              "claims": {
+                "untagRefused": {
+                  "statement": "UntagResource refused an empty key and a key of 129 characters of a distribution's tags with MalformedXML.",
+                  "tests": ["T107"]
+                }
+              }
             },
             {
               "name": "Value",
@@ -11488,8 +11517,18 @@
               "constraints": "0 to 256 characters. Matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`.",
               "role": "input",
               "setOnCreateBy": ["CreateDistributionWithTags"],
-              "updatedBy": ["TagResource"],
-              "returnedBy": ["ListTagsForResource"],
+              "updatedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/tag",
+                  "call": "TagResource"
+                }
+              ],
+              "returnedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/tag",
+                  "call": "ListTagsForResource"
+                }
+              ],
               "notes": [],
               "readWhenNeverSet": {
                 "value": "\"\"",
@@ -11504,8 +11543,22 @@
           ],
           "role": "input",
           "setOnCreateBy": ["CreateDistributionWithTags"],
-          "updatedBy": ["TagResource", "UntagResource"],
-          "returnedBy": ["ListTagsForResource"],
+          "updatedBy": [
+            {
+              "blueprintId": "aws/cloudfront/tag",
+              "call": "TagResource"
+            },
+            {
+              "blueprintId": "aws/cloudfront/tag",
+              "call": "UntagResource"
+            }
+          ],
+          "returnedBy": [
+            {
+              "blueprintId": "aws/cloudfront/tag",
+              "call": "ListTagsForResource"
+            }
+          ],
           "notes": [],
           "readWhenNeverSet": {
             "value": "[]",
@@ -11548,13 +11601,44 @@
                 "tests": ["T56"]
               }
             }
+          },
+          "subResource": {
+            "blueprintId": "aws/cloudfront/tag",
+            "mappings": [
+              {
+                "parent": "ARN",
+                "child": "Resource"
+              },
+              {
+                "parent": "Tags.Items[].Key",
+                "child": "Key"
+              },
+              {
+                "parent": "Tags.Items[].Value",
+                "child": "Value"
+              }
+            ]
           }
         }
       ],
       "role": "input",
       "setOnCreateBy": ["CreateDistributionWithTags"],
-      "updatedBy": ["TagResource", "UntagResource"],
-      "returnedBy": ["ListTagsForResource"],
+      "updatedBy": [
+        {
+          "blueprintId": "aws/cloudfront/tag",
+          "call": "TagResource"
+        },
+        {
+          "blueprintId": "aws/cloudfront/tag",
+          "call": "UntagResource"
+        }
+      ],
+      "returnedBy": [
+        {
+          "blueprintId": "aws/cloudfront/tag",
+          "call": "ListTagsForResource"
+        }
+      ],
       "notes": [
         {
           "behaviour": "Read tags with ListTagsForResource. CreateDistributionWithTags, GetDistribution, GetDistributionConfig and ListDistributions omitted them. Adding and removing tags preserved the deployed distribution’s ETag, status and modification time.",
@@ -11576,15 +11660,6 @@
         }
       ],
       "requiredBy": [
-        {
-          "call": "TagResource",
-          "claims": {
-            "required": {
-              "statement": "The API model marks Tags as a required member of TagResourceRequest, which TagResource uses.",
-              "provider": ["S83"]
-            }
-          }
-        },
         {
           "call": "CreateDistributionWithTags",
           "claims": {
@@ -15325,317 +15400,6 @@
           "provider": ["S114"]
         }
       }
-    },
-    {
-      "name": "TagResource",
-      "sends": [
-        {
-          "path": "Resource",
-          "type": "string",
-          "text": "The ARN of the resource.",
-          "required": true,
-          "template": [
-            {
-              "value": "arn:aws:cloudfront::{account}:distribution/{Id}",
-              "builderFunction": "distributionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:function/{Name}",
-              "blueprintId": "aws/cloudfront/function",
-              "builderFunction": "functionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:key-value-store/{Id}",
-              "blueprintId": "aws/cloudfront/key-value-store",
-              "builderFunction": "keyValueStoreArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:connection-function/{Id}",
-              "blueprintId": "aws/cloudfront/connection-function",
-              "builderFunction": "connectionFunctionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:trust-store/{Id}",
-              "blueprintId": "aws/cloudfront/trust-store",
-              "builderFunction": "trustStoreArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:connection-group/{Id}",
-              "blueprintId": "aws/cloudfront/connection-group",
-              "builderFunction": "connectionGroupArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:distribution-tenant/{Id}",
-              "blueprintId": "aws/cloudfront/distribution-tenant",
-              "builderFunction": "distributionTenantArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:vpcorigin/{Id}",
-              "blueprintId": "aws/cloudfront/vpc-origin",
-              "builderFunction": "vpcOriginArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:anycast-ip-list/{Id}",
-              "blueprintId": "aws/cloudfront/anycast-ip-list",
-              "builderFunction": "anycastIpListArn"
-            }
-          ]
-        },
-        {
-          "path": "Tags",
-          "field": "Tags"
-        }
-      ],
-      "returns": [],
-      "permission": "cloudfront:TagResource",
-      "claims": {
-        "documented": {
-          "statement": "Add tags to a CloudFront resource.",
-          "provider": ["S115"]
-        }
-      },
-      "notes": [
-        {
-          "behaviour": "TagResource replaces the values of existing keys and adds new keys. Keys are case sensitive.",
-          "status": "verified",
-          "claims": {
-            "replace": {
-              "statement": "TagResource added new keys and replaced the values of the keys it was given.",
-              "tests": ["T55"]
-            },
-            "case": {
-              "statement": "Keys that differ only in case were accepted as separate tags.",
-              "tests": ["T53"]
-            }
-          }
-        },
-        {
-          "behaviour": "CloudFront checks tag validity before resource existence. A reserved key on a missing distribution gave InvalidTagging.",
-          "status": "verified",
-          "claims": {
-            "order": {
-              "statement": "TagResource with a reserved key on a missing distribution failed with InvalidTagging, so the tags are checked before the resource.",
-              "tests": ["T105"]
-            }
-          }
-        }
-      ],
-      "notFound": {
-        "error": {
-          "code": "NoSuchResource",
-          "kind": "not found"
-        },
-        "claims": {
-          "invalid": {
-            "statement": "TagResource with a Resource that isn't the ARN of one of the account's distributions was refused.",
-            "tests": ["T105"]
-          },
-          "deleted": {
-            "statement": "TagResource with the ARN of a deleted distribution failed with NoSuchResource.",
-            "tests": ["T106"]
-          }
-        }
-      },
-      "onOmittedFields": "kept"
-    },
-    {
-      "name": "UntagResource",
-      "sends": [
-        {
-          "path": "Resource",
-          "type": "string",
-          "text": "The ARN of the resource.",
-          "required": true,
-          "template": [
-            {
-              "value": "arn:aws:cloudfront::{account}:distribution/{Id}",
-              "builderFunction": "distributionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:function/{Name}",
-              "blueprintId": "aws/cloudfront/function",
-              "builderFunction": "functionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:key-value-store/{Id}",
-              "blueprintId": "aws/cloudfront/key-value-store",
-              "builderFunction": "keyValueStoreArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:connection-function/{Id}",
-              "blueprintId": "aws/cloudfront/connection-function",
-              "builderFunction": "connectionFunctionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:trust-store/{Id}",
-              "blueprintId": "aws/cloudfront/trust-store",
-              "builderFunction": "trustStoreArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:connection-group/{Id}",
-              "blueprintId": "aws/cloudfront/connection-group",
-              "builderFunction": "connectionGroupArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:distribution-tenant/{Id}",
-              "blueprintId": "aws/cloudfront/distribution-tenant",
-              "builderFunction": "distributionTenantArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:vpcorigin/{Id}",
-              "blueprintId": "aws/cloudfront/vpc-origin",
-              "builderFunction": "vpcOriginArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:anycast-ip-list/{Id}",
-              "blueprintId": "aws/cloudfront/anycast-ip-list",
-              "builderFunction": "anycastIpListArn"
-            }
-          ]
-        },
-        {
-          "path": "TagKeys",
-          "type": "object",
-          "text": "The keys of the tags to remove.",
-          "required": true
-        },
-        {
-          "path": "TagKeys.Items",
-          "type": "list<string>",
-          "text": "The keys of the tags to remove."
-        }
-      ],
-      "returns": [],
-      "permission": "cloudfront:UntagResource",
-      "claims": {
-        "documented": {
-          "statement": "Remove tags from a CloudFront resource.",
-          "provider": ["S116"]
-        }
-      },
-      "notes": [
-        {
-          "behaviour": "Removing a missing key or passing an empty key list succeeds. An empty key or a 129-character key gives MalformedXML.",
-          "status": "verified",
-          "claims": {
-            "missing": {
-              "statement": "UntagResource succeeded for a key that the distribution didn't have.",
-              "tests": ["T56"]
-            },
-            "invalid": {
-              "statement": "An empty key or a 129-character key failed with MalformedXML.",
-              "tests": ["T107"]
-            },
-            "none": {
-              "statement": "UntagResource with an empty list of keys succeeded and changed nothing.",
-              "tests": ["T56"]
-            }
-          }
-        }
-      ],
-      "notFound": {
-        "error": {
-          "code": "NoSuchResource",
-          "kind": "not found"
-        },
-        "claims": {
-          "invalid": {
-            "statement": "UntagResource with a Resource that isn't the ARN of one of the account's distributions was refused.",
-            "tests": ["T105"]
-          },
-          "deleted": {
-            "statement": "UntagResource with the ARN of a deleted distribution failed with NoSuchResource.",
-            "tests": ["T106"]
-          }
-        }
-      },
-      "onOmittedFields": "kept"
-    },
-    {
-      "name": "ListTagsForResource",
-      "sends": [
-        {
-          "path": "Resource",
-          "type": "string",
-          "text": "The ARN of the resource.",
-          "required": true,
-          "template": [
-            {
-              "value": "arn:aws:cloudfront::{account}:distribution/{Id}",
-              "builderFunction": "distributionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:function/{Name}",
-              "blueprintId": "aws/cloudfront/function",
-              "builderFunction": "functionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:key-value-store/{Id}",
-              "blueprintId": "aws/cloudfront/key-value-store",
-              "builderFunction": "keyValueStoreArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:connection-function/{Id}",
-              "blueprintId": "aws/cloudfront/connection-function",
-              "builderFunction": "connectionFunctionArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:trust-store/{Id}",
-              "blueprintId": "aws/cloudfront/trust-store",
-              "builderFunction": "trustStoreArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:connection-group/{Id}",
-              "blueprintId": "aws/cloudfront/connection-group",
-              "builderFunction": "connectionGroupArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:distribution-tenant/{Id}",
-              "blueprintId": "aws/cloudfront/distribution-tenant",
-              "builderFunction": "distributionTenantArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:vpcorigin/{Id}",
-              "blueprintId": "aws/cloudfront/vpc-origin",
-              "builderFunction": "vpcOriginArn"
-            },
-            {
-              "value": "arn:aws:cloudfront::{account}:anycast-ip-list/{Id}",
-              "blueprintId": "aws/cloudfront/anycast-ip-list",
-              "builderFunction": "anycastIpListArn"
-            }
-          ]
-        }
-      ],
-      "returns": [
-        {
-          "path": "Tags",
-          "field": "Tags"
-        }
-      ],
-      "permission": "cloudfront:ListTagsForResource",
-      "claims": {
-        "documented": {
-          "statement": "List tags for a CloudFront resource.",
-          "provider": ["S117"]
-        }
-      },
-      "notFound": {
-        "error": {
-          "code": "NoSuchResource",
-          "kind": "not found"
-        },
-        "claims": {
-          "invalid": {
-            "statement": "ListTagsForResource with a Resource that isn't the ARN of one of the account's distributions was refused.",
-            "tests": ["T105"]
-          },
-          "deleted": {
-            "statement": "ListTagsForResource with the ARN of a deleted distribution failed with NoSuchResource.",
-            "tests": ["T106"]
-          }
-        }
-      }
     }
   ],
   "operations": [
@@ -15736,9 +15500,6 @@
       "steps": [
         {
           "oneOfCalls": ["GetDistribution", "GetDistributionConfig"]
-        },
-        {
-          "oneOfCalls": ["ListTagsForResource"]
         }
       ],
       "notes": []
@@ -15765,14 +15526,6 @@
         {
           "oneOfCalls": ["UpdateDistributionWithStagingConfig"],
           "when": "Promote the staging configuration."
-        },
-        {
-          "oneOfCalls": ["TagResource"],
-          "when": "Add tags or replace their values."
-        },
-        {
-          "oneOfCalls": ["UntagResource"],
-          "when": "Remove tags by key."
         }
       ],
       "notes": []
@@ -15880,14 +15633,11 @@
         "UpdateDistributionWithStagingConfig",
         "AssociateAlias",
         "AssociateDistributionWebACL",
-        "DisassociateDistributionWebACL",
-        "TagResource",
-        "UntagResource",
-        "ListTagsForResource"
+        "DisassociateDistributionWebACL"
       ],
       "claims": {
         "model": {
-          "statement": "The API model lists AccessDenied for CreateDistribution, CreateDistributionWithTags and 21 other calls in this entry.",
+          "statement": "The API model lists AccessDenied for CreateDistribution, CreateDistributionWithTags and 18 other calls in this entry.",
           "provider": ["S118"]
         }
       }
@@ -16104,14 +15854,11 @@
         "AssociateAlias",
         "ListConflictingAliases",
         "AssociateDistributionWebACL",
-        "DisassociateDistributionWebACL",
-        "TagResource",
-        "UntagResource",
-        "ListTagsForResource"
+        "DisassociateDistributionWebACL"
       ],
       "claims": {
         "model": {
-          "statement": "The API model lists InvalidArgument for CreateDistribution, CreateDistributionWithTags and 23 other calls in this entry.",
+          "statement": "The API model lists InvalidArgument for CreateDistribution, CreateDistributionWithTags and 20 other calls in this entry.",
           "provider": ["S129"]
         },
         "cache": {
@@ -16539,15 +16286,10 @@
       "kind": "invalid input",
       "code": "InvalidTagging",
       "status": 400,
-      "calls": [
-        "CreateDistributionWithTags",
-        "TagResource",
-        "UntagResource",
-        "ListTagsForResource"
-      ],
+      "calls": ["CreateDistributionWithTags"],
       "claims": {
         "model": {
-          "statement": "The API model lists InvalidTagging for CreateDistributionWithTags, TagResource, UntagResource, ListTagsForResource.",
+          "statement": "The API model lists InvalidTagging for CreateDistributionWithTags.",
           "provider": ["S152"]
         }
       }
@@ -16756,15 +16498,10 @@
       "kind": "not found",
       "code": "NoSuchResource",
       "status": 404,
-      "calls": [
-        "ListDistributionsByKeyGroup",
-        "TagResource",
-        "UntagResource",
-        "ListTagsForResource"
-      ],
+      "calls": ["ListDistributionsByKeyGroup"],
       "claims": {
         "model": {
-          "statement": "The API model lists NoSuchResource for ListDistributionsByKeyGroup, TagResource, UntagResource, ListTagsForResource.",
+          "statement": "The API model lists NoSuchResource for ListDistributionsByKeyGroup.",
           "provider": ["S163"]
         }
       }
@@ -17333,8 +17070,6 @@
       "calls": [
         "UpdateDistribution",
         "CreateDistributionWithTags",
-        "TagResource",
-        "UntagResource",
         "ListDistributionsByConnectionMode",
         "CreateDistribution"
       ],
@@ -17346,7 +17081,7 @@
         },
         "tags": {
           "statement": "Tags that break the model's constraints returned it.",
-          "tests": ["T51", "T52", "T107"]
+          "tests": ["T52"]
         },
         "enum": {
           "statement": "Values outside an enum or pattern returned it.",
@@ -17364,19 +17099,6 @@
         "observed": {
           "statement": "ListDistributionsByWebACLId with an empty ID returned InvalidAction 404.",
           "tests": ["T85"]
-        }
-      }
-    },
-    {
-      "code": "InvalidClientTokenId",
-      "status": 403,
-      "kind": "permission",
-      "calls": ["TagResource", "UntagResource"],
-      "missingFromApiModel": true,
-      "claims": {
-        "observed": {
-          "statement": "TagResource and UntagResource returned InvalidClientTokenId for a distribution's ARN under another account ID.",
-          "tests": ["T105"]
         }
       }
     },
@@ -17716,7 +17438,6 @@
         "S80": "ConnectionFunctionAssociation, Id, required",
         "S81": "CacheTagConfig, HeaderName, required",
         "S82": "Tag, Key, required",
-        "S83": "TagResourceRequest, Tags, required",
         "S84": "DistributionConfigWithTags, Tags, required",
         "S89": "CreateDistribution, documentation",
         "S90": "CreateDistributionWithTags, documentation",
@@ -17743,9 +17464,6 @@
         "S112": "ListConflictingAliases, documentation",
         "S113": "AssociateDistributionWebACL, documentation",
         "S114": "DisassociateDistributionWebACL, documentation",
-        "S115": "TagResource, documentation",
-        "S116": "UntagResource, documentation",
-        "S117": "ListTagsForResource, documentation",
         "S118": "errors of the operations in the AccessDenied entry, AccessDenied",
         "S119": "errors of the operations in the CNAMEAlreadyExists entry, CNAMEAlreadyExists",
         "S120": "errors of the operations in the ContinuousDeploymentPolicyInUse entry, ContinuousDeploymentPolicyInUse",

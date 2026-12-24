@@ -3,7 +3,6 @@ import {
   AwsError,
   AwsInvalidInputError,
   AwsNotFoundError,
-  AwsQuotaExceededError,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import {
@@ -199,7 +198,7 @@ test.concurrent(
   "A store has at most 50 tags, and a slot is free as soon as a key is removed",
   async () => {
     const tooMany = async (call: Promise<unknown>) =>
-      expectError(await failure(call), AwsQuotaExceededError, {
+      expectError(await failure(call), AwsInvalidInputError, {
         code: "InvalidTagging",
         status: 400,
         message: "Too many tags.",

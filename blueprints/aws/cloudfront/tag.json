@@ -1,28 +1,23 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
-  "id": "aws/cloudfront/key-value-store-tag",
-  "version": "1.0.2",
+  "id": "aws/cloudfront/tag",
+  "version": "1.0.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "Tag",
-  "title": "CloudFront KeyValueStore tag",
-  "summary": "A key and value attached to a CloudFront KeyValueStore, for cost allocation and access control.",
+  "title": "CloudFront tag",
+  "summary": "A key and value attached to a CloudFront resource, such as a distribution or a key value store, for cost allocation and access control.",
   "identity": {
     "fields": ["Resource", "Key"],
     "notes": []
   },
-  "referencedResources": [
-    {
-      "id": "aws/cloudfront/key-value-store",
-      "name": "KeyValueStore"
-    }
-  ],
+  "referencedResources": [],
   "fields": [
     {
       "name": "Resource",
       "type": "string",
       "role": "input",
-      "description": "The ARN of the store, which ends in its Id.",
+      "description": "The ARN of the resource that has the tags.",
       "requiredBy": [
         {
           "call": "ListTagsForResource",
@@ -32,14 +27,14 @@
             "message": "Resource should not be null",
             "claims": {
               "omitted": {
-                "statement": "ListTagsForResource without Resource failed with this InvalidArgument error.",
+                "statement": "On a key value store, ListTagsForResource without Resource failed with this InvalidArgument error.",
                 "tests": ["T1"]
               }
             }
           },
           "claims": {
             "required": {
-              "statement": "ListTagsForResource requires Resource.",
+              "statement": "ListTagsForResource requires Resource. The tests observed this on a key value store.",
               "provider": ["S1", "S2"],
               "tests": ["T1"]
             }
@@ -53,14 +48,14 @@
             "message": "Resource should not be null",
             "claims": {
               "omitted": {
-                "statement": "TagResource without Resource failed with this InvalidArgument error.",
+                "statement": "On a key value store, TagResource without Resource failed with this InvalidArgument error.",
                 "tests": ["T1"]
               }
             }
           },
           "claims": {
             "required": {
-              "statement": "TagResource requires Resource.",
+              "statement": "TagResource requires Resource. The tests observed this on a key value store.",
               "provider": ["S3"],
               "tests": ["T1"]
             },
@@ -88,14 +83,14 @@
             "message": "Resource should not be null",
             "claims": {
               "omitted": {
-                "statement": "UntagResource without Resource failed with this InvalidArgument error.",
+                "statement": "On a key value store, UntagResource without Resource failed with this InvalidArgument error.",
                 "tests": ["T1"]
               }
             }
           },
           "claims": {
             "required": {
-              "statement": "UntagResource requires Resource.",
+              "statement": "UntagResource requires Resource. The tests observed this on a key value store.",
               "provider": ["S5"],
               "tests": ["T1"]
             },
@@ -116,58 +111,13 @@
           ]
         }
       ],
-      "references": {
-        "resource": "aws/cloudfront/key-value-store",
-        "field": "ARN",
-        "whenMissing": {
-          "result": "refused",
-          "everySetter": {
-            "claims": {
-              "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Resource, answered NoSuchResource for a store that didn't exist.",
-                "tests": ["T2"]
-              }
-            }
-          },
-          "error": {
-            "code": "NoSuchResource",
-            "kind": "not found",
-            "message": "The specified resource doesn't exist. Update your request and try again."
-          },
-          "claims": {
-            "documentedError": {
-              "statement": "TagResource can fail with NoSuchResource and status 404.",
-              "provider": ["S7", "S8"],
-              "tests": ["T2"]
-            },
-            "refused": {
-              "statement": "TagResource failed with this NoSuchResource error for an Id that no store had and for a store that had been deleted.",
-              "tests": ["T2"]
-            }
-          }
-        },
-        "whenDeleted": {
-          "behaviour": "Deleting a store deletes its tags. A new store with the same name has another ARN and doesn't inherit them.",
-          "status": "verified",
-          "claims": {
-            "tagsGone": {
-              "statement": "After a store was deleted, all three tag calls with its ARN answered NoSuchResource.",
-              "tests": ["T2"]
-            },
-            "notInherited": {
-              "statement": "A new store with the name of a deleted store had another ARN and no tags.",
-              "tests": ["T3"]
-            }
-          }
-        }
-      },
       "rejectedInputs": [
         {
           "valueOrPattern": "A value that isn't an ARN",
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Resource, refused `bogus`.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Resource, refused `bogus`.",
                 "tests": ["T1"]
               }
             }
@@ -179,12 +129,12 @@
           },
           "claims": {
             "pattern": {
-              "statement": "Resource matches `^arn:aws(-[a-z]+)*:cloudfront::[0-9]{12}:`.",
+              "statement": "Resource matches `^arn:aws(-[a-z]+)*:cloudfront::[0-9]{12}:`. The tests observed this on a key value store.",
               "provider": ["S9"],
               "tests": ["T1"]
             },
             "refused": {
-              "statement": "The resource `bogus` failed with this InvalidArgument error.",
+              "statement": "On a key value store, the resource `bogus` failed with this InvalidArgument error.",
               "tests": ["T1"]
             }
           }
@@ -209,6 +159,19 @@
         "nameSuffixNotFound": {
           "statement": "All three tag calls answered NoSuchResource when the ARN of an existing store ended in its name instead of its Id.",
           "tests": ["T2"]
+        },
+        "tagRefusedMissingStore": {
+          "statement": "TagResource, the only call of this blueprint that sets Resource, answered NoSuchResource for a key value store that didn't exist.",
+          "tests": ["T2"]
+        },
+        "documentedMissing": {
+          "statement": "TagResource can fail with NoSuchResource and status 404. The tests observed this on a key value store.",
+          "provider": ["S7", "S8"],
+          "tests": ["T2"]
+        },
+        "refusedMissingStore": {
+          "statement": "TagResource failed with this NoSuchResource error for an Id that no store had and for a store that had been deleted.",
+          "tests": ["T2"]
         }
       },
       "conflicts": [
@@ -221,7 +184,22 @@
           "reason": "The guide presents the ARN with the name as the one to work with, but the tag calls didn't find a store by it."
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "Deleting a key value store deletes its tags. A new store with the same name has another ARN and doesn't inherit them.",
+          "status": "verified",
+          "claims": {
+            "tagsGone": {
+              "statement": "After a store was deleted, all three tag calls with its ARN answered NoSuchResource.",
+              "tests": ["T2"]
+            },
+            "notInherited": {
+              "statement": "A new store with the name of a deleted store had another ARN and no tags.",
+              "tests": ["T3"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "Key",
@@ -237,16 +215,20 @@
             "message": "1 validation error detected: Value null at 'tags.items.{n}.member.key' failed to satisfy constraint: Member must not be null",
             "claims": {
               "omitted": {
-                "statement": "TagResource with a tag without Key failed with this MalformedXML error.",
+                "statement": "On a key value store, TagResource with a tag without Key failed with this MalformedXML error.",
                 "tests": ["T5"]
               }
             }
           },
           "claims": {
             "required": {
-              "statement": "A tag requires Key.",
+              "statement": "A tag requires Key. The tests observed this on a key value store.",
               "provider": ["S12", "S13"],
               "tests": ["T5"]
+            },
+            "modelOfTag": {
+              "statement": "The API model marks Key as a required member of Tag, which TagResource uses.",
+              "provider": ["S58"]
             }
           }
         }
@@ -257,7 +239,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Key, refused keys that contained `!`, a line break, a combining accent or an emoji.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Key, refused keys that contained `!`, a line break, a combining accent or an emoji.",
                 "tests": ["T5"]
               }
             }
@@ -269,12 +251,12 @@
           },
           "claims": {
             "pattern": {
-              "statement": "A tag key matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`, which allows letters, numbers and separators of any script.",
+              "statement": "A tag key matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`, which allows letters, numbers and separators of any script. The tests observed this on a key value store.",
               "provider": ["S14", "S15"],
               "tests": ["T5", "T6"]
             },
             "refused": {
-              "statement": "Keys that contained `!`, a line break, a combining accent or an emoji failed with this error.",
+              "statement": "On a key value store, keys that contained `!`, a line break, a combining accent or an emoji failed with this error.",
               "tests": ["T5"]
             }
           }
@@ -284,7 +266,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Key, refused an empty key.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Key, refused an empty key.",
                 "tests": ["T5"]
               }
             }
@@ -296,12 +278,12 @@
           },
           "claims": {
             "length": {
-              "statement": "A tag key has at least 1 character.",
+              "statement": "A tag key has at least 1 character. The tests observed this on a key value store.",
               "provider": ["S16", "S17"],
               "tests": ["T5"]
             },
             "refused": {
-              "statement": "An empty key failed with this error.",
+              "statement": "On a key value store, an empty key failed with this error.",
               "tests": ["T5"]
             }
           }
@@ -311,7 +293,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Key, refused a key of 129 ASCII letters.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Key, refused a key of 129 ASCII letters.",
                 "tests": ["T5"]
               }
             }
@@ -323,12 +305,12 @@
           },
           "claims": {
             "length": {
-              "statement": "A tag key has at most 128 characters.",
+              "statement": "A tag key has at most 128 characters. The tests observed this on a key value store.",
               "provider": ["S16", "S17"],
               "tests": ["T5", "T6"]
             },
             "refused": {
-              "statement": "A key of 129 ASCII letters failed with this error.",
+              "statement": "On a key value store, a key of 129 ASCII letters failed with this error.",
               "tests": ["T5"]
             }
           }
@@ -338,7 +320,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Key, refused a key of 65 letters with two UTF-16 code units each.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Key, refused a key of 65 letters with two UTF-16 code units each.",
                 "tests": ["T5"]
               }
             }
@@ -354,7 +336,7 @@
               "provider": ["S18"]
             },
             "refused": {
-              "statement": "A key of 65 letters, each with two UTF-16 code units, failed with this error.",
+              "statement": "On a key value store, a key of 65 letters, each with two UTF-16 code units, failed with this error.",
               "tests": ["T5"]
             }
           },
@@ -370,7 +352,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Key, refused the key `aws:x`.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Key, refused the key `aws:x`.",
                 "tests": ["T5"]
               }
             }
@@ -382,13 +364,17 @@
           },
           "claims": {
             "reserved": {
-              "statement": "Tag keys can't start with `aws:`, which is reserved for AWS.",
+              "statement": "Tag keys can't start with `aws:`, which is reserved for AWS. The tests observed this on a key value store.",
               "provider": ["S18"],
               "tests": ["T5"]
             },
             "refused": {
-              "statement": "The key `aws:x` failed with this error.",
+              "statement": "On a key value store, the key `aws:x` failed with this error.",
               "tests": ["T5"]
+            },
+            "distributionRefused": {
+              "statement": "On a distribution, TagResource refused a key starting with `aws:` too.",
+              "tests": ["T18"]
             }
           }
         },
@@ -397,7 +383,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Key, refused the key `AWS:x`.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Key, refused the key `AWS:x`.",
                 "tests": ["T5"]
               }
             }
@@ -405,7 +391,7 @@
           "error": {
             "code": "InvalidTagging",
             "kind": "invalid input",
-            "message": "Invalid System Tag: {Key} must be prefixed with \"aws:\" in lowercase."
+            "message": "Invalid System Tag: {key} must be prefixed with \"aws:\" in lowercase."
           },
           "claims": {
             "reserved": {
@@ -413,8 +399,12 @@
               "provider": ["S18"]
             },
             "refused": {
-              "statement": "The key `AWS:x` failed with this error.",
+              "statement": "On a key value store, the key `AWS:x` failed with this error.",
               "tests": ["T5"]
+            },
+            "distributionRefused": {
+              "statement": "On a distribution, TagResource refused a key starting with `AWS:` too.",
+              "tests": ["T18"]
             }
           }
         },
@@ -424,16 +414,20 @@
           "error": {
             "code": "InvalidTagging",
             "kind": "invalid input",
-            "message": "Duplicate tag key: '{Key}'."
+            "message": "Duplicate tag key: '{key}'."
           },
           "claims": {
             "tagRefused": {
-              "statement": "TagResource refused a request with the same key twice, with different values and with the same value.",
+              "statement": "On a key value store, TagResource refused a request with the same key twice, with different values and with the same value.",
               "tests": ["T5"]
             },
             "untagRefused": {
-              "statement": "UntagResource refused a request with the same key twice.",
+              "statement": "On a key value store, UntagResource refused a request with the same key twice.",
               "tests": ["T1"]
+            },
+            "distributionRefused": {
+              "statement": "On a distribution, TagResource refused a key sent twice with InvalidTagging.",
+              "tests": ["T18"]
             }
           }
         }
@@ -443,17 +437,17 @@
       "returnedBy": ["ListTagsForResource"],
       "claims": {
         "length": {
-          "statement": "A tag key has 1 to 128 characters.",
+          "statement": "A tag key has 1 to 128 characters. The tests observed this on a key value store.",
           "provider": ["S16", "S17"],
           "tests": ["T5", "T6"]
         },
         "pattern": {
-          "statement": "A tag key matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`, which allows letters, numbers and separators of any script.",
+          "statement": "A tag key matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`, which allows letters, numbers and separators of any script. The tests observed this on a key value store.",
           "provider": ["S14", "S15"],
           "tests": ["T5", "T6"]
         },
         "caseDocumented": {
-          "statement": "Tag keys are case-sensitive.",
+          "statement": "Tag keys are case-sensitive. The tests observed this on a key value store.",
           "provider": ["S18"],
           "tests": ["T7", "T8"]
         },
@@ -501,7 +495,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Value, refused the value `1!`.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Value, refused the value `1!`.",
                 "tests": ["T5"]
               }
             }
@@ -513,12 +507,12 @@
           },
           "claims": {
             "pattern": {
-              "statement": "A tag value matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`, which allows letters, numbers and separators of any script.",
+              "statement": "A tag value matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`, which allows letters, numbers and separators of any script. The tests observed this on a key value store.",
               "provider": ["S22", "S23"],
               "tests": ["T5", "T6"]
             },
             "refused": {
-              "statement": "The value `1!` failed with this error.",
+              "statement": "On a key value store, the value `1!` failed with this error.",
               "tests": ["T5"]
             }
           }
@@ -528,7 +522,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Value, refused a value of 257 ASCII letters.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Value, refused a value of 257 ASCII letters.",
                 "tests": ["T5"]
               }
             }
@@ -540,12 +534,12 @@
           },
           "claims": {
             "length": {
-              "statement": "A tag value has at most 256 characters.",
+              "statement": "A tag value has at most 256 characters. The tests observed this on a key value store.",
               "provider": ["S24", "S25"],
               "tests": ["T5", "T6"]
             },
             "refused": {
-              "statement": "A value of 257 ASCII letters failed with this error.",
+              "statement": "On a key value store, a value of 257 ASCII letters failed with this error.",
               "tests": ["T5"]
             }
           }
@@ -555,7 +549,7 @@
           "everySetter": {
             "claims": {
               "tagRefused": {
-                "statement": "TagResource, the only call of this blueprint that sets Value, refused a value of 129 letters with two UTF-16 code units each.",
+                "statement": "On a key value store, TagResource, the only call of this blueprint that sets Value, refused a value of 129 letters with two UTF-16 code units each.",
                 "tests": ["T5"]
               }
             }
@@ -571,7 +565,7 @@
               "provider": ["S18"]
             },
             "refused": {
-              "statement": "A value of 129 letters, each with two UTF-16 code units, failed with this error.",
+              "statement": "On a key value store, a value of 129 letters, each with two UTF-16 code units, failed with this error.",
               "tests": ["T5"]
             }
           },
@@ -591,12 +585,12 @@
         "omit": true,
         "claims": {
           "valueOptional": {
-            "statement": "Value is optional in a tag.",
+            "statement": "Value is optional in a tag. The tests observed this on a key value store.",
             "provider": ["S26", "S20"],
             "tests": ["T7"]
           },
           "emptied": {
-            "statement": "After TagResource sent an existing key without a value, ListTagsForResource returned an empty string as its value.",
+            "statement": "On a key value store, after TagResource sent an existing key without a value, ListTagsForResource returned an empty string as its value.",
             "tests": ["T7"]
           }
         }
@@ -605,7 +599,7 @@
         "value": "\"\"",
         "claims": {
           "valueOptional": {
-            "statement": "Value is optional in a tag.",
+            "statement": "Value is optional in a tag. The tests observed this on a key value store.",
             "provider": ["S26", "S20"],
             "tests": ["T7"]
           },
@@ -615,17 +609,21 @@
           },
           "emptyAfterTagResource": {
             "statement": "ListTagsForResource returns an empty string for a new key that TagResource added without a value. The test read this only for a key that already existed."
+          },
+          "distributionDefault": {
+            "statement": "On a distribution, a tag sent without a Value was accepted, and it read back with an empty Value.",
+            "tests": ["T15"]
           }
         }
       },
       "claims": {
         "length": {
-          "statement": "A tag value has 0 to 256 characters.",
+          "statement": "A tag value has 0 to 256 characters. The tests observed this on a key value store.",
           "provider": ["S24", "S25"],
           "tests": ["T5", "T6"]
         },
         "pattern": {
-          "statement": "A tag value matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`, which allows letters, numbers and separators of any script.",
+          "statement": "A tag value matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`, which allows letters, numbers and separators of any script. The tests observed this on a key value store.",
           "provider": ["S22", "S23"],
           "tests": ["T5", "T6"]
         },
@@ -665,7 +663,54 @@
       "sends": [
         {
           "path": "Resource",
-          "field": "Resource"
+          "field": "Resource",
+          "template": [
+            {
+              "value": "arn:aws:cloudfront::{account}:distribution/{Id}",
+              "builderFunction": "distributionArn",
+              "blueprintId": "aws/cloudfront/distribution"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:function/{Name}",
+              "blueprintId": "aws/cloudfront/function",
+              "builderFunction": "functionArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:key-value-store/{Id}",
+              "blueprintId": "aws/cloudfront/key-value-store",
+              "builderFunction": "keyValueStoreArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:connection-function/{Id}",
+              "blueprintId": "aws/cloudfront/connection-function",
+              "builderFunction": "connectionFunctionArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:trust-store/{Id}",
+              "blueprintId": "aws/cloudfront/trust-store",
+              "builderFunction": "trustStoreArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:connection-group/{Id}",
+              "blueprintId": "aws/cloudfront/connection-group",
+              "builderFunction": "connectionGroupArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:distribution-tenant/{Id}",
+              "blueprintId": "aws/cloudfront/distribution-tenant",
+              "builderFunction": "distributionTenantArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:vpcorigin/{Id}",
+              "blueprintId": "aws/cloudfront/vpc-origin",
+              "builderFunction": "vpcOriginArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:anycast-ip-list/{Id}",
+              "blueprintId": "aws/cloudfront/anycast-ip-list",
+              "builderFunction": "anycastIpListArn"
+            }
+          ]
         }
       ],
       "returns": [
@@ -681,18 +726,25 @@
       "notFound": {
         "error": {
           "code": "NoSuchResource",
-          "kind": "not found",
-          "message": "The specified resource doesn't exist. Update your request and try again."
+          "kind": "not found"
         },
         "claims": {
           "documentedError": {
-            "statement": "ListTagsForResource can fail with NoSuchResource and status 404.",
+            "statement": "ListTagsForResource can fail with NoSuchResource and status 404. The tests observed this on a key value store.",
             "provider": ["S7", "S28"],
             "tests": ["T2"]
           },
           "refused": {
             "statement": "ListTagsForResource answered NoSuchResource for an Id that no store had and for a store that had been deleted.",
             "tests": ["T2"]
+          },
+          "distributionInvalid": {
+            "statement": "ListTagsForResource with a Resource that isn't the ARN of one of the account's distributions was refused.",
+            "tests": ["T12"]
+          },
+          "distributionDeleted": {
+            "statement": "ListTagsForResource with the ARN of a deleted distribution failed with NoSuchResource.",
+            "tests": ["T13"]
           }
         }
       },
@@ -703,12 +755,12 @@
           "provider": ["S29", "S30"]
         },
         "response": {
-          "statement": "ListTagsForResource returns Tags, whose Items each have a Key and an optional Value.",
+          "statement": "ListTagsForResource returns Tags, whose Items each have a Key and an optional Value. The tests observed this on a key value store.",
           "provider": ["S31"],
           "tests": ["T7"]
         },
         "action": {
-          "statement": "ListTagsForResource is authorized by the IAM action cloudfront:ListTagsForResource.",
+          "statement": "ListTagsForResource is authorized by the IAM action cloudfront:ListTagsForResource. The tests observed this on a key value store.",
           "provider": ["S32"],
           "tests": ["T9"]
         },
@@ -721,8 +773,12 @@
           "tests": ["T9"]
         },
         "idAllowed": {
-          "statement": "ListTagsForResource was allowed for a role whose policy named the action and the ARN with the Id.",
+          "statement": "On a key value store, ListTagsForResource was allowed for a role whose policy named the action and the ARN with the Id.",
           "tests": ["T9"]
+        },
+        "distributionDocumented": {
+          "statement": "List tags for a CloudFront resource.",
+          "provider": ["S57"]
         }
       },
       "notes": [
@@ -731,17 +787,21 @@
           "status": "verified",
           "claims": {
             "documentedList": {
-              "statement": "ListTagsForResource lists the tags of a resource. Tags has zero or more tags.",
+              "statement": "ListTagsForResource lists the tags of a resource. Tags has zero or more tags. The tests observed this on a key value store.",
               "provider": ["S34", "S35"],
               "tests": ["T8", "T10"]
             },
             "fiftyReturned": {
-              "statement": "ListTagsForResource returned 50 tags in one answer.",
+              "statement": "On a key value store, ListTagsForResource returned 50 tags in one answer.",
               "tests": ["T10"]
             },
             "emptyReturned": {
               "statement": "ListTagsForResource returned an empty list for a store whose tags had all been removed.",
               "tests": ["T8"]
+            },
+            "emptyOnDistribution": {
+              "statement": "ListTagsForResource answered an empty Items list for a distribution created without tags or with an empty list.",
+              "tests": ["T20"]
             }
           }
         }
@@ -752,7 +812,54 @@
       "sends": [
         {
           "path": "Resource",
-          "field": "Resource"
+          "field": "Resource",
+          "template": [
+            {
+              "value": "arn:aws:cloudfront::{account}:distribution/{Id}",
+              "builderFunction": "distributionArn",
+              "blueprintId": "aws/cloudfront/distribution"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:function/{Name}",
+              "blueprintId": "aws/cloudfront/function",
+              "builderFunction": "functionArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:key-value-store/{Id}",
+              "blueprintId": "aws/cloudfront/key-value-store",
+              "builderFunction": "keyValueStoreArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:connection-function/{Id}",
+              "blueprintId": "aws/cloudfront/connection-function",
+              "builderFunction": "connectionFunctionArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:trust-store/{Id}",
+              "blueprintId": "aws/cloudfront/trust-store",
+              "builderFunction": "trustStoreArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:connection-group/{Id}",
+              "blueprintId": "aws/cloudfront/connection-group",
+              "builderFunction": "connectionGroupArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:distribution-tenant/{Id}",
+              "blueprintId": "aws/cloudfront/distribution-tenant",
+              "builderFunction": "distributionTenantArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:vpcorigin/{Id}",
+              "blueprintId": "aws/cloudfront/vpc-origin",
+              "builderFunction": "vpcOriginArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:anycast-ip-list/{Id}",
+              "blueprintId": "aws/cloudfront/anycast-ip-list",
+              "builderFunction": "anycastIpListArn"
+            }
+          ]
         },
         {
           "path": "Tags",
@@ -777,30 +884,37 @@
       "notFound": {
         "error": {
           "code": "NoSuchResource",
-          "kind": "not found",
-          "message": "The specified resource doesn't exist. Update your request and try again."
+          "kind": "not found"
         },
         "claims": {
           "documentedError": {
-            "statement": "TagResource can fail with NoSuchResource and status 404.",
+            "statement": "TagResource can fail with NoSuchResource and status 404. The tests observed this on a key value store.",
             "provider": ["S7", "S8"],
             "tests": ["T2"]
           },
           "refused": {
             "statement": "TagResource answered NoSuchResource for an Id that no store had and for a store that had been deleted.",
             "tests": ["T2"]
+          },
+          "distributionInvalid": {
+            "statement": "TagResource with a Resource that isn't the ARN of one of the account's distributions was refused.",
+            "tests": ["T12"]
+          },
+          "distributionDeleted": {
+            "statement": "TagResource with the ARN of a deleted distribution failed with NoSuchResource.",
+            "tests": ["T13"]
           }
         }
       },
       "permission": "cloudfront:TagResource. A policy can limit the keys with the condition key aws:TagKeys.",
       "claims": {
         "request": {
-          "statement": "TagResource takes Resource and Tags. Both are required.",
+          "statement": "TagResource takes Resource and Tags. Both are required. The tests observed this on a key value store.",
           "provider": ["S36"],
           "tests": ["T1"]
         },
         "noTagsRefused": {
-          "statement": "TagResource without Tags failed with MalformedXML.",
+          "statement": "On a key value store, TagResource without Tags failed with MalformedXML.",
           "tests": ["T1"]
         },
         "observed": {
@@ -812,12 +926,12 @@
           "tests": ["T7"]
         },
         "action": {
-          "statement": "TagResource is authorized by the IAM action cloudfront:TagResource.",
+          "statement": "TagResource is authorized by the IAM action cloudfront:TagResource. The tests observed this on a key value store.",
           "provider": ["S37"],
           "tests": ["T9"]
         },
         "conditionKey": {
-          "statement": "cloudfront:TagResource supports the condition key `aws:TagKeys`.",
+          "statement": "cloudfront:TagResource supports the condition key `aws:TagKeys`. The tests observed this on a key value store.",
           "provider": ["S38"],
           "tests": ["T9"]
         },
@@ -830,8 +944,16 @@
           "tests": ["T9"]
         },
         "idAllowed": {
-          "statement": "TagResource was allowed for the key `ok` and refused for the key `other`, for a role whose policy named the ARN with the Id and limited `aws:TagKeys` to `ok`.",
+          "statement": "On a key value store, TagResource was allowed for the key `ok` and refused for the key `other`, for a role whose policy named the ARN with the Id and limited `aws:TagKeys` to `ok`.",
           "tests": ["T9"]
+        },
+        "distributionDocumented": {
+          "statement": "Add tags to a CloudFront resource.",
+          "provider": ["S55"]
+        },
+        "tagsRequiredInModel": {
+          "statement": "The API model marks Tags as a required member of TagResourceRequest, which TagResource uses.",
+          "provider": ["S59"]
         }
       },
       "notes": [
@@ -840,22 +962,38 @@
           "status": "verified",
           "claims": {
             "adds": {
-              "statement": "TagResource adds tags to a resource.",
+              "statement": "TagResource adds tags to a resource. The tests observed this on a key value store.",
               "provider": ["S39", "S40"],
               "tests": ["T7"]
             },
             "zeroOrMore": {
-              "statement": "Tags has zero or more tags, and Items is optional.",
+              "statement": "Tags has zero or more tags, and Items is optional. The tests observed this on a key value store.",
               "provider": ["S41"],
               "tests": ["T7"]
             },
             "othersKept": {
-              "statement": "After TagResource changed one key and added another, a tag that the request left out was unchanged.",
+              "statement": "On a key value store, after TagResource changed one key and added another, a tag that the request left out was unchanged.",
               "tests": ["T7"]
             },
             "emptyAccepted": {
-              "statement": "TagResource with an empty list of Items, and without Items, succeeded and changed no tags.",
+              "statement": "On a key value store, TagResource with an empty list of Items, and without Items, succeeded and changed no tags.",
               "tests": ["T7"]
+            },
+            "replacedOnDistribution": {
+              "statement": "On a distribution, TagResource added new keys and replaced the values of the keys it was given.",
+              "tests": ["T14"]
+            },
+            "caseOnDistribution": {
+              "statement": "On a distribution, keys that differ only in case were accepted as separate tags.",
+              "tests": ["T15"]
+            },
+            "acceptedOnDistribution": {
+              "statement": "On a distribution, TagResource accepted a 128 character key, a 256 character value, an empty or missing value, the allowed special characters, non-ASCII letters, keys differing only in case and an empty Tags list.",
+              "tests": ["T15"]
+            },
+            "keptOnDistribution": {
+              "statement": "On a distribution, TagResource kept the keys that the request didn't name.",
+              "tests": ["T14"]
             }
           }
         },
@@ -874,7 +1012,7 @@
           "status": "verified",
           "claims": {
             "concurrentApplied": {
-              "statement": "Four concurrent TagResource calls with different keys all took effect.",
+              "statement": "On a key value store, four concurrent TagResource calls with different keys all took effect.",
               "tests": ["T11"]
             },
             "noEtagMember": {
@@ -884,6 +1022,20 @@
             "etagKept": {
               "statement": "The store's ETag stayed the same after several TagResource calls.",
               "tests": ["T7"]
+            },
+            "unchangedDistribution": {
+              "statement": "TagResource and UntagResource didn't change a deployed distribution's ETag, Status or LastModifiedTime.",
+              "tests": ["T19"]
+            }
+          }
+        },
+        {
+          "behaviour": "CloudFront checks tag validity before resource existence. A reserved key on a missing distribution gave InvalidTagging.",
+          "status": "verified",
+          "claims": {
+            "order": {
+              "statement": "TagResource with a reserved key on a missing distribution failed with InvalidTagging, so the tags are checked before the resource.",
+              "tests": ["T12"]
             }
           }
         }
@@ -894,7 +1046,54 @@
       "sends": [
         {
           "path": "Resource",
-          "field": "Resource"
+          "field": "Resource",
+          "template": [
+            {
+              "value": "arn:aws:cloudfront::{account}:distribution/{Id}",
+              "builderFunction": "distributionArn",
+              "blueprintId": "aws/cloudfront/distribution"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:function/{Name}",
+              "blueprintId": "aws/cloudfront/function",
+              "builderFunction": "functionArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:key-value-store/{Id}",
+              "blueprintId": "aws/cloudfront/key-value-store",
+              "builderFunction": "keyValueStoreArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:connection-function/{Id}",
+              "blueprintId": "aws/cloudfront/connection-function",
+              "builderFunction": "connectionFunctionArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:trust-store/{Id}",
+              "blueprintId": "aws/cloudfront/trust-store",
+              "builderFunction": "trustStoreArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:connection-group/{Id}",
+              "blueprintId": "aws/cloudfront/connection-group",
+              "builderFunction": "connectionGroupArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:distribution-tenant/{Id}",
+              "blueprintId": "aws/cloudfront/distribution-tenant",
+              "builderFunction": "distributionTenantArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:vpcorigin/{Id}",
+              "blueprintId": "aws/cloudfront/vpc-origin",
+              "builderFunction": "vpcOriginArn"
+            },
+            {
+              "value": "arn:aws:cloudfront::{account}:anycast-ip-list/{Id}",
+              "blueprintId": "aws/cloudfront/anycast-ip-list",
+              "builderFunction": "anycastIpListArn"
+            }
+          ]
         },
         {
           "path": "TagKeys",
@@ -917,32 +1116,40 @@
           "absentKeySucceeds": {
             "statement": "UntagResource with a key that the store had and keys that it didn't have removed the first and succeeded. It also succeeded with only an absent key.",
             "tests": ["T8"]
+          },
+          "distributionInvalid": {
+            "statement": "UntagResource with a Resource that isn't the ARN of one of the account's distributions was refused.",
+            "tests": ["T12"]
+          },
+          "distributionDeleted": {
+            "statement": "UntagResource with the ARN of a deleted distribution failed with NoSuchResource.",
+            "tests": ["T13"]
           }
         }
       },
       "permission": "cloudfront:UntagResource. A policy can limit the keys with the condition key aws:TagKeys.",
       "claims": {
         "request": {
-          "statement": "UntagResource takes Resource and TagKeys. Both are required.",
+          "statement": "UntagResource takes Resource and TagKeys. Both are required. The tests observed this on a key value store.",
           "provider": ["S42", "S43"],
           "tests": ["T1"]
         },
         "noKeysRefused": {
-          "statement": "UntagResource without TagKeys failed with MalformedXML.",
+          "statement": "On a key value store, UntagResource without TagKeys failed with MalformedXML.",
           "tests": ["T1"]
         },
         "removesNamedKeys": {
-          "statement": "UntagResource removes the tags whose keys are in TagKeys.",
+          "statement": "UntagResource removes the tags whose keys are in TagKeys. The tests observed this on a key value store.",
           "provider": ["S44"],
           "tests": ["T8"]
         },
         "action": {
-          "statement": "UntagResource is authorized by the IAM action cloudfront:UntagResource.",
+          "statement": "UntagResource is authorized by the IAM action cloudfront:UntagResource. The tests observed this on a key value store.",
           "provider": ["S45"],
           "tests": ["T9"]
         },
         "conditionKey": {
-          "statement": "cloudfront:UntagResource supports the condition key `aws:TagKeys`.",
+          "statement": "cloudfront:UntagResource supports the condition key `aws:TagKeys`. The tests observed this on a key value store.",
           "provider": ["S46"],
           "tests": ["T9"]
         },
@@ -955,8 +1162,12 @@
           "tests": ["T9"]
         },
         "idAllowed": {
-          "statement": "UntagResource was allowed for the key `ok` and refused for the key `other`, for a role whose policy named the ARN with the Id and limited `aws:TagKeys` to `ok`.",
+          "statement": "On a key value store, UntagResource was allowed for the key `ok` and refused for the key `other`, for a role whose policy named the ARN with the Id and limited `aws:TagKeys` to `ok`.",
           "tests": ["T9"]
+        },
+        "distributionDocumented": {
+          "statement": "Remove tags from a CloudFront resource.",
+          "provider": ["S56"]
         }
       },
       "notes": [
@@ -969,13 +1180,35 @@
               "tests": ["T8"]
             },
             "documentedError": {
-              "statement": "UntagResource can fail with NoSuchResource and status 404.",
+              "statement": "UntagResource can fail with NoSuchResource and status 404. The tests observed this on a key value store.",
               "provider": ["S7", "S47"],
               "tests": ["T2"]
             },
             "absentStoreRefused": {
               "statement": "UntagResource answered NoSuchResource for an Id that no store had and for a store that had been deleted.",
               "tests": ["T2"]
+            },
+            "onlyNamedOnDistribution": {
+              "statement": "On a distribution, UntagResource removed only the keys that it was given.",
+              "tests": ["T16"]
+            }
+          }
+        },
+        {
+          "behaviour": "Removing a missing key or passing an empty key list succeeds. An empty key or a 129-character key gives MalformedXML.",
+          "status": "verified",
+          "claims": {
+            "missing": {
+              "statement": "UntagResource succeeded for a key that the distribution didn't have.",
+              "tests": ["T16"]
+            },
+            "invalid": {
+              "statement": "On a distribution, UntagResource with an empty key or a 129-character key failed with MalformedXML.",
+              "tests": ["T17"]
+            },
+            "none": {
+              "statement": "On a distribution, UntagResource with an empty list of keys succeeded and changed nothing.",
+              "tests": ["T16"]
             }
           }
         }
@@ -1003,7 +1236,7 @@
             "tests": ["T7"]
           },
           "differentChanged": {
-            "statement": "TagResource with an existing key and another value replaced the value.",
+            "statement": "On a key value store, TagResource with an existing key and another value replaced the value.",
             "tests": ["T7"]
           }
         }
@@ -1012,14 +1245,14 @@
         "seconds": 0,
         "claims": {
           "readAtOnce": {
-            "statement": "ListTagsForResource returned added tags right after TagResource.",
+            "statement": "On a key value store, ListTagsForResource returned added tags right after TagResource.",
             "tests": ["T7"]
           }
         }
       },
       "notes": [
         {
-          "behaviour": "ListTagsForResource includes tags supplied to CreateKeyValueStore.",
+          "behaviour": "ListTagsForResource includes tags supplied to CreateKeyValueStore and CreateDistributionWithTags.",
           "status": "verified",
           "claims": {
             "inputDocumented": {
@@ -1030,6 +1263,10 @@
             "listed": {
               "statement": "ListTagsForResource returned the tags that were sent to CreateKeyValueStore.",
               "tests": ["T7"]
+            },
+            "listedOnDistribution": {
+              "statement": "ListTagsForResource returned the tags that CreateDistributionWithTags set, right after the call.",
+              "tests": ["T21"]
             }
           }
         }
@@ -1055,7 +1292,7 @@
         "seconds": 0,
         "claims": {
           "readAtOnce": {
-            "statement": "ListTagsForResource returned the changed values right after TagResource.",
+            "statement": "On a key value store, ListTagsForResource returned the changed values right after TagResource.",
             "tests": ["T7"]
           }
         }
@@ -1073,7 +1310,7 @@
         "seconds": 0,
         "claims": {
           "goneAtOnce": {
-            "statement": "ListTagsForResource no longer returned the removed tags right after UntagResource.",
+            "statement": "On a key value store, ListTagsForResource no longer returned the removed tags right after UntagResource.",
             "tests": ["T8"]
           }
         }
@@ -1084,7 +1321,7 @@
           "status": "verified",
           "claims": {
             "addedAgain": {
-              "statement": "TagResource added a key again right after UntagResource had removed it, and ListTagsForResource returned the new value.",
+              "statement": "On a key value store, TagResource added a key again right after UntagResource had removed it, and ListTagsForResource returned the new value.",
               "tests": ["T8"]
             }
           }
@@ -1109,7 +1346,7 @@
       "everyCall": {
         "claims": {
           "modelledForAll": {
-            "statement": "Each of the three tag calls can fail with AccessDenied and status 403.",
+            "statement": "Each of the three tag calls can fail with AccessDenied and status 403. The tests observed this on a key value store.",
             "provider": ["S49", "S50"],
             "tests": ["T9"]
           }
@@ -1117,12 +1354,12 @@
       },
       "claims": {
         "modelled": {
-          "statement": "Each of the three tag calls can fail with AccessDenied and status 403.",
+          "statement": "Each of the three tag calls can fail with AccessDenied and status 403. The tests observed this on a key value store.",
           "provider": ["S49", "S50"],
           "tests": ["T9"]
         },
         "grantDidNotMatch": {
-          "statement": "The tag calls failed with AccessDenied and status 403 when the policy named another ARN. TagResource and UntagResource also failed when the policy didn't allow the tag key.",
+          "statement": "On a key value store, the tag calls failed with AccessDenied and status 403 when the policy named another ARN. TagResource and UntagResource also failed when the policy didn't allow the tag key.",
           "tests": ["T9"]
         }
       }
@@ -1131,11 +1368,10 @@
       "code": "NoSuchResource",
       "kind": "not found",
       "status": 404,
-      "message": "The specified resource doesn't exist. Update your request and try again.",
       "everyCall": {
         "claims": {
           "modelledForAll": {
-            "statement": "Each of the three tag calls can fail with NoSuchResource and status 404.",
+            "statement": "Each of the three tag calls can fail with NoSuchResource and status 404. The tests observed this on a key value store.",
             "provider": ["S7", "S50"],
             "tests": ["T2"]
           }
@@ -1143,12 +1379,12 @@
       },
       "claims": {
         "modelled": {
-          "statement": "Each of the three tag calls can fail with NoSuchResource and status 404.",
+          "statement": "Each of the three tag calls can fail with NoSuchResource and status 404. The tests observed this on a key value store.",
           "provider": ["S7", "S50"],
           "tests": ["T2"]
         },
         "observed": {
-          "statement": "The tag calls failed with NoSuchResource, status 404 and this message for an absent store, a deleted store and an ARN that ended in the store's name.",
+          "statement": "The tag calls failed with NoSuchResource, status 404 and the message `The specified resource doesn't exist. Update your request and try again.` for an absent key value store, a deleted one and an ARN that ended in the store's name.",
           "tests": ["T2"]
         }
       }
@@ -1160,7 +1396,7 @@
       "everyCall": {
         "claims": {
           "modelledForAll": {
-            "statement": "Each of the three tag calls can fail with InvalidArgument and status 400.",
+            "statement": "Each of the three tag calls can fail with InvalidArgument and status 400. The tests observed this on a key value store.",
             "provider": ["S51", "S50"],
             "tests": ["T1"]
           }
@@ -1168,12 +1404,12 @@
       },
       "claims": {
         "modelled": {
-          "statement": "Each of the three tag calls can fail with InvalidArgument and status 400.",
+          "statement": "Each of the three tag calls can fail with InvalidArgument and status 400. The tests observed this on a key value store.",
           "provider": ["S51", "S50"],
           "tests": ["T1"]
         },
         "observed": {
-          "statement": "The tag calls failed with InvalidArgument and status 400 when Resource was missing or was `bogus`.",
+          "statement": "On a key value store, the tag calls failed with InvalidArgument and status 400 when Resource was missing or was `bogus`.",
           "tests": ["T1"]
         }
       }
@@ -1196,7 +1432,7 @@
           "provider": ["S53"]
         },
         "modelled": {
-          "statement": "TagResource and UntagResource can fail with InvalidTagging and status 400.",
+          "statement": "TagResource and UntagResource can fail with InvalidTagging and status 400. The tests observed this on a key value store.",
           "provider": ["S52", "S50"],
           "tests": ["T5", "T1"]
         },
@@ -1205,12 +1441,24 @@
           "provider": ["S52", "S50"]
         },
         "onTagResource": {
-          "statement": "TagResource failed with InvalidTagging and status 400 for a repeated key, for keys that start with `aws:` or `AWS:`, and for keys and values with too many UTF-16 code units.",
+          "statement": "On a key value store, TagResource failed with InvalidTagging and status 400 for a repeated key, for keys that start with `aws:` or `AWS:`, and for keys and values with too many UTF-16 code units.",
           "tests": ["T5"]
         },
         "onUntagResource": {
-          "statement": "UntagResource failed with InvalidTagging and status 400 for a repeated key.",
+          "statement": "On a key value store, UntagResource failed with InvalidTagging and status 400 for a repeated key.",
           "tests": ["T1"]
+        },
+        "refusedOnDistribution": {
+          "statement": "On a distribution, TagResource refused keys and values that break the tag rules, and the tags stayed as they were.",
+          "tests": ["T18"]
+        },
+        "tooManyTags": {
+          "statement": "TagResource with 51 tags, and with one new tag for a store that had 50, failed with InvalidTagging, status 400 and this message.",
+          "tests": ["T10"]
+        },
+        "tooManyTagsOnDistribution": {
+          "statement": "On a distribution, TagResource refused a 51st tag with InvalidTagging.",
+          "tests": ["T22"]
         }
       },
       "callMayHaveApplied": {
@@ -1223,26 +1471,8 @@
           "noneRemoved": {
             "statement": "After UntagResource refused a repeated key, the store still had the tag.",
             "tests": ["T1"]
-          }
-        }
-      }
-    },
-    {
-      "code": "InvalidTagging",
-      "kind": "quota",
-      "status": 400,
-      "message": "Too many tags.",
-      "calls": ["TagResource"],
-      "claims": {
-        "observed": {
-          "statement": "TagResource with 51 tags, and with one new tag for a store that had 50, failed with InvalidTagging, status 400 and this message.",
-          "tests": ["T10"]
-        }
-      },
-      "callMayHaveApplied": {
-        "value": false,
-        "claims": {
-          "noneAdded": {
+          },
+          "noneAddedOverLimit": {
             "statement": "After TagResource with 51 tags was refused, the store had no tags.",
             "tests": ["T10"]
           }
@@ -1261,12 +1491,16 @@
           "provider": ["S54"]
         },
         "onTagResource": {
-          "statement": "TagResource failed with MalformedXML and status 400 for keys and values outside the pattern or the length, and for a tag without a key.",
+          "statement": "On a key value store, TagResource failed with MalformedXML and status 400 for keys and values outside the pattern or the length, and for a tag without a key.",
           "tests": ["T5"]
         },
         "onMissingMembers": {
-          "statement": "TagResource without Tags, UntagResource without TagKeys and UntagResource with an empty key failed with MalformedXML and status 400.",
+          "statement": "On a key value store, TagResource without Tags, UntagResource without TagKeys and UntagResource with an empty key failed with MalformedXML and status 400.",
           "tests": ["T1"]
+        },
+        "onDistribution": {
+          "statement": "On a distribution, TagResource and UntagResource returned MalformedXML for tags and keys that break the model's constraints.",
+          "tests": ["T18", "T17"]
         }
       },
       "callMayHaveApplied": {
@@ -1282,34 +1516,70 @@
           }
         }
       }
+    },
+    {
+      "code": "InvalidClientTokenId",
+      "status": 403,
+      "kind": "permission",
+      "calls": ["TagResource", "UntagResource"],
+      "missingFromApiModel": true,
+      "claims": {
+        "observed": {
+          "statement": "TagResource and UntagResource returned InvalidClientTokenId for a distribution's ARN under another account ID.",
+          "tests": ["T12"]
+        }
+      }
+    },
+    {
+      "code": "Throttling",
+      "kind": "retry",
+      "status": 400,
+      "message": "Rate exceeded",
+      "missingFromApiModel": true,
+      "notes": [
+        {
+          "behaviour": "CloudFront can return Throttling 400 `Rate exceeded` during concurrent requests. The SDK can retry a throttled request. The exact rate and which operations share a limit remain unverified.",
+          "status": "unverified",
+          "testBlockedBy": "would-exhaust-shared-rate-limit",
+          "testBlockReason": "A distribution cleanup encountered throttling while waiting for deployment. Forcing the same failure could interfere with other tests."
+        }
+      ]
     }
   ],
   "limits": [
     {
       "scope": "resource",
-      "measure": "tags per store",
+      "measure": "tags per resource",
       "max": "50",
       "error": {
         "code": "InvalidTagging",
-        "kind": "quota",
+        "kind": "invalid input",
         "message": "Too many tags."
       },
       "claims": {
         "enforced": {
           "statement": "A store accepted 50 tags. A tag that would have been the 51st was refused, and replacing the value of an existing tag was still allowed.",
           "tests": ["T10"]
+        },
+        "reportedForDistribution": {
+          "statement": "AWS Service Quotas reported 50 tags per distribution, not adjustable.",
+          "tests": ["T23"]
+        },
+        "refusedForDistribution": {
+          "statement": "TagResource and CreateDistributionWithTags refused a 51st tag with InvalidTagging.",
+          "tests": ["T22"]
         }
       }
     }
   ],
   "tests": {
     "T1": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+      "path": "tests/aws/cloudfront/tag/tags.test.ts",
       "name": "The tag calls refuse a request without tags, keys or a resource, and a repeated or empty key to remove",
       "verifiedAt": "2026-12-21"
     },
     "T2": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+      "path": "tests/aws/cloudfront/tag/tags.test.ts",
       "name": "The tag calls report an absent store, a deleted store and an ARN that ends in the store's name as NoSuchResource",
       "verifiedAt": "2026-12-21"
     },
@@ -1324,39 +1594,99 @@
       "verifiedAt": "2026-12-21"
     },
     "T5": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+      "path": "tests/aws/cloudfront/tag/tags.test.ts",
       "name": "Create and TagResource refuse the same invalid tags, and TagResource applies none of a request that has one",
       "verifiedAt": "2026-12-21"
     },
     "T6": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+      "path": "tests/aws/cloudfront/tag/tags.test.ts",
       "name": "Tags keep spaces and accented letters, with keys of up to 128 and values of up to 256 UTF-16 code units",
       "verifiedAt": "2026-12-21"
     },
     "T7": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+      "path": "tests/aws/cloudfront/tag/tags.test.ts",
       "name": "TagResource merges tags into those set on create, and replaces a value or empties it when the value is omitted",
       "verifiedAt": "2026-12-21"
     },
     "T8": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+      "path": "tests/aws/cloudfront/tag/tags.test.ts",
       "name": "UntagResource removes the named keys, ignores absent ones and lets a key be added again at once",
       "verifiedAt": "2026-12-21"
     },
     "T9": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/permissions.test.ts",
+      "path": "tests/aws/cloudfront/tag/permissions.test.ts",
       "name": "The tag calls need their own action on the store's ARN with the Id, and TagResource can be limited by tag key",
       "verifiedAt": "2026-12-21"
     },
     "T10": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+      "path": "tests/aws/cloudfront/tag/tags.test.ts",
       "name": "A store has at most 50 tags, and a slot is free as soon as a key is removed",
       "verifiedAt": "2026-12-21"
     },
     "T11": {
-      "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+      "path": "tests/aws/cloudfront/tag/tags.test.ts",
       "name": "Concurrent TagResource calls with different keys all take effect",
       "verifiedAt": "2026-12-21"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "the tagging calls' errors for a Resource that isn't the ARN of one of the account's distributions",
+      "verifiedAt": "2026-12-14"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "the tagging calls answer NoSuchResource for the ARN of a deleted distribution",
+      "verifiedAt": "2026-12-14"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "TagResource adds new keys, replaces the values of keys it is given and keeps the keys it isn't given",
+      "verifiedAt": "2026-12-14"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "TagResource accepts a 128 character key, a 256 character value, an empty or missing value, the allowed special characters, non-ASCII letters, keys differing only in case and an empty Tags list",
+      "verifiedAt": "2026-12-14"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "UntagResource removes only the keys it is given, and succeeds for a key that the distribution doesn't have",
+      "verifiedAt": "2026-12-14"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "UntagResource refuses an empty key or a 129 character key with MalformedXML",
+      "verifiedAt": "2026-12-14"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "TagResource refuses keys and values that break the tag rules, and leaves the tags as they were",
+      "verifiedAt": "2026-12-14"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "TagResource and UntagResource don't change a deployed distribution's ETag, Status or LastModifiedTime",
+      "verifiedAt": "2026-12-14"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "ListTagsForResource answers an empty Items list for a distribution created without tags or with an empty Tags list",
+      "verifiedAt": "2026-12-14"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "ListTagsForResource returns CreateDistributionWithTags's tags right after the call",
+      "verifiedAt": "2026-12-14"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/distribution/tags.slow.test.ts",
+      "name": "a distribution can have 50 tags: TagResource and CreateDistributionWithTags refuse a 51st with InvalidTagging",
+      "verifiedAt": "2026-12-14"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront/distribution/quotas.test.ts",
+      "name": "AWS Service Quotas reports the default distribution limits and which ones can increase",
+      "verifiedAt": "2026-12-14"
     }
   },
   "sources": [
@@ -1472,6 +1802,17 @@
       "basis": "specification",
       "locations": {
         "S48": "Request Body, Tags"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S55": "TagResource, documentation",
+        "S56": "UntagResource, documentation",
+        "S57": "ListTagsForResource, documentation",
+        "S58": "Tag, Key, required",
+        "S59": "TagResourceRequest, Tags, required"
       }
     }
   ]

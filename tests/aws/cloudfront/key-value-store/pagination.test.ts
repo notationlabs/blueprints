@@ -20,7 +20,7 @@ async function listAll(MaxItems?: number, Status?: string) {
     const { KeyValueStoreList } = await cloudfront.listKeyValueStores({
       Marker,
       MaxItems,
-      Status,
+      Status: Status as never,
     });
     pages.push(KeyValueStoreList!);
     Marker = KeyValueStoreList!.NextMarker;
@@ -97,7 +97,7 @@ test("ListKeyValueStores answers each store without its Comment", async () => {
 
 test("ListKeyValueStores with a Status that isn't a status is refused with InvalidArgument 400, and with MaxItems 0 with MalformedXML 400", async () => {
   const error = await failure(
-    cloudfront.listKeyValueStores({ Status: "DELETED" }),
+    cloudfront.listKeyValueStores({ Status: "DELETED" as never }),
   );
   expectError(error, AwsInvalidInputError, invalidArgument);
   expect(error.message).toBe(
