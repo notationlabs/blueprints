@@ -158,7 +158,7 @@ test("matchError narrows to the errors of the client's methods", () => {
   const r2 = new R2();
   const known = (error: unknown) => matchError(error, r2.deleteBucket);
   expectTypeOf<NonNullable<ReturnType<typeof known>>["code"]>().toEqualTypeOf<
-    "10006" | "10008" | "10000" | "9106" | "10040"
+    "10006" | "10008" | "10034" | "10000" | "9106" | "10040"
   >();
   const lock = (error: unknown) => matchError(error, r2.putBucketLock);
   const either = (error: unknown) =>

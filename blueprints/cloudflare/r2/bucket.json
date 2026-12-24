@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/r2/bucket",
-  "version": "2.11.1",
+  "version": "2.12.0",
   "provider": "Cloudflare",
   "service": "R2",
   "name": "Bucket",
@@ -904,6 +904,20 @@
                           "reason": "R2 stored an origin containing a path."
                         }
                       ]
+                    },
+                    {
+                      "behaviour": "A wildcard can match several subdomain levels, and it doesn't match the parent domain. `https://*.example.com` allows `https://a.b.example.com` but not `https://example.com`. List the parent domain separately.",
+                      "status": "verified",
+                      "claims": {
+                        "documented": {
+                          "statement": "A wildcard can span periods and does not match the parent domain.",
+                          "provider": ["S91"]
+                        },
+                        "observed": {
+                          "statement": "R2 returned `Access-Control-Allow-Origin` for one and two subdomain levels, and left it out for the parent domain and for another scheme.",
+                          "tests": ["T111"]
+                        }
+                      }
                     }
                   ]
                 },
@@ -2761,6 +2775,16 @@
               "provider": ["S17"]
             }
           }
+        },
+        {
+          "behaviour": "WAF rules and Cloudflare Access on a custom domain don't protect the r2.dev domain. While `enabled` is `true`, anyone can read the bucket's objects through r2.dev.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Cloudflare says to disable r2.dev when using WAF or Access, because the bucket otherwise stays public through r2.dev.",
+              "provider": ["S92"]
+            }
+          }
         }
       ],
       "fields": [
@@ -3127,6 +3151,16 @@
               "tests": ["T76"]
             }
           }
+        },
+        {
+          "behaviour": "Deleting an object from the R2 bucket doesn't delete it from the source. While Sippy is on, the next GET copies the object into the bucket again.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A GET retrieves a deleted object from the source again unless it was also deleted there.",
+              "provider": ["S94"]
+            }
+          }
         }
       ],
       "fields": [
@@ -3197,6 +3231,16 @@
               "status": "unverified",
               "testBlockedBy": "needs-other-provider-account",
               "testBlockReason": "The test credentials don't include a Google Cloud or Azure account."
+            },
+            {
+              "behaviour": "The credential needs permission to list and to read the source. For AWS, allow `s3:ListBucket*` on the bucket and `s3:GetObject*` on its objects. For GCS, use the `Storage Object Viewer` role. For Azure, allow read and list on the container.",
+              "status": "verified",
+              "claims": {
+                "documented": {
+                  "statement": "Cloudflare lists these permissions for each provider.",
+                  "provider": ["S93"]
+                }
+              }
             }
           ],
           "fields": [
@@ -6415,9 +6459,24 @@
             },
             "notifications": {
               "statement": "Notification rules block emptying with HTTP 409 and code 10083.",
-              "provider": ["S79"]
+              "provider": ["S79"],
+              "tests": ["T110"]
+            },
+            "blocked": {
+              "statement": "Deleting an empty bucket with notification rules failed with 10034. It succeeded after the rules were removed.",
+              "tests": ["T110"]
+            },
+            "guide": {
+              "statement": "Cloudflare says that event notifications are removed when the bucket is deleted.",
+              "provider": ["S90"]
             }
-          }
+          },
+          "conflicts": [
+            {
+              "between": ["guide", "blocked"],
+              "reason": "The guide says that deleting the bucket removes its rules. The API refuses the delete while the bucket has rules."
+            }
+          ]
         },
         {
           "behaviour": "While a lock rule matches an object, a delete of the object fails with code 10069. The bucket can't be emptied, so its delete fails with code 10008. Once the lock rules are removed, the object can be deleted at once.",
@@ -6635,6 +6694,29 @@
         "response": {
           "statement": "HTTP 409 carried code 10008 for a refused operation.",
           "tests": ["T107"]
+        }
+      }
+    },
+    {
+      "code": "10034",
+      "kind": "refused",
+      "reason": "The bucket has event notification rules.",
+      "status": 409,
+      "message": "The bucket you tried to delete ({bucket_name}) still has a notification configuration (account {account_id}).",
+      "calls": ["DELETE /accounts/{account_id}/r2/buckets/{bucket_name}"],
+      "callMayHaveApplied": {
+        "value": false,
+        "claims": {
+          "unchanged": {
+            "statement": "The bucket and its rules still existed after the refusal.",
+            "tests": ["T110"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "HTTP 409 carried code 10034 for a bucket with notification rules.",
+          "tests": ["T110"]
         }
       }
     },
@@ -7106,7 +7188,8 @@
       "locations": {
         "S7": "CORS propagation",
         "S8": "Allowed origins",
-        "S9": "MaxAgeSeconds"
+        "S9": "MaxAgeSeconds",
+        "S91": "Common Issues"
       }
     },
     {
@@ -7145,7 +7228,8 @@
       "url": "https://developers.cloudflare.com/r2/buckets/public-buckets/",
       "basis": "specification",
       "locations": {
-        "S17": "Managed public buckets and custom domains"
+        "S17": "Managed public buckets and custom domains",
+        "S92": "Caution about WAF and Cloudflare Access"
       }
     },
     {
@@ -7161,7 +7245,9 @@
       "basis": "specification",
       "locations": {
         "S20": "How Sippy works",
-        "S21": "Disabling Sippy"
+        "S21": "Disabling Sippy",
+        "S93": "Create credentials for storage providers",
+        "S94": "R2 API interactions, DeleteObject"
       }
     },
     {
@@ -7312,6 +7398,13 @@
       "basis": "specification",
       "locations": {
         "S85": "Buckets per account and shared allowance across storage classes"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/delete-buckets/",
+      "basis": "specification",
+      "locations": {
+        "S90": "Behavior"
       }
     }
   ],
@@ -7860,6 +7953,16 @@
       "path": "tests/cloudflare/r2/bucket/lifecycle.test.ts",
       "name": "1000 rules are accepted and 1001 are refused",
       "verifiedAt": "2026-12-07"
+    },
+    "T110": {
+      "path": "tests/cloudflare/r2/event-notification/related.test.ts",
+      "name": "a bucket with notification rules can't be deleted or emptied until the rules are removed",
+      "verifiedAt": "2026-12-24"
+    },
+    "T111": {
+      "path": "tests/cloudflare/r2/bucket/cors-wildcard.test.ts",
+      "name": "a wildcard in an allowed origin matches several subdomain levels and not the parent domain",
+      "verifiedAt": "2026-12-24"
     }
   }
 }
