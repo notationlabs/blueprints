@@ -404,7 +404,10 @@
         },
         {
           "valueOrPattern": "an empty TXT record",
-          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
           "error": {
             "code": "9007",
             "kind": "invalid input",
@@ -416,13 +419,22 @@
                 "path": "tests/cloudflare/dns/record/content.test.ts",
                 "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
                 "verifiedAt": "2026-12-24"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse an invalid content of AAAA, MX and TXT records, and a PUT refuses an empty one of CNAME and TXT records",
+                "verifiedAt": "2026-12-24"
               }
             ]
           }
         },
         {
-          "valueOrPattern": "a TXT record of `\"\"`, or of a quoted string whose last quote has a backslash before it, such as `\"\\\"`",
-          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "valueOrPattern": "a TXT record that starts and ends with `\"`, when a quote stays open (`\"a\" b\"` or `\"\\\"`), all the strings are empty (`\"\"`), a `;` or a line break is outside the quotes (`\"a\";\"b\"`), or a parenthesis outside the quotes has no other half. A line break between parentheses is accepted",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
           "error": {
             "code": "9007",
             "kind": "invalid input",
@@ -432,7 +444,12 @@
             "tests": [
               {
                 "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-                "name": "a TXT record of an empty quoted string, or of one that a backslash keeps open, is refused",
+                "name": "a TXT record that starts and ends with a quote is refused when a quote stays open, all its strings are empty, a semicolon or a line break is outside the quotes, or a parenthesis has no other half",
+                "verifiedAt": "2026-12-24"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+                "name": "a TXT record that starts and ends with a quote is written anew as quoted strings, with one space between them, only the escapes that they need and at most 255 bytes in each",
                 "verifiedAt": "2026-12-24"
               }
             ]
@@ -440,7 +457,11 @@
         },
         {
           "valueOrPattern": "a TXT record of more than 4096 bytes in the wire format, which has another byte for every 255 characters: 4081 characters without quotes",
-          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
           "error": {
             "code": "9015",
             "kind": "invalid input",
@@ -451,6 +472,11 @@
               {
                 "path": "tests/cloudflare/dns/record/content.test.ts",
                 "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
+                "verifiedAt": "2026-12-24"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse an invalid content of AAAA, MX and TXT records, and a PUT refuses an empty one of CNAME and TXT records",
                 "verifiedAt": "2026-12-24"
               }
             ]
@@ -550,7 +576,7 @@
           }
         },
         {
-          "behaviour": "The white space around the content of a TXT record is removed. When the rest isn't only quoted strings, it is stored as it is sent, with its backslashes, quotes, line breaks, non-ASCII characters and more than 255 characters. Such contents are `a\\b`, `\"a\" b` and `ünï`.",
+          "behaviour": "The white space around the content of a TXT record is removed. When the rest doesn't both start and end with `\"`, or is a single `\"`, it is stored as it is sent, with its backslashes, quotes, line breaks, non-ASCII characters and more than 255 characters. Such contents are `a\\b`, `\"a\" b`, `(\"a\" \"b\")` and `ünï`.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -561,7 +587,7 @@
               },
               {
                 "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-                "name": "a TXT record that isn't only quoted strings loses the white space around it and nothing else",
+                "name": "a TXT record that doesn't both start and end with a quote loses the white space around it and nothing else",
                 "verifiedAt": "2026-12-24"
               },
               {
@@ -573,13 +599,13 @@
           }
         },
         {
-          "behaviour": "When the content of a TXT record is only quoted strings, Cloudflare reads them as a zone file does and writes them anew. There is one space between two strings, so `\"a\"\"b\"` becomes `\"a\" \"b\"`. Only `\"` and `\\` keep a backslash, so `\"a\\;b\"` becomes `\"a;b\"`. A byte that isn't printable ASCII becomes a backslash and three decimal digits, so `\"é\"` becomes `\"\\195\\169\"`. A string of more than 255 bytes is split after each 255 bytes, even inside a character.",
+          "behaviour": "When the content of a TXT record starts and ends with `\"`, Cloudflare reads it as a zone file does and writes it anew as quoted strings. A word outside the quotes becomes a string too, so `\"a\" b \"c\"` and `\"a\"b\"c\"` become `\"a\" \"b\" \"c\"`, and parentheses outside the quotes are removed. There is one space between two strings, so `\"a\"\"b\"` becomes `\"a\" \"b\"`. Only `\"` and `\\` keep a backslash, so `\"a\\;b\"` becomes `\"a;b\"`. A byte that isn't printable ASCII becomes a backslash and three decimal digits, so `\"é\"` becomes `\"\\195\\169\"`. A string of more than 255 bytes is split after each 255 bytes, even inside a character.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-                "name": "a TXT record of quoted strings is written anew, with one space between the strings, only the escapes that it needs and at most 255 bytes in each",
+                "name": "a TXT record that starts and ends with a quote is written anew as quoted strings, with one space between them, only the escapes that they need and at most 255 bytes in each",
                 "verifiedAt": "2026-12-24"
               },
               {
@@ -623,12 +649,12 @@
             "tests": [
               {
                 "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-                "name": "a TXT record that isn't only quoted strings loses the white space around it and nothing else",
+                "name": "a TXT record that doesn't both start and end with a quote loses the white space around it and nothing else",
                 "verifiedAt": "2026-12-24"
               },
               {
                 "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-                "name": "a TXT record of quoted strings is written anew, with one space between the strings, only the escapes that it needs and at most 255 bytes in each",
+                "name": "a TXT record that starts and ends with a quote is written anew as quoted strings, with one space between them, only the escapes that they need and at most 255 bytes in each",
                 "verifiedAt": "2026-12-24"
               },
               {
@@ -831,10 +857,10 @@
               }
             },
             {
-              "valueOrPattern": "a value with a control character, such as a tab or a line break. Its escape, such as `\\009`, is accepted in CAA and URI records",
+              "valueOrPattern": "a value with a control character, such as a tab or a line break. Its escape, such as `\\009`, is accepted",
               "when": {
                 "field": "type",
-                "is": ["CAA", "HTTPS"]
+                "is": ["CAA", "HTTPS", "SVCB"]
               },
               "calls": [
                 "POST /zones/{zone_id}/dns_records",
@@ -850,12 +876,17 @@
                 "tests": [
                   {
                     "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-                    "name": "a control character is refused in the value of a CAA or HTTPS record and in the target of a URI record",
+                    "name": "a control character is refused in the value of a CAA, HTTPS or SVCB record and in the target of a URI record",
                     "verifiedAt": "2026-12-24"
                   },
                   {
                     "path": "tests/cloudflare/dns/record/stored-values.test.ts",
                     "name": "the value of a CAA record and the target of a URI record are read with their escapes and written anew, with their case and spaces",
+                    "verifiedAt": "2026-12-24"
+                  },
+                  {
+                    "path": "tests/cloudflare/dns/record/stored-values.test.ts",
+                    "name": "the value of an HTTPS or SVCB record is written anew, with quotes around each value and the parameters in the order sent",
                     "verifiedAt": "2026-12-24"
                   }
                 ]
@@ -988,7 +1019,7 @@
           ],
           "rejectedInputs": [
             {
-              "valueOrPattern": "a value with a control character, such as a tab or a line break. Its escape, such as `\\009`, is accepted in CAA and URI records",
+              "valueOrPattern": "a value with a control character, such as a tab or a line break. Its escape, such as `\\009`, is accepted",
               "when": {
                 "field": "type",
                 "is": ["URI"]
@@ -1007,7 +1038,7 @@
                 "tests": [
                   {
                     "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-                    "name": "a control character is refused in the value of a CAA or HTTPS record and in the target of a URI record",
+                    "name": "a control character is refused in the value of a CAA, HTTPS or SVCB record and in the target of a URI record",
                     "verifiedAt": "2026-12-24"
                   },
                   {
@@ -1618,7 +1649,11 @@
           "rejectedInputs": [
             {
               "valueOrPattern": "a value below 60 that is rounded to 60, such as `59.9996`",
-              "calls": ["POST /zones/{zone_id}/dns_records"],
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
               "error": {
                 "code": "9007",
                 "kind": "invalid input",
@@ -1725,7 +1760,11 @@
           "rejectedInputs": [
             {
               "valueOrPattern": "a value below 60 that is rounded to 60, such as `59.9996`",
-              "calls": ["POST /zones/{zone_id}/dns_records"],
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
               "error": {
                 "code": "9007",
                 "kind": "invalid input",
@@ -6172,12 +6211,21 @@
       "kind": "invalid input",
       "message": "Content for AAAA record must be a valid IPv6 address.",
       "status": 400,
-      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
       "proof": {
         "tests": [
           {
             "path": "tests/cloudflare/dns/record/content.test.ts",
             "name": "a record without content is refused with the error of its type",
+            "verifiedAt": "2026-12-24"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse an invalid content of AAAA, MX and TXT records, and a PUT refuses an empty one of CNAME and TXT records",
             "verifiedAt": "2026-12-24"
           }
         ]
@@ -6188,12 +6236,21 @@
       "kind": "invalid input",
       "message": "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
       "status": 400,
-      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
       "proof": {
         "tests": [
           {
             "path": "tests/cloudflare/dns/record/content.test.ts",
             "name": "a record without content is refused with the error of its type",
+            "verifiedAt": "2026-12-24"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse an invalid content of AAAA, MX and TXT records, and a PUT refuses an empty one of CNAME and TXT records",
             "verifiedAt": "2026-12-24"
           }
         ]
@@ -6204,7 +6261,11 @@
       "kind": "invalid input",
       "message": "Content for {type} record is invalid.",
       "status": 400,
-      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
       "proof": {
         "tests": [
           {
@@ -6219,12 +6280,17 @@
           },
           {
             "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-            "name": "a TXT record of an empty quoted string, or of one that a backslash keeps open, is refused",
+            "name": "a TXT record that starts and ends with a quote is refused when a quote stays open, all its strings are empty, a semicolon or a line break is outside the quotes, or a parenthesis has no other half",
             "verifiedAt": "2026-12-24"
           },
           {
             "path": "tests/cloudflare/dns/record/stored-values.test.ts",
             "name": "a LOC record is refused when its seconds are rounded to 60",
+            "verifiedAt": "2026-12-24"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse an invalid content of AAAA, MX and TXT records, and a PUT refuses an empty one of CNAME and TXT records",
             "verifiedAt": "2026-12-24"
           }
         ]
@@ -6235,12 +6301,21 @@
       "kind": "invalid input",
       "message": "Record content exceeds the allowed length of 4096 wire format bytes.",
       "status": 400,
-      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
       "proof": {
         "tests": [
           {
             "path": "tests/cloudflare/dns/record/content.test.ts",
             "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
+            "verifiedAt": "2026-12-24"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse an invalid content of AAAA, MX and TXT records, and a PUT refuses an empty one of CNAME and TXT records",
             "verifiedAt": "2026-12-24"
           }
         ]
@@ -6376,7 +6451,7 @@
         "tests": [
           {
             "path": "tests/cloudflare/dns/record/stored-values.test.ts",
-            "name": "a control character is refused in the value of a CAA or HTTPS record and in the target of a URI record",
+            "name": "a control character is refused in the value of a CAA, HTTPS or SVCB record and in the target of a URI record",
             "verifiedAt": "2026-12-24"
           }
         ]

@@ -317,6 +317,32 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "9006",
+      status: 400,
+      message: "Content for AAAA record must be a valid IPv6 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9009",
+      status: 400,
+      message:
+        "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
+    },
+    {
+      kind: "invalid input",
+      code: "9007",
+      status: 400,
+      message: "Content for {type} record is invalid.",
+    },
+    {
+      kind: "invalid input",
+      code: "9015",
+      status: 400,
+      message:
+        "Record content exceeds the allowed length of 4096 wire format bytes.",
+    },
+    {
+      kind: "invalid input",
       code: "9012",
       status: 400,
       message: "Value for {type} record is invalid.",
@@ -418,6 +444,32 @@ const errors = {
       code: "9005",
       status: 400,
       message: "Content for A record must be a valid IPv4 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9006",
+      status: 400,
+      message: "Content for AAAA record must be a valid IPv6 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9009",
+      status: 400,
+      message:
+        "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
+    },
+    {
+      kind: "invalid input",
+      code: "9007",
+      status: 400,
+      message: "Content for {type} record is invalid.",
+    },
+    {
+      kind: "invalid input",
+      code: "9015",
+      status: 400,
+      message:
+        "Record content exceeds the allowed length of 4096 wire format bytes.",
     },
     {
       kind: "invalid input",

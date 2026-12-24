@@ -92,7 +92,7 @@ const naptr = (replacement: string, regex = "") => ({
   replacement,
 });
 
-test("a TXT record that isn't only quoted strings loses the white space around it and nothing else", async () => {
+test("a TXT record that doesn't both start and end with a quote loses the white space around it and nothing else", async () => {
   await expectStored(
     [
       [" lead", "lead"],
@@ -110,12 +110,16 @@ test("a TXT record that isn't only quoted strings loses the white space around i
       ['a "b"', 'a "b"'],
       ['"é" b', '"é" b'],
       ['"unterminated', '"unterminated'],
+      ['"a" "b', '"a" "b'],
+      ['x"', 'x"'],
+      ['"', '"'],
+      ['("a" "b")', '("a" "b")'],
       ["a".repeat(254) + "é", "a".repeat(254) + "é"],
     ].map(([sent, stored]) => ["TXT", sent!, stored!] as const),
   );
 });
 
-test("a TXT record of quoted strings is written anew, with one space between the strings, only the escapes that it needs and at most 255 bytes in each", async () => {
+test("a TXT record that starts and ends with a quote is written anew as quoted strings, with one space between them, only the escapes that they need and at most 255 bytes in each", async () => {
   const e = "\\195\\169";
   await expectStored(
     [
@@ -139,21 +143,18 @@ test("a TXT record of quoted strings is written anew, with one space between the
         `"${"é".repeat(200)}"`,
         `"${e.repeat(127)}\\195" "\\169${e.repeat(72)}"`,
       ],
+      // A word between quoted strings becomes a string.
+      ['"a" b "c"', '"a" "b" "c"'],
+      ['"a"b"c"', '"a" "b" "c"'],
+      ['"a" b c "d"', '"a" "b" "c" "d"'],
+      ['"a" é\\;\\065\\ b "c"', `"a" "${e};A b" "c"`],
+      ['"a" b\\"', '"a" "b\\""'],
+      [`"a" ${"b".repeat(256)} "c"`, `"a" "${"b".repeat(255)}" "b" "c"`],
+      ['"a" (b "c"\n) "d"', '"a" "b" "c" "d"'],
+      ['"a;(b" "c"', '"a;(b" "c"'],
+      ['"a\nb"', '"a\\010b"'],
     ].map(([sent, stored]) => ["TXT", sent!, stored!] as const),
   );
-});
-
-test("a TXT record of an empty quoted string, or of one that a backslash keeps open, is refused", async () => {
-  for (const content of ['""', '"\\"'])
-    expect(
-      await failure(create(bodyOf("TXT", content) as never)),
-      content,
-    ).toMatchObject({
-      status: 400,
-      code: "9007",
-      message: "Content for TXT record is invalid.",
-      matched: { kind: "invalid input" },
-    });
 });
 
 test("a TXT record with quotes isn't identical to the one without them, and one with outer white space is", async () => {
@@ -269,6 +270,7 @@ test("the value of an HTTPS or SVCB record is written anew, with quotes around e
     ["ech=AEX+DQBB", 'ech="AEX+DQBB"'],
     ['key65333="a b"', 'key65333="a\\ b"'],
     ['key65333="é"', 'key65333="\\195\\169"'],
+    ['key65333="a\\009b"', 'key65333="a\\009b"'],
     ["", ""],
   ] as const;
   await expectStored(
@@ -316,21 +318,6 @@ test("the numbers of a LOC record are rounded, and the altitude is read back wit
     sizes(99, 90),
     sizes(2_500_000, 2_000_000),
   ]);
-});
-
-test("a LOC record is refused when its seconds are rounded to 60", async () => {
-  for (const member of ["lat_seconds", "long_seconds"])
-    expect(
-      await failure(
-        create(bodyOf("LOC", { ...loc, [member]: 59.9996 }) as never),
-      ),
-      member,
-    ).toMatchObject({
-      status: 400,
-      code: "9007",
-      message: "Content for LOC record is invalid.",
-      matched: { kind: "invalid input" },
-    });
 });
 
 test("the certificate of a TLSA or SMIMEA record keeps its case", async () => {
@@ -385,9 +372,8 @@ test("a PATCH and a PUT rewrite a value as a create does", async () => {
 /** Sends each value in a create, a PATCH and a PUT, which all must fail. */
 async function expectRefused(
   type: string,
-  valid: Record<string, unknown>,
-  member: string,
-  values: readonly string[],
+  valid: Value,
+  values: readonly Value[],
   code: string,
   message: string,
 ) {
@@ -398,13 +384,16 @@ async function expectRefused(
   const made = await create(body as never);
   const key = { zone_id, dns_record_id: made.id };
   for (const value of values) {
-    const data = { ...valid, [member]: value };
+    const sent = valueOf(value);
     for (const [label, send] of Object.entries({
-      create: () => create(bodyOf(type, data) as never),
-      patch: () => dns.updateRecord({ ...key, data } as never),
-      put: () => dns.replaceRecord({ ...key, ...body, data } as never),
+      create: () => create(bodyOf(type, value) as never),
+      patch: () => dns.updateRecord({ ...key, ...sent } as never),
+      put: () => dns.replaceRecord({ ...key, ...body, ...sent } as never),
     }))
-      expect(await failure(send()), `${label} ${type} ${value}`).toMatchObject({
+      expect(
+        await failure(send()),
+        `${label} ${type} ${JSON.stringify(value)}`,
+      ).toMatchObject({
         status: 400,
         code,
         message,
@@ -414,29 +403,71 @@ async function expectRefused(
   expect(await get(made.id)).toEqual(made);
 }
 
+/** The data `valid` with each of `values` as its `member`. */
+const withEach = (
+  valid: Record<string, unknown>,
+  member: string,
+  values: readonly unknown[],
+) => values.map((value) => ({ ...valid, [member]: value }));
+
+test("a TXT record that starts and ends with a quote is refused when a quote stays open, all its strings are empty, a semicolon or a line break is outside the quotes, or a parenthesis has no other half", async () => {
+  await expectRefused(
+    "TXT",
+    "x",
+    [
+      '""',
+      '"" ""',
+      '"\\"',
+      '"a"b"',
+      '"a" b"',
+      '"a" "',
+      '"a";"b"',
+      '"a" ; "b"',
+      '"a"\n"b"',
+      '"a" ( "b"',
+      '"a" ) "b"',
+    ],
+    "9007",
+    "Content for TXT record is invalid.",
+  );
+});
+
+test("a LOC record is refused when its seconds are rounded to 60", async () => {
+  await expectRefused(
+    "LOC",
+    loc,
+    ["lat_seconds", "long_seconds"].flatMap((member) =>
+      withEach(loc, member, [59.9996]),
+    ),
+    "9007",
+    "Content for LOC record is invalid.",
+  );
+});
+
 test("an HTTPS or SVCB record is refused when its value has an unknown or upper case key, a bad number or an IPv4-mapped IPv6 address", async () => {
   for (const type of ["HTTPS", "SVCB"])
     await expectRefused(
       type,
       svcb('alpn="h2"'),
-      "value",
-      ['nope="x"', 'ALPN="h2"', 'port="x"', 'ipv6hint="::ffff:192.0.2.1"'],
+      ['nope="x"', 'ALPN="h2"', 'port="x"', 'ipv6hint="::ffff:192.0.2.1"'].map(
+        (value) => svcb(value),
+      ),
       "9012",
       `Value for ${type} record is invalid.`,
     );
 });
 
-test("a control character is refused in the value of a CAA or HTTPS record and in the target of a URI record", async () => {
+test("a control character is refused in the value of a CAA, HTTPS or SVCB record and in the target of a URI record", async () => {
   for (const [type, valid, member, values] of [
     ["CAA", caa("a"), "value", ["a\tb", "a\nb"]],
     ["HTTPS", svcb('key65333="a"'), "value", ['key65333="a\tb"']],
+    ["SVCB", svcb('key65333="a"'), "value", ['key65333="a\tb"']],
     ["URI", uri("a"), "target", ["a\tb", "a\nb"]],
   ] as const)
     await expectRefused(
       type,
       valid,
-      member,
-      values,
+      withEach(valid, member, values),
       "9333",
       `Data field "${member}" contains non-printable characters. Use a zone file escape sequence (RFC 1035 section 5.1) instead.`,
     );
@@ -458,16 +489,15 @@ test("a certificate, digest or fingerprint is refused when it isn't pairs of hex
     await expectRefused(
       type,
       valid,
-      member,
-      ["abc", "zz", `${hex.slice(2)} ab`],
+      withEach(valid, member, ["abc", "zz", `${hex.slice(2)} ab`]),
       "9215",
       `${type} ${member} is not a valid hexadecimal string of even length.`,
     );
+  const cert = { type: 1, key_tag: 1, algorithm: 8, certificate: "AQIDBA==" };
   await expectRefused(
     "CERT",
-    { type: 1, key_tag: 1, algorithm: 8, certificate: "AQIDBA==" },
-    "certificate",
-    ["AQIDBA", "AQ ID", "AQ_-"],
+    cert,
+    withEach(cert, "certificate", ["AQIDBA", "AQ ID", "AQ_-"]),
     "9216",
     "CERT certificate is not a valid Base64 string with padding.",
   );
