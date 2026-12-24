@@ -1,36 +1,40 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/apigatewayv2/route",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "provider": "AWS",
   "service": "API Gateway V2",
   "name": "Route",
   "title": "API Gateway v2 route",
   "summary": "A route of an HTTP or WebSocket API, which sends the requests that match its route key to a target integration, after the route's authorization.",
   "identity": {
-    "fields": ["ApiId", "RouteId"],
+    "fields": [
+      "ApiId",
+      "RouteId"
+    ],
     "notes": [
       {
         "behaviour": "API Gateway assigns the RouteId. A program can't choose it, but a route key is unique within an API, so to find a route that it created before, a program lists the API's routes and matches the RouteKey.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-              "name": "CreateRoute with the route key of another route of the API, with the same input, with other values, or with the method in lowercase, is ConflictException 409 and creates nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/apigatewayv2/route/list.test.ts",
-              "name": "GetRoutes with MaxResults 1 answers one route a page, with a NextToken until the last page, and the pages hold each route of the API once, as GetRoute reads it",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "assigned": {
+            "statement": "API Gateway assigned the RouteId on create.",
+            "tests": [
+              "T1"
+            ]
+          },
+          "unique": {
+            "statement": "CreateRoute with the route key of another route of the API answered ConflictException 409 and created nothing.",
+            "tests": [
+              "T2"
+            ]
+          },
+          "list": {
+            "statement": "GetRoutes listed each route of the API once, with the values that GetRoute reads.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       }
     ]
@@ -54,87 +58,118 @@
       "requiredBy": [
         {
           "call": "CreateRoute",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires ApiId on CreateRoute.",
+              "provider": [
+                "S1"
+              ]
+            }
           }
         },
         {
           "call": "GetRoute",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires ApiId on GetRoute.",
+              "provider": [
+                "S2"
+              ]
+            }
           }
         },
         {
           "call": "UpdateRoute",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires ApiId on UpdateRoute.",
+              "provider": [
+                "S3"
+              ]
+            }
           }
         },
         {
           "call": "DeleteRoute",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires ApiId on DeleteRoute.",
+              "provider": [
+                "S4"
+              ]
+            }
           }
         },
         {
           "call": "GetRoutes",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires ApiId on GetRoutes.",
+              "provider": [
+                "S5"
+              ]
+            }
           }
         },
         {
           "call": "DeleteRouteRequestParameter",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires ApiId on DeleteRouteRequestParameter.",
+              "provider": [
+                "S6"
+              ]
+            }
           }
         }
       ],
-      "setOnCreateBy": ["CreateRoute"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
       "createOnly": true,
       "references": {
         "resource": "aws/apigatewayv2/api",
         "field": "ApiId",
         "whenMissing": {
           "result": "refused",
-          "calls": ["CreateRoute"],
+          "calls": [
+            "CreateRoute"
+          ],
           "error": {
             "code": "NotFoundException",
             "kind": "invalid input",
             "message": "Invalid API identifier specified {account}:{ApiId}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
-                "name": "CreateRoute on an API that doesn't exist is NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateRoute on an API that doesn't exist answered NotFoundException 404.",
+              "tests": [
+                "T4"
+              ]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "Deleting the API deletes its routes. A read of one of them is refused with `NotFoundException` for the API.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/delete.test.ts",
-                "name": "deleting the API deletes its routes: GetRoute is NotFoundException for the API",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "After the API was deleted, GetRoute answered NotFoundException for the API.",
+              "tests": [
+                "T5"
+              ]
+            }
           }
         }
       },
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/never-returned.test.ts",
-              "name": "CreateRoute, GetRoute, UpdateRoute and GetRoutes answer without the ApiId",
-              "verifiedAt": "2026-12-12"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "CreateRoute, GetRoute, UpdateRoute and GetRoutes answered without ApiId.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "notes": []
@@ -146,43 +181,67 @@
       "role": "output",
       "immutable": {
         "note": "UpdateRoute keeps it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/update.test.ts",
-              "name": "UpdateRoute changes the members it is given and keeps the ones it leaves out; an empty OperationName removes it",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "UpdateRoute kept the RouteId.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "requiredBy": [
         {
           "call": "GetRoute",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires RouteId on GetRoute.",
+              "provider": [
+                "S7"
+              ]
+            }
           }
         },
         {
           "call": "UpdateRoute",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires RouteId on UpdateRoute.",
+              "provider": [
+                "S8"
+              ]
+            }
           }
         },
         {
           "call": "DeleteRoute",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires RouteId on DeleteRoute.",
+              "provider": [
+                "S9"
+              ]
+            }
           }
         },
         {
           "call": "DeleteRouteRequestParameter",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires RouteId on DeleteRouteRequestParameter.",
+              "provider": [
+                "S10"
+              ]
+            }
           }
         }
       ],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "notes": []
     },
     {
@@ -190,33 +249,50 @@
       "description": "Whether API Gateway manages the route: `true` for the `$default` route that quick create makes.",
       "type": "boolean",
       "role": "output",
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route made with CreateRoute read no ApiGatewayManaged.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The `$default` route that CreateApi's quick create makes has `true`. UpdateRoute changes such a route, its route key too, although the API reference says that its route key can't be changed.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/managed.test.ts",
-                "name": "the $default route that quick create makes has ApiGatewayManaged true; UpdateRoute changes it, its route key too, and DeleteRoute answers success but leaves it",
-                "verifiedAt": "2026-12-09"
-              }
-            ],
-            "contradicts": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-routes-routeid.html"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that the key of quick create's managed `$default` route can't be modified.",
+              "provider": [
+                "S11"
+              ]
+            },
+            "observed": {
+              "statement": "The quick create `$default` route had ApiGatewayManaged `true`, and UpdateRoute changed it, its route key too.",
+              "tests": [
+                "T8"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "observed"
+              ],
+              "reason": "UpdateRoute changed the route key that the reference says can't be modified."
+            }
+          ]
         }
       ]
     },
@@ -225,19 +301,27 @@
       "description": "Whether a request must send an API key. Only WebSocket APIs take `true`.",
       "type": "boolean",
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "value": "false",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read `false`.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -248,15 +332,19 @@
             "kind": "invalid input",
             "message": "ApiKeyRequired is not currently supported for HTTP APIs. Please set ApiKeyRequired to false for route null"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-routes.html#CreateRoute",
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                "name": "an HTTP API refuses ApiKeyRequired true, a ModelSelectionExpression and a RouteResponseSelectionExpression on CreateRoute and UpdateRoute, which then changes nothing, and RequestModels without a ModelSelectionExpression",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that ApiKeyRequired is supported only for WebSocket APIs.",
+              "provider": [
+                "S12"
+              ]
+            },
+            "observed": {
+              "statement": "An HTTP API refused ApiKeyRequired `true`.",
+              "tests": [
+                "T9"
+              ]
+            }
           }
         }
       ],
@@ -267,32 +355,41 @@
       "description": "The scopes that a request's JWT must have one of. Only a route with AuthorizationType `JWT` takes them.",
       "type": "list<string>",
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "clearedBy": ["UpdateRoute"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "clearedBy": [
+        "UpdateRoute"
+      ],
       "clearRequest": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-              "name": "UpdateRoute with an empty list of scopes removes the scopes and keeps the authorizer",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "UpdateRoute with an empty list removed the scopes and kept the authorizer.",
+            "tests": [
+              "T10"
+            ]
+          }
         }
       },
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read no AuthorizationScopes.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -300,26 +397,28 @@
           "valueOrPattern": "scopes when AuthorizationType is not `JWT`, also on an UpdateRoute that changes AuthorizationType from `JWT` and leaves out an empty list of scopes",
           "when": {
             "field": "AuthorizationType",
-            "not": ["JWT"]
+            "not": [
+              "JWT"
+            ]
           },
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
             "message": "Invalid Route authorization type specified. Authorization Scopes are only valid for COGNITO_USER_POOLS and JWT authorization types"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "AuthorizationScopes with NONE or CUSTOM are BadRequestException 400",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "UpdateRoute to NONE or AWS_IAM of a route with scopes is BadRequestException 400 unless it also sends an empty list of scopes; then it removes the AuthorizerId and the scopes",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Scopes with AuthorizationType `NONE` or `CUSTOM` were refused.",
+              "tests": [
+                "T11"
+              ]
+            },
+            "update": {
+              "statement": "UpdateRoute from scopes to `NONE` or `AWS_IAM` was refused unless it also sent an empty list of scopes.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         }
       ],
@@ -329,21 +428,34 @@
       "name": "AuthorizationType",
       "description": "How the route authorizes a request: `NONE`, `AWS_IAM`, `CUSTOM` with a Lambda authorizer, or `JWT` with a JWT authorizer.",
       "type": "enum",
-      "values": ["NONE", "AWS_IAM", "CUSTOM", "JWT"],
+      "values": [
+        "NONE",
+        "AWS_IAM",
+        "CUSTOM",
+        "JWT"
+      ],
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "value": "NONE",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read `NONE`.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -354,15 +466,19 @@
             "kind": "invalid input",
             "message": "Currently, JWT authorization type is restricted to APIs with a protocol type of HTTP"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-routes.html#CreateRoute",
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                "name": "on a WebSocket API, authorization is refused on a route other than $connect, JWT is refused on $connect, and AWS_IAM is taken on $connect",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference lists `JWT` as an authorization type for HTTP APIs.",
+              "provider": [
+                "S13"
+              ]
+            },
+            "observed": {
+              "statement": "A WebSocket API refused `JWT` on `$connect`.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         },
         {
@@ -372,14 +488,13 @@
             "kind": "invalid input",
             "message": "Currently, authorization is restricted to the $connect route only"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                "name": "on a WebSocket API, authorization is refused on a route other than $connect, JWT is refused on $connect, and AWS_IAM is taken on $connect",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A WebSocket API refused authorization on a route other than `$connect`.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         }
       ],
@@ -387,14 +502,13 @@
         {
           "behaviour": "UpdateRoute to `NONE` or `AWS_IAM` removes the AuthorizerId.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "UpdateRoute to NONE or AWS_IAM of a route with scopes is BadRequestException 400 unless it also sends an empty list of scopes; then it removes the AuthorizerId and the scopes",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "UpdateRoute to `NONE` or `AWS_IAM`, with an empty list of scopes, removed the AuthorizerId.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         }
       ]
@@ -404,37 +518,48 @@
       "description": "The ID of the authorizer of the API that authorizes the route's requests, for AuthorizationType `JWT` or `CUSTOM`.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read no AuthorizerId.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "requiredWhen": {
         "field": "AuthorizationType",
-        "is": ["JWT", "CUSTOM"],
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-              "name": "JWT and CUSTOM without an authorizer, with an authorizer the API doesn't have, or with an authorizer of the other type, are BadRequestException 400",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-              "name": "UpdateRoute with only an AuthorizationType that needs an authorizer, or only an AuthorizerId, on a route without one, is BadRequestException 400; with both it sets them",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "is": [
+          "JWT",
+          "CUSTOM"
+        ],
+        "claims": {
+          "create": {
+            "statement": "`JWT` and `CUSTOM` without an authorizer were refused.",
+            "tests": [
+              "T14"
+            ]
+          },
+          "update": {
+            "statement": "UpdateRoute was refused when it set only an AuthorizationType that needs an authorizer on a route without one.",
+            "tests": [
+              "T15"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -442,60 +567,63 @@
           "valueOrPattern": "the ID of an authorizer that isn't of type `JWT`",
           "when": {
             "field": "AuthorizationType",
-            "is": ["JWT"]
+            "is": [
+              "JWT"
+            ]
           },
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
             "message": "Invalid authorizer ID specified. Setting the authorization type to JWT requires a valid JWT authorizer."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "JWT and CUSTOM without an authorizer, with an authorizer the API doesn't have, or with an authorizer of the other type, are BadRequestException 400",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "`JWT` with an authorizer of another type was refused.",
+              "tests": [
+                "T14"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "the ID of an authorizer that isn't of type `REQUEST`",
           "when": {
             "field": "AuthorizationType",
-            "is": ["CUSTOM"]
+            "is": [
+              "CUSTOM"
+            ]
           },
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
             "message": "Invalid authorizer ID specified. Setting the authorization type to CUSTOM or COGNITO_USER_POOLS requires a valid authorizer."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "JWT and CUSTOM without an authorizer, with an authorizer the API doesn't have, or with an authorizer of the other type, are BadRequestException 400",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "`CUSTOM` with an authorizer of another type was refused.",
+              "tests": [
+                "T14"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "an AuthorizerId without an AuthorizationType, on a route whose AuthorizationType is `NONE`",
-          "calls": ["UpdateRoute"],
+          "calls": [
+            "UpdateRoute"
+          ],
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
             "message": "Unable to update route. Authorizer type is invalid or null."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "UpdateRoute with only an AuthorizationType that needs an authorizer, or only an AuthorizerId, on a route without one, is BadRequestException 400; with both it sets them",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "UpdateRoute with only an AuthorizerId, on a route without one, was refused.",
+              "tests": [
+                "T15"
+              ]
+            }
           }
         }
       ],
@@ -508,27 +636,25 @@
             "code": "BadRequestException",
             "kind": "invalid input"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "JWT and CUSTOM without an authorizer, with an authorizer the API doesn't have, or with an authorizer of the other type, are BadRequestException 400",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "`JWT` and `CUSTOM` with an authorizer that the API doesn't have were refused.",
+              "tests": [
+                "T14"
+              ]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "DeleteAuthorizer of an authorizer that a route uses is refused with `ConflictException` (409) `Cannot delete authorizer '{Name}', is referenced in route: {RouteKey}`. Once no route uses it, it can be deleted.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "DeleteAuthorizer of an authorizer that a route uses is ConflictException 409, which names the authorizer and a route; once no route uses it, it can be deleted",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "DeleteAuthorizer of an authorizer that a route used answered ConflictException 409. It succeeded once no route used it.",
+              "tests": [
+                "T16"
+              ]
+            }
           }
         }
       },
@@ -536,14 +662,13 @@
         {
           "behaviour": "With AuthorizationType `NONE`, or none, CreateRoute takes an AuthorizerId and doesn't store it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "an AuthorizerId with NONE or with no AuthorizationType is taken and not stored",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "With AuthorizationType `NONE`, or none, CreateRoute accepted an AuthorizerId and didn't store it.",
+              "tests": [
+                "T17"
+              ]
+            }
           }
         }
       ]
@@ -553,19 +678,27 @@
       "description": "The expression that selects the model of RequestModels that validates a request. Only WebSocket APIs take it.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read no ModelSelectionExpression.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -576,31 +709,36 @@
             "kind": "invalid input",
             "message": "Currently, model selection expressions are not supported for APIs with a protocol type of HTTP"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-routes.html#CreateRoute",
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                "name": "an HTTP API refuses ApiKeyRequired true, a ModelSelectionExpression and a RouteResponseSelectionExpression on CreateRoute and UpdateRoute, which then changes nothing, and RequestModels without a ModelSelectionExpression",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that ModelSelectionExpression is supported only for WebSocket APIs.",
+              "provider": [
+                "S14"
+              ]
+            },
+            "observed": {
+              "statement": "An HTTP API refused it.",
+              "tests": [
+                "T9"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                  "name": "an HTTP API refuses ApiKeyRequired true, a ModelSelectionExpression and a RouteResponseSelectionExpression on CreateRoute and UpdateRoute, which then changes nothing, and RequestModels without a ModelSelectionExpression",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it.",
+                "tests": [
+                  "T9"
+                ]
+              }
             }
           }
         },
         {
           "valueOrPattern": "an empty string, while the route has RequestModels",
-          "calls": ["UpdateRoute"],
+          "calls": [
+            "UpdateRoute"
+          ],
           "when": {
             "field": "RequestModels",
             "set": true
@@ -610,29 +748,29 @@
             "kind": "invalid input",
             "message": "A model selection expression is empty, yet request models were provided. Please nullify both or provide at least a model selection expression"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                "name": "UpdateRoute replaces the RequestModels entries it is given and keeps the others, also when it is given none; an entry with an empty value removes it; the ModelSelectionExpression can be removed with an empty value only once no models are left",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "UpdateRoute refused an empty ModelSelectionExpression while the route still had models.",
+              "tests": [
+                "T18"
+              ]
+            }
           }
         }
       ],
       "notes": [],
-      "clearedBy": ["UpdateRoute"],
+      "clearedBy": [
+        "UpdateRoute"
+      ],
       "clearRequest": {
         "value": "\"\"",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-              "name": "UpdateRoute replaces the RequestModels entries it is given and keeps the others, also when it is given none; an entry with an empty value removes it; the ModelSelectionExpression can be removed with an empty value only once no models are left",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "An empty string removed the ModelSelectionExpression once no models were left.",
+            "tests": [
+              "T18"
+            ]
+          }
         }
       }
     },
@@ -641,32 +779,41 @@
       "description": "A name for the route's operation.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "clearedBy": ["UpdateRoute"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "clearedBy": [
+        "UpdateRoute"
+      ],
       "clearRequest": {
         "value": "\"\"",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/update.test.ts",
-              "name": "UpdateRoute changes the members it is given and keeps the ones it leaves out; an empty OperationName removes it",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "UpdateRoute with an empty OperationName removed it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read no OperationName.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "notes": []
@@ -676,19 +823,27 @@
       "description": "The models of the API that validate a request, by the value of ModelSelectionExpression. Only WebSocket APIs take them.",
       "type": "map<string, string>",
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read no RequestModels.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -699,19 +854,19 @@
             "kind": "invalid input",
             "message": "A model selection expression is empty, yet request models were provided. Please nullify both or provide at least a model selection expression"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                "name": "an HTTP API refuses ApiKeyRequired true, a ModelSelectionExpression and a RouteResponseSelectionExpression on CreateRoute and UpdateRoute, which then changes nothing, and RequestModels without a ModelSelectionExpression",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                "name": "a WebSocket route takes RequestModels that name the API's models with a ModelSelectionExpression, and refuses them without one",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "http": {
+              "statement": "An HTTP API refused RequestModels without a ModelSelectionExpression.",
+              "tests": [
+                "T9"
+              ]
+            },
+            "websocket": {
+              "statement": "A WebSocket route refused RequestModels without a ModelSelectionExpression.",
+              "tests": [
+                "T19"
+              ]
+            }
           },
           "when": {
             "field": "ModelSelectionExpression",
@@ -725,56 +880,54 @@
             "kind": "invalid input",
             "message": "Invalid model identifier specified: {model}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                "name": "a WebSocket route takes ApiKeyRequired true, a RouteResponseSelectionExpression and a ModelSelectionExpression, and refuses RequestModels that name a model the API doesn't have",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A WebSocket route refused RequestModels that name a model that the API doesn't have.",
+              "tests": [
+                "T20"
+              ]
+            }
           },
-          "calls": ["CreateRoute"]
+          "calls": [
+            "CreateRoute"
+          ]
         }
       ],
       "notes": [
         {
           "behaviour": "UpdateRoute replaces the value of each key it is given. An entry whose value is an empty string removes that key, and `{}` changes nothing. Once no entry is left, the route has no RequestModels.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                "name": "UpdateRoute replaces the RequestModels entries it is given and keeps the others, also when it is given none; an entry with an empty value removes it; the ModelSelectionExpression can be removed with an empty value only once no models are left",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "UpdateRoute replaced the given entries and kept the others. An empty value removed an entry, and `{}` changed nothing.",
+              "tests": [
+                "T18"
+              ]
+            }
           }
         },
         {
           "behaviour": "A WebSocket route stores the entries, which name models of the API by their names.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                "name": "a WebSocket route takes RequestModels that name the API's models with a ModelSelectionExpression, and refuses them without one",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A WebSocket route stored RequestModels that name the API's models.",
+              "tests": [
+                "T19"
+              ]
+            }
           }
         }
       ],
       "onOmittedEntries": {
         "entries": "kept",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-              "name": "UpdateRoute replaces the RequestModels entries it is given and keeps the others, also when it is given none; an entry with an empty value removes it; the ModelSelectionExpression can be removed with an empty value only once no models are left",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "UpdateRoute kept the RequestModels entries that it wasn't given.",
+            "tests": [
+              "T18"
+            ]
+          }
         }
       }
     },
@@ -788,38 +941,54 @@
           "description": "Whether the request must have the parameter.",
           "type": "boolean",
           "role": "input",
-          "setOnCreateBy": ["CreateRoute"],
-          "updatedBy": ["UpdateRoute"],
-          "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+          "setOnCreateBy": [
+            "CreateRoute"
+          ],
+          "updatedBy": [
+            "UpdateRoute"
+          ],
+          "returnedBy": [
+            "GetRoute",
+            "CreateRoute",
+            "UpdateRoute",
+            "GetRoutes"
+          ],
           "notes": []
         }
       ],
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read no RequestParameters.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "onOmittedEntries": {
         "entries": "kept",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-              "name": "an HTTP route takes RequestParameters; UpdateRoute adds the entries it is given, replaces the value of a key that the route has, and keeps the others, also when it is given none, DeleteRouteRequestParameter removes one, and a key it doesn't have is NotFoundException 404",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "UpdateRoute kept the RequestParameters entries that it wasn't given.",
+            "tests": [
+              "T21"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -830,14 +999,13 @@
             "kind": "invalid input",
             "message": "Request parameters are only supported for the $connect route in WEBSOCKET APIs"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                "name": "on a WebSocket API, RequestParameters are refused on a route other than $connect; on $connect, DeleteRouteRequestParameter removes one entry",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A WebSocket API refused RequestParameters on a route other than `$connect`.",
+              "tests": [
+                "T22"
+              ]
+            }
           }
         },
         {
@@ -847,14 +1015,13 @@
             "kind": "invalid input",
             "message": "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Invalid mapping expression specified: {key}]"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                "name": "a RequestParameters key that isn't a mapping expression is BadRequestException 400",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A key that isn't a mapping expression was refused.",
+              "tests": [
+                "T23"
+              ]
+            }
           }
         }
       ],
@@ -862,33 +1029,46 @@
         {
           "behaviour": "An HTTP route takes it, although the API reference says that only WebSocket APIs support it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                "name": "an HTTP route takes RequestParameters; UpdateRoute adds the entries it is given, replaces the value of a key that the route has, and keeps the others, also when it is given none, DeleteRouteRequestParameter removes one, and a key it doesn't have is NotFoundException 404",
-                "verifiedAt": "2026-12-09"
-              }
-            ],
-            "contradicts": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-routes.html#CreateRoute"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that RequestParameters are supported only for WebSocket APIs.",
+              "provider": [
+                "S15"
+              ]
+            },
+            "observed": {
+              "statement": "An HTTP route accepted RequestParameters.",
+              "tests": [
+                "T21"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "observed"
+              ],
+              "reason": "An HTTP API accepted a member that the reference limits to WebSocket APIs."
+            }
+          ]
         },
         {
           "behaviour": "UpdateRoute adds or replaces the entries it is given. To remove an entry, DeleteRouteRequestParameter is called with its key.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                "name": "an HTTP route takes RequestParameters; UpdateRoute adds the entries it is given, replaces the value of a key that the route has, and keeps the others, also when it is given none, DeleteRouteRequestParameter removes one, and a key it doesn't have is NotFoundException 404",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                "name": "on a WebSocket API, RequestParameters are refused on a route other than $connect; on $connect, DeleteRouteRequestParameter removes one entry",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "http": {
+              "statement": "On an HTTP route, UpdateRoute added and replaced entries, and DeleteRouteRequestParameter removed one.",
+              "tests": [
+                "T21"
+              ]
+            },
+            "websocket": {
+              "statement": "On a WebSocket `$connect` route, DeleteRouteRequestParameter removed an entry.",
+              "tests": [
+                "T22"
+              ]
+            }
           }
         }
       ]
@@ -902,14 +1082,28 @@
       "requiredBy": [
         {
           "call": "CreateRoute",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          "claims": {
+            "documented": {
+              "statement": "The API model requires RouteKey on CreateRoute.",
+              "provider": [
+                "S16"
+              ]
+            }
           }
         }
       ],
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "rejectedInputs": [
         {
           "valueOrPattern": "on an HTTP API, a key without a method or without a leading slash, an unknown method, or a WebSocket key such as `$connect`",
@@ -918,25 +1112,28 @@
             "kind": "invalid input",
             "message": "The provided route key is not formatted properly for HTTP protocol. Format should be \"[HTTP METHOD] /[RESOURCE PATH]\" or \"$default\""
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-routes.html",
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The developer guide describes an HTTP API route key as an HTTP method and a resource path, or `$default`.",
+              "provider": [
+                "S17"
+              ]
+            },
+            "observed": {
+              "statement": "An HTTP API refused a key without a method or leading slash, an unknown method and a WebSocket key.",
+              "tests": [
+                "T24"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                  "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it, and the refused update changed nothing.",
+                "tests": [
+                  "T24"
+                ]
+              }
             }
           }
         },
@@ -947,24 +1144,22 @@
             "kind": "invalid input",
             "message": "One or more path parts appear to be invalid. Parts are validated against this regular expression: ^(\\{[\\w.:-]+\\+?\\}|[a-zA-Z0-9.:_-]+)$"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "An HTTP API refused a path part with a space, and a query string.",
+              "tests": [
+                "T24"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                  "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it, and the refused update changed nothing.",
+                "tests": [
+                  "T24"
+                ]
+              }
             }
           }
         },
@@ -975,24 +1170,22 @@
             "kind": "invalid input",
             "message": "Part of the given route key path is empty"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "An HTTP API refused a path with an empty part.",
+              "tests": [
+                "T24"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                  "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it, and the refused update changed nothing.",
+                "tests": [
+                  "T24"
+                ]
+              }
             }
           }
         },
@@ -1003,24 +1196,22 @@
             "kind": "invalid input",
             "message": "Route key's path should not reuse the same variable {variable}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "An HTTP API refused a path that uses a variable twice.",
+              "tests": [
+                "T24"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                  "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it, and the refused update changed nothing.",
+                "tests": [
+                  "T24"
+                ]
+              }
             }
           }
         },
@@ -1031,25 +1222,28 @@
             "kind": "invalid input",
             "message": "Greedy variables may only be in last position of route key"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-routes.html",
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The developer guide says that a greedy path variable must be at the end of the resource path.",
+              "provider": [
+                "S18"
+              ]
+            },
+            "observed": {
+              "statement": "An HTTP API refused a greedy variable before the last part.",
+              "tests": [
+                "T24"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                  "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it, and the refused update changed nothing.",
+                "tests": [
+                  "T24"
+                ]
+              }
             }
           }
         },
@@ -1060,35 +1254,30 @@
             "kind": "invalid input",
             "message": "The provided route key is not formatted properly"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/websocket-api-develop-routes.html",
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                "name": "a WebSocket API takes $connect, $disconnect, $default and any other key that doesn't start with $, such as one with a space or one that looks like an HTTP key, and refuses another key that starts with $",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                "name": "UpdateRoute changes the key of a WebSocket route, $connect too, and refuses a key that starts with $ other than $connect, $disconnect and $default",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The developer guide gives `$connect`, `$disconnect` and `$default` as the predefined routes, beside custom routes.",
+              "provider": [
+                "S19"
+              ]
+            },
+            "observed": {
+              "statement": "A WebSocket API refused any other key that starts with `$`, on create and on update.",
+              "tests": [
+                "T25",
+                "T26"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                  "name": "a WebSocket API takes $connect, $disconnect, $default and any other key that doesn't start with $, such as one with a space or one that looks like an HTTP key, and refuses another key that starts with $",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                  "name": "UpdateRoute changes the key of a WebSocket route, $connect too, and refuses a key that starts with $ other than $connect, $disconnect and $default",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it.",
+                "tests": [
+                  "T25",
+                  "T26"
+                ]
+              }
             }
           }
         },
@@ -1099,34 +1288,24 @@
             "kind": "already exists",
             "message": "Route with key {RouteKey} already exists for this API"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                "name": "CreateRoute with the route key of another route of the API, with the same input, with other values, or with the method in lowercase, is ConflictException 409 and creates nothing",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                "name": "UpdateRoute changes the route key and keeps the RouteId; to the key of another route it is ConflictException 409 and changes nothing, and to the route's own key it succeeds",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateRoute and UpdateRoute refused the key of another route with ConflictException 409, with the method in any case.",
+              "tests": [
+                "T2",
+                "T27"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                  "name": "CreateRoute with the route key of another route of the API, with the same input, with other values, or with the method in lowercase, is ConflictException 409 and creates nothing",
-                  "verifiedAt": "2026-12-09"
-                },
-                {
-                  "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                  "name": "UpdateRoute changes the route key and keeps the RouteId; to the key of another route it is ConflictException 409 and changes nothing, and to the route's own key it succeeds",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it.",
+                "tests": [
+                  "T2",
+                  "T27"
+                ]
+              }
             }
           }
         }
@@ -1135,40 +1314,37 @@
         {
           "behaviour": "On an HTTP API, a method in lowercase is stored in capitals. The path is case-sensitive: `GET /Case` and `GET /case` are two routes.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-                "name": "an HTTP API takes a method and a path, ANY, path variables, a greedy variable last, $default, and a path that differs only in case; a lowercase method is stored in capitals",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A lowercase method was stored in capitals, and a path that differed only in case was another route.",
+              "tests": [
+                "T28"
+              ]
+            }
           }
         },
         {
           "behaviour": "On a WebSocket API, a custom key can have spaces or look like an HTTP key, such as `GET /x`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                "name": "a WebSocket API takes $connect, $disconnect, $default and any other key that doesn't start with $, such as one with a space or one that looks like an HTTP key, and refuses another key that starts with $",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A WebSocket API accepted a key with a space and a key that looks like an HTTP key.",
+              "tests": [
+                "T25"
+              ]
+            }
           }
         },
         {
           "behaviour": "UpdateRoute changes the key of a WebSocket route, `$connect` too.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                "name": "UpdateRoute changes the key of a WebSocket route, $connect too, and refuses a key that starts with $ other than $connect, $disconnect and $default",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "UpdateRoute changed the key of a WebSocket route, `$connect` too.",
+              "tests": [
+                "T26"
+              ]
+            }
           }
         }
       ]
@@ -1178,19 +1354,27 @@
       "description": "The expression that selects the route response of a two-way WebSocket route. Only WebSocket APIs take it.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read no RouteResponseSelectionExpression.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -1201,25 +1385,28 @@
             "kind": "invalid input",
             "message": "Currently, a route response selection expression is not necessary for APIs with  a protocol type of HTTP"
           },
-          "proof": {
-            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-routes.html#CreateRoute",
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                "name": "an HTTP API refuses ApiKeyRequired true, a ModelSelectionExpression and a RouteResponseSelectionExpression on CreateRoute and UpdateRoute, which then changes nothing, and RequestModels without a ModelSelectionExpression",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The API reference says that RouteResponseSelectionExpression is supported only for WebSocket APIs.",
+              "provider": [
+                "S20"
+              ]
+            },
+            "observed": {
+              "statement": "An HTTP API refused it.",
+              "tests": [
+                "T9"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-                  "name": "an HTTP API refuses ApiKeyRequired true, a ModelSelectionExpression and a RouteResponseSelectionExpression on CreateRoute and UpdateRoute, which then changes nothing, and RequestModels without a ModelSelectionExpression",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it.",
+                "tests": [
+                  "T9"
+                ]
+              }
             }
           }
         },
@@ -1230,24 +1417,22 @@
             "kind": "invalid input",
             "message": "Currently, only $default is supported as a route response selection expression. The creation of the RouteResponse with a key of $default will indicate to API Gateway that this Route is intended to handle two-way communication."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                "name": "a WebSocket route's RouteResponseSelectionExpression can only be $default, on CreateRoute and UpdateRoute, and UpdateRoute removes it with an empty value",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A WebSocket route refused a value other than `$default`.",
+              "tests": [
+                "T29"
+              ]
+            }
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                  "name": "a WebSocket route's RouteResponseSelectionExpression can only be $default, on CreateRoute and UpdateRoute, and UpdateRoute removes it with an empty value",
-                  "verifiedAt": "2026-12-09"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both CreateRoute and UpdateRoute refused it.",
+                "tests": [
+                  "T29"
+                ]
+              }
             }
           }
         }
@@ -1256,33 +1441,34 @@
         {
           "behaviour": "A WebSocket route stores `$default`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-                "name": "a WebSocket route takes ApiKeyRequired true, a RouteResponseSelectionExpression and a ModelSelectionExpression, and refuses RequestModels that name a model the API doesn't have",
-                "verifiedAt": "2026-12-09"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-                "name": "a WebSocket route's RouteResponseSelectionExpression can only be $default, on CreateRoute and UpdateRoute, and UpdateRoute removes it with an empty value",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "stored": {
+              "statement": "A WebSocket route accepted `$default`.",
+              "tests": [
+                "T20"
+              ]
+            },
+            "only": {
+              "statement": "`$default` was the only value that CreateRoute and UpdateRoute accepted.",
+              "tests": [
+                "T29"
+              ]
+            }
           }
         }
       ],
-      "clearedBy": ["UpdateRoute"],
+      "clearedBy": [
+        "UpdateRoute"
+      ],
       "clearRequest": {
         "value": "\"\"",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
-              "name": "a WebSocket route's RouteResponseSelectionExpression can only be $default, on CreateRoute and UpdateRoute, and UpdateRoute removes it with an empty value",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "UpdateRoute with an empty value removed it.",
+            "tests": [
+              "T29"
+            ]
+          }
         }
       }
     },
@@ -1291,32 +1477,41 @@
       "description": "The integration that the route sends its requests to, as `integrations/{IntegrationId}`.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["CreateRoute"],
-      "updatedBy": ["UpdateRoute"],
-      "clearedBy": ["UpdateRoute"],
+      "setOnCreateBy": [
+        "CreateRoute"
+      ],
+      "updatedBy": [
+        "UpdateRoute"
+      ],
+      "clearedBy": [
+        "UpdateRoute"
+      ],
       "clearRequest": {
         "value": "\"\"",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/target.test.ts",
-              "name": "DeleteIntegration of an integration that a route targets is ConflictException 409, which names the routes; UpdateRoute with an empty Target removes the target, and the integration can then be deleted",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "UpdateRoute with an empty Target removed it.",
+            "tests": [
+              "T30"
+            ]
+          }
         }
       },
-      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "returnedBy": [
+        "GetRoute",
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A route created without it read no Target.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -1327,50 +1522,51 @@
             "kind": "invalid input",
             "message": "Unexpected or malformed target in route null. Correct format should be integrations/<integration_id>."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/target.test.ts",
-                "name": "Target integrations/{IntegrationId} is taken; a bare ID or another format is BadRequestException 400 on CreateRoute and UpdateRoute, and the ID of an integration that the API doesn't have is BadRequestException 400 with a message that differs between CreateRoute and UpdateRoute",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateRoute and UpdateRoute refused a bare ID and other formats.",
+              "tests": [
+                "T31"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "the ID of an integration that the API doesn't have",
-          "calls": ["CreateRoute"],
+          "calls": [
+            "CreateRoute"
+          ],
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
             "message": "Unable to find route target of type integrations with ID {IntegrationId}"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/target.test.ts",
-                "name": "Target integrations/{IntegrationId} is taken; a bare ID or another format is BadRequestException 400 on CreateRoute and UpdateRoute, and the ID of an integration that the API doesn't have is BadRequestException 400 with a message that differs between CreateRoute and UpdateRoute",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "CreateRoute refused the ID of an integration that the API doesn't have.",
+              "tests": [
+                "T31"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "the ID of an integration that the API doesn't have",
-          "calls": ["UpdateRoute"],
+          "calls": [
+            "UpdateRoute"
+          ],
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
             "message": "Integration with ID {IntegrationId} does not exist"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/target.test.ts",
-                "name": "Target integrations/{IntegrationId} is taken; a bare ID or another format is BadRequestException 400 on CreateRoute and UpdateRoute, and the ID of an integration that the API doesn't have is BadRequestException 400 with a message that differs between CreateRoute and UpdateRoute",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "UpdateRoute refused the ID of an integration that the API doesn't have, with a different message.",
+              "tests": [
+                "T31"
+              ]
+            }
           }
         }
       ],
@@ -1378,14 +1574,13 @@
         {
           "behaviour": "DeleteIntegration of an integration that a route targets is refused with `ConflictException` (409) `Cannot delete Integration because it is referenced by the following Routes with Ids: [{RouteIds}]`. Once no route targets it, it can be deleted.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/target.test.ts",
-                "name": "DeleteIntegration of an integration that a route targets is ConflictException 409, which names the routes; UpdateRoute with an empty Target removes the target, and the integration can then be deleted",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "DeleteIntegration of a targeted integration answered ConflictException 409. It succeeded after UpdateRoute removed the target.",
+              "tests": [
+                "T30"
+              ]
+            }
           }
         }
       ]
@@ -1499,20 +1694,20 @@
         }
       ],
       "permission": "apigateway:POST on arn:aws:apigateway:{region}::/apis/{ApiId}/routes",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-            "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-            "name": "JWT takes a JWT authorizer, with or without scopes, CUSTOM takes a REQUEST authorizer, and AWS_IAM needs no authorizer",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The service authorization reference gives the IAM action and resource of CreateRoute.",
+          "provider": [
+            "S21"
+          ]
+        },
+        "created": {
+          "statement": "CreateRoute created routes with each authorization type, and GetRoute read them.",
+          "tests": [
+            "T1",
+            "T32"
+          ]
+        }
       }
     },
     {
@@ -1587,26 +1782,29 @@
           "kind": "not found",
           "message": "Invalid route identifier specified"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
-              "name": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have are NotFoundException 404 'Invalid route identifier specified'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have answered NotFoundException 404.",
+            "tests": [
+              "T33"
+            ]
+          }
         }
       },
       "permission": "apigateway:GET on arn:aws:apigateway:{region}::/apis/{ApiId}/routes/{RouteId}",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-            "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The service authorization reference gives the IAM action and resource of GetRoute.",
+          "provider": [
+            "S22"
+          ]
+        },
+        "read": {
+          "statement": "GetRoute read a new route at once.",
+          "tests": [
+            "T1"
+          ]
+        }
       }
     },
     {
@@ -1726,26 +1924,29 @@
           "kind": "not found",
           "message": "Invalid route identifier specified"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
-              "name": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have are NotFoundException 404 'Invalid route identifier specified'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have answered NotFoundException 404.",
+            "tests": [
+              "T33"
+            ]
+          }
         }
       },
       "permission": "apigateway:PATCH on arn:aws:apigateway:{region}::/apis/{ApiId}/routes/{RouteId}",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/update.test.ts",
-            "name": "UpdateRoute changes the members it is given and keeps the ones it leaves out; an empty OperationName removes it",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The service authorization reference gives the IAM action and resource of UpdateRoute.",
+          "provider": [
+            "S23"
+          ]
+        },
+        "update": {
+          "statement": "UpdateRoute changed the given members and kept the omitted ones.",
+          "tests": [
+            "T7"
+          ]
+        }
       }
     },
     {
@@ -1767,39 +1968,41 @@
           "kind": "not found",
           "message": "Invalid route identifier specified"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
-              "name": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have are NotFoundException 404 'Invalid route identifier specified'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have answered NotFoundException 404.",
+            "tests": [
+              "T33"
+            ]
+          }
         }
       },
       "permission": "apigateway:DELETE on arn:aws:apigateway:{region}::/apis/{ApiId}/routes/{RouteId}",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/delete.test.ts",
-            "name": "DeleteRoute removes the route at once: GetRoute is NotFoundException and GetRoutes no longer lists it",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The service authorization reference gives the IAM action and resource of DeleteRoute.",
+          "provider": [
+            "S24"
+          ]
+        },
+        "delete": {
+          "statement": "DeleteRoute removed the route at once.",
+          "tests": [
+            "T34"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "DeleteRoute of a route that API Gateway manages, such as quick create's `$default` route, answers success and leaves the route.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/managed.test.ts",
-                "name": "the $default route that quick create makes has ApiGatewayManaged true; UpdateRoute changes it, its route key too, and DeleteRoute answers success but leaves it",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "DeleteRoute of the quick create `$default` route answered success and left the route.",
+              "tests": [
+                "T8"
+              ]
+            }
           }
         }
       ]
@@ -1884,15 +2087,19 @@
       ],
       "pageParameter": "NextToken",
       "permission": "apigateway:GET on arn:aws:apigateway:{region}::/apis/{ApiId}/routes",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/list.test.ts",
-            "name": "GetRoutes with MaxResults 1 answers one route a page, with a NextToken until the last page, and the pages hold each route of the API once, as GetRoute reads it",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The service authorization reference gives the IAM action and resource of GetRoutes.",
+          "provider": [
+            "S25"
+          ]
+        },
+        "pages": {
+          "statement": "With MaxResults 1, GetRoutes answered one route a page, with a NextToken until the last page.",
+          "tests": [
+            "T3"
+          ]
+        }
       }
     },
     {
@@ -1920,59 +2127,84 @@
           "kind": "not found",
           "message": "Invalid route identifier specified"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
-              "name": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have are NotFoundException 404 'Invalid route identifier specified'",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have answered NotFoundException 404.",
+            "tests": [
+              "T33"
+            ]
+          }
         }
       },
       "permission": "apigateway:DELETE on arn:aws:apigateway:{region}::/apis/{ApiId}/routes/{RouteId}/requestparameters/{RequestParameterKey}",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-            "name": "an HTTP route takes RequestParameters; UpdateRoute adds the entries it is given, replaces the value of a key that the route has, and keeps the others, also when it is given none, DeleteRouteRequestParameter removes one, and a key it doesn't have is NotFoundException 404",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-            "name": "on a WebSocket API, RequestParameters are refused on a route other than $connect; on $connect, DeleteRouteRequestParameter removes one entry",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The service authorization reference gives the IAM action and resource of DeleteRouteRequestParameter.",
+          "provider": [
+            "S26"
+          ]
+        },
+        "http": {
+          "statement": "DeleteRouteRequestParameter removed one entry of an HTTP route.",
+          "tests": [
+            "T21"
+          ]
+        },
+        "websocket": {
+          "statement": "DeleteRouteRequestParameter removed one entry of a WebSocket `$connect` route.",
+          "tests": [
+            "T22"
+          ]
+        }
       }
     }
   ],
   "operations": [
     {
       "name": "create",
-      "steps": [{ "oneOfCalls": ["CreateRoute"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "CreateRoute"
+          ]
+        }
+      ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
-              "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetRoute read a new route with no delay.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "notes": []
     },
-    { "name": "read", "steps": [{ "oneOfCalls": ["GetRoute"] }], "notes": [] },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GetRoute"
+          ]
+        }
+      ],
+      "notes": []
+    },
     {
       "name": "update",
       "steps": [
-        { "oneOfCalls": ["UpdateRoute"] },
         {
-          "oneOfCalls": ["DeleteRouteRequestParameter"],
+          "oneOfCalls": [
+            "UpdateRoute"
+          ]
+        },
+        {
+          "oneOfCalls": [
+            "DeleteRouteRequestParameter"
+          ],
           "when": "an entry of RequestParameters is removed"
         }
       ],
@@ -1980,58 +2212,65 @@
     },
     {
       "name": "delete",
-      "steps": [{ "oneOfCalls": ["DeleteRoute"] }],
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DeleteRoute"
+          ]
+        }
+      ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/delete.test.ts",
-              "name": "DeleteRoute removes the route at once: GetRoute is NotFoundException and GetRoutes no longer lists it",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "GetRoute answered NotFoundException and GetRoutes omitted the route at once after DeleteRoute.",
+            "tests": [
+              "T34"
+            ]
+          }
         }
       },
       "notes": []
     },
-    { "name": "list", "steps": [{ "oneOfCalls": ["GetRoutes"] }], "notes": [] }
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GetRoutes"
+          ]
+        }
+      ],
+      "notes": []
+    }
   ],
   "errors": [
     {
       "code": "BadRequestException",
       "kind": "invalid input",
       "status": 400,
-      "calls": ["CreateRoute", "UpdateRoute", "GetRoutes"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-            "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-            "name": "an HTTP API refuses ApiKeyRequired true, a ModelSelectionExpression and a RouteResponseSelectionExpression on CreateRoute and UpdateRoute, which then changes nothing, and RequestModels without a ModelSelectionExpression",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-            "name": "JWT and CUSTOM without an authorizer, with an authorizer the API doesn't have, or with an authorizer of the other type, are BadRequestException 400",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/apigatewayv2/route/target.test.ts",
-            "name": "Target integrations/{IntegrationId} is taken; a bare ID or another format is BadRequestException 400 on CreateRoute and UpdateRoute, and the ID of an integration that the API doesn't have is BadRequestException 400 with a message that differs between CreateRoute and UpdateRoute",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
-            "name": "on a WebSocket API, authorization is refused on a route other than $connect, JWT is refused on $connect, and AWS_IAM is taken on $connect",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "calls": [
+        "CreateRoute",
+        "UpdateRoute",
+        "GetRoutes"
+      ],
+      "claims": {
+        "documented": {
+          "statement": "The API model lists BadRequestException on route operations.",
+          "provider": [
+            "S27"
+          ]
+        },
+        "observed": {
+          "statement": "Refused route keys, settings, authorization and targets returned it.",
+          "tests": [
+            "T24",
+            "T9",
+            "T14",
+            "T31",
+            "T13"
+          ]
+        }
       }
     },
     {
@@ -2039,37 +2278,35 @@
       "kind": "already exists",
       "status": 409,
       "message": "Route with key {RouteKey} already exists for this API",
-      "calls": ["CreateRoute", "UpdateRoute"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-            "name": "CreateRoute with the route key of another route of the API, with the same input, with other values, or with the method in lowercase, is ConflictException 409 and creates nothing",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-            "name": "UpdateRoute changes the route key and keeps the RouteId; to the key of another route it is ConflictException 409 and changes nothing, and to the route's own key it succeeds",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "calls": [
+        "CreateRoute",
+        "UpdateRoute"
+      ],
+      "claims": {
+        "documented": {
+          "statement": "The API model lists ConflictException with HTTP 409.",
+          "provider": [
+            "S28"
+          ]
+        },
+        "observed": {
+          "statement": "A route key that another route had returned it.",
+          "tests": [
+            "T2",
+            "T27"
+          ]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-              "name": "CreateRoute with the route key of another route of the API, with the same input, with other values, or with the method in lowercase, is ConflictException 409 and creates nothing",
-              "verifiedAt": "2026-12-09"
-            },
-            {
-              "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
-              "name": "UpdateRoute changes the route key and keeps the RouteId; to the key of another route it is ConflictException 409 and changes nothing, and to the route's own key it succeeds",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "The refused calls created and changed nothing.",
+            "tests": [
+              "T2",
+              "T27"
+            ]
+          }
         }
       }
     },
@@ -2078,42 +2315,56 @@
       "kind": "quota",
       "status": 429,
       "message": "Maximum number of Scopes for this route has been reached.",
-      "calls": ["CreateRoute", "UpdateRoute"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-            "name": "10 scopes are taken; 11 are ConflictException 429 'Maximum number of Scopes for this route has been reached.' on CreateRoute and UpdateRoute, which change nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "calls": [
+        "CreateRoute",
+        "UpdateRoute"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "An 11th scope returned it with status 429 on CreateRoute and UpdateRoute.",
+          "tests": [
+            "T35"
+          ]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-              "name": "10 scopes are taken; 11 are ConflictException 429 'Maximum number of Scopes for this route has been reached.' on CreateRoute and UpdateRoute, which change nothing",
-              "verifiedAt": "2026-12-09"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "The refused calls changed nothing.",
+            "tests": [
+              "T35"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The error has the status 429, which the AWS SDK retries as throttling before it throws the error. The API model lists ConflictException for both calls only with the status 409.",
           "status": "verified",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json",
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-                "name": "10 scopes are taken; 11 are ConflictException 429 'Maximum number of Scopes for this route has been reached.' on CreateRoute and UpdateRoute, which change nothing",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
+          "claims": {
+            "documented": {
+              "statement": "The API model lists ConflictException for CreateRoute and UpdateRoute only with status 409.",
+              "provider": [
+                "S29"
+              ]
+            },
+            "observed": {
+              "statement": "The scope quota error had status 429.",
+              "tests": [
+                "T35"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "observed"
+              ],
+              "reason": "The model gives status 409, and the scope quota answered 429."
+            }
+          ]
         }
       ]
     },
@@ -2122,24 +2373,29 @@
       "kind": "not found",
       "status": 404,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists NotFoundException on the route calls.",
+            "provider": [
+              "S30"
+            ]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
-            "name": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have are NotFoundException 404 'Invalid route identifier specified'",
-            "verifiedAt": "2026-12-09"
-          },
-          {
-            "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
-            "name": "GetRoute, GetRoutes, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter on an API that doesn't exist are NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The API model lists NotFoundException on the route operations.",
+          "provider": [
+            "S30"
+          ]
+        },
+        "observed": {
+          "statement": "A missing route or a missing API returned it.",
+          "tests": [
+            "T33",
+            "T36"
+          ]
+        }
       }
     },
     {
@@ -2147,15 +2403,16 @@
       "kind": "invalid input",
       "message": "Invalid API identifier specified {account}:{ApiId}",
       "status": 404,
-      "calls": ["CreateRoute"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
-            "name": "CreateRoute on an API that doesn't exist is NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "calls": [
+        "CreateRoute"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "CreateRoute on an API that doesn't exist returned it.",
+          "tests": [
+            "T4"
+          ]
+        }
       }
     },
     {
@@ -2164,15 +2421,16 @@
       "reason": "The route has no request parameter with the key.",
       "message": "Invalid request parameter specified",
       "status": 404,
-      "calls": ["DeleteRouteRequestParameter"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
-            "name": "an HTTP route takes RequestParameters; UpdateRoute adds the entries it is given, replaces the value of a key that the route has, and keeps the others, also when it is given none, DeleteRouteRequestParameter removes one, and a key it doesn't have is NotFoundException 404",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "calls": [
+        "DeleteRouteRequestParameter"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "DeleteRouteRequestParameter of a key that the route doesn't have returned it.",
+          "tests": [
+            "T21"
+          ]
+        }
       }
     },
     {
@@ -2180,12 +2438,22 @@
       "kind": "retry",
       "status": 429,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+        "claims": {
+          "documented": {
+            "statement": "The API model lists TooManyRequestsException on the route calls.",
+            "provider": [
+              "S32"
+            ]
+          }
         }
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html"
+      "claims": {
+        "documented": {
+          "statement": "The quotas page limits management operations together to 10 requests per second with a burst of 40.",
+          "provider": [
+            "S31"
+          ]
+        }
       }
     }
   ],
@@ -2195,8 +2463,13 @@
       "measure": "Routes of one API",
       "max": "300 routes",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-quotas.html"
+      "claims": {
+        "documented": {
+          "statement": "The HTTP API quotas page gives 300 routes per API.",
+          "provider": [
+            "S33"
+          ]
+        }
       }
     },
     {
@@ -2208,15 +2481,19 @@
         "code": "ConflictException",
         "kind": "quota"
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-quotas.html",
-        "tests": [
-          {
-            "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
-            "name": "10 scopes are taken; 11 are ConflictException 429 'Maximum number of Scopes for this route has been reached.' on CreateRoute and UpdateRoute, which change nothing",
-            "verifiedAt": "2026-12-09"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "The HTTP API quotas page gives 10 scopes per route.",
+          "provider": [
+            "S34"
+          ]
+        },
+        "observed": {
+          "statement": "10 scopes were accepted and 11 refused.",
+          "tests": [
+            "T35"
+          ]
+        }
       }
     },
     {
@@ -2228,9 +2505,280 @@
         "kind": "retry"
       },
       "adjustable": false,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html"
+      "claims": {
+        "documented": {
+          "statement": "The quotas page limits management operations together to 10 requests per second with a burst of 40.",
+          "provider": [
+            "S31"
+          ]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "CreateRouteRequest.ApiId, smithy.api#required",
+        "S2": "GetRouteRequest.ApiId, smithy.api#required",
+        "S3": "UpdateRouteRequest.ApiId, smithy.api#required",
+        "S4": "DeleteRouteRequest.ApiId, smithy.api#required",
+        "S5": "GetRoutesRequest.ApiId, smithy.api#required",
+        "S6": "DeleteRouteRequestParameterRequest.ApiId, smithy.api#required",
+        "S7": "GetRouteRequest.RouteId, smithy.api#required",
+        "S8": "UpdateRouteRequest.RouteId, smithy.api#required",
+        "S9": "DeleteRouteRequest.RouteId, smithy.api#required",
+        "S10": "DeleteRouteRequestParameterRequest.RouteId, smithy.api#required",
+        "S16": "CreateRouteRequest.RouteKey, smithy.api#required",
+        "S27": "BadRequestException on the route operations",
+        "S28": "ConflictException on the route operations",
+        "S29": "ConflictException, httpError 409",
+        "S30": "NotFoundException on the route operations",
+        "S32": "TooManyRequestsException on the route operations"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-routes-routeid.html",
+      "basis": "specification",
+      "locations": {
+        "S11": "apiGatewayManaged"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-routes.html#CreateRoute",
+      "basis": "specification",
+      "locations": {
+        "S12": "apiKeyRequired",
+        "S13": "authorizationType",
+        "S14": "modelSelectionExpression",
+        "S15": "requestParameters",
+        "S20": "routeResponseSelectionExpression"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-routes.html",
+      "basis": "specification",
+      "locations": {
+        "S17": "HTTP method and resource path",
+        "S18": "Working with path variables"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/websocket-api-develop-routes.html",
+      "basis": "specification",
+      "locations": {
+        "S19": "Routes for WebSocket APIs, predefined routes $connect, $disconnect and $default"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html",
+      "basis": "specification",
+      "locations": {
+        "S21": "CreateRoute",
+        "S22": "GetRoute",
+        "S23": "UpdateRoute",
+        "S24": "DeleteRoute",
+        "S25": "GetRoutes",
+        "S26": "DeleteRouteRequestParameter"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html",
+      "basis": "specification",
+      "locations": {
+        "S31": "API Gateway quotas for creating, deploying and managing an API, Total operations"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-quotas.html",
+      "basis": "specification",
+      "locations": {
+        "S33": "Routes per API",
+        "S34": "Scopes per route"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/apigatewayv2/route/create-read.test.ts",
+      "name": "CreateRoute of an HTTP API with only RouteKey answers a RouteId, ApiKeyRequired false and AuthorizationType NONE, and GetRoute reads the same at once",
+      "verifiedAt": "2026-12-09"
+    },
+    "T2": {
+      "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
+      "name": "CreateRoute with the route key of another route of the API, with the same input, with other values, or with the method in lowercase, is ConflictException 409 and creates nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T3": {
+      "path": "tests/aws/apigatewayv2/route/list.test.ts",
+      "name": "GetRoutes with MaxResults 1 answers one route a page, with a NextToken until the last page, and the pages hold each route of the API once, as GetRoute reads it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T4": {
+      "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
+      "name": "CreateRoute on an API that doesn't exist is NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T5": {
+      "path": "tests/aws/apigatewayv2/route/delete.test.ts",
+      "name": "deleting the API deletes its routes: GetRoute is NotFoundException for the API",
+      "verifiedAt": "2026-12-09"
+    },
+    "T6": {
+      "path": "tests/aws/apigatewayv2/route/never-returned.test.ts",
+      "name": "CreateRoute, GetRoute, UpdateRoute and GetRoutes answer without the ApiId",
+      "verifiedAt": "2026-12-12"
+    },
+    "T7": {
+      "path": "tests/aws/apigatewayv2/route/update.test.ts",
+      "name": "UpdateRoute changes the members it is given and keeps the ones it leaves out; an empty OperationName removes it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T8": {
+      "path": "tests/aws/apigatewayv2/route/managed.test.ts",
+      "name": "the $default route that quick create makes has ApiGatewayManaged true; UpdateRoute changes it, its route key too, and DeleteRoute answers success but leaves it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T9": {
+      "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
+      "name": "an HTTP API refuses ApiKeyRequired true, a ModelSelectionExpression and a RouteResponseSelectionExpression on CreateRoute and UpdateRoute, which then changes nothing, and RequestModels without a ModelSelectionExpression",
+      "verifiedAt": "2026-12-09"
+    },
+    "T10": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "UpdateRoute with an empty list of scopes removes the scopes and keeps the authorizer",
+      "verifiedAt": "2026-12-09"
+    },
+    "T11": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "AuthorizationScopes with NONE or CUSTOM are BadRequestException 400",
+      "verifiedAt": "2026-12-09"
+    },
+    "T12": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "UpdateRoute to NONE or AWS_IAM of a route with scopes is BadRequestException 400 unless it also sends an empty list of scopes; then it removes the AuthorizerId and the scopes",
+      "verifiedAt": "2026-12-09"
+    },
+    "T13": {
+      "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
+      "name": "on a WebSocket API, authorization is refused on a route other than $connect, JWT is refused on $connect, and AWS_IAM is taken on $connect",
+      "verifiedAt": "2026-12-09"
+    },
+    "T14": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "JWT and CUSTOM without an authorizer, with an authorizer the API doesn't have, or with an authorizer of the other type, are BadRequestException 400",
+      "verifiedAt": "2026-12-09"
+    },
+    "T15": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "UpdateRoute with only an AuthorizationType that needs an authorizer, or only an AuthorizerId, on a route without one, is BadRequestException 400; with both it sets them",
+      "verifiedAt": "2026-12-09"
+    },
+    "T16": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "DeleteAuthorizer of an authorizer that a route uses is ConflictException 409, which names the authorizer and a route; once no route uses it, it can be deleted",
+      "verifiedAt": "2026-12-09"
+    },
+    "T17": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "an AuthorizerId with NONE or with no AuthorizationType is taken and not stored",
+      "verifiedAt": "2026-12-09"
+    },
+    "T18": {
+      "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
+      "name": "UpdateRoute replaces the RequestModels entries it is given and keeps the others, also when it is given none; an entry with an empty value removes it; the ModelSelectionExpression can be removed with an empty value only once no models are left",
+      "verifiedAt": "2026-12-09"
+    },
+    "T19": {
+      "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
+      "name": "a WebSocket route takes RequestModels that name the API's models with a ModelSelectionExpression, and refuses them without one",
+      "verifiedAt": "2026-12-09"
+    },
+    "T20": {
+      "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
+      "name": "a WebSocket route takes ApiKeyRequired true, a RouteResponseSelectionExpression and a ModelSelectionExpression, and refuses RequestModels that name a model the API doesn't have",
+      "verifiedAt": "2026-12-09"
+    },
+    "T21": {
+      "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
+      "name": "an HTTP route takes RequestParameters; UpdateRoute adds the entries it is given, replaces the value of a key that the route has, and keeps the others, also when it is given none, DeleteRouteRequestParameter removes one, and a key it doesn't have is NotFoundException 404",
+      "verifiedAt": "2026-12-09"
+    },
+    "T22": {
+      "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
+      "name": "on a WebSocket API, RequestParameters are refused on a route other than $connect; on $connect, DeleteRouteRequestParameter removes one entry",
+      "verifiedAt": "2026-12-09"
+    },
+    "T23": {
+      "path": "tests/aws/apigatewayv2/route/http-fields.test.ts",
+      "name": "a RequestParameters key that isn't a mapping expression is BadRequestException 400",
+      "verifiedAt": "2026-12-09"
+    },
+    "T24": {
+      "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
+      "name": "an HTTP API refuses a route key without a method, without a leading slash, with an unknown method or a WebSocket key, and a path with a space, a query, an empty part, a repeated variable or a greedy variable before the end, on CreateRoute and UpdateRoute, which then changes nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T25": {
+      "path": "tests/aws/apigatewayv2/route/websocket.test.ts",
+      "name": "a WebSocket API takes $connect, $disconnect, $default and any other key that doesn't start with $, such as one with a space or one that looks like an HTTP key, and refuses another key that starts with $",
+      "verifiedAt": "2026-12-09"
+    },
+    "T26": {
+      "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
+      "name": "UpdateRoute changes the key of a WebSocket route, $connect too, and refuses a key that starts with $ other than $connect, $disconnect and $default",
+      "verifiedAt": "2026-12-09"
+    },
+    "T27": {
+      "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
+      "name": "UpdateRoute changes the route key and keeps the RouteId; to the key of another route it is ConflictException 409 and changes nothing, and to the route's own key it succeeds",
+      "verifiedAt": "2026-12-09"
+    },
+    "T28": {
+      "path": "tests/aws/apigatewayv2/route/route-key.test.ts",
+      "name": "an HTTP API takes a method and a path, ANY, path variables, a greedy variable last, $default, and a path that differs only in case; a lowercase method is stored in capitals",
+      "verifiedAt": "2026-12-09"
+    },
+    "T29": {
+      "path": "tests/aws/apigatewayv2/route/websocket-models.test.ts",
+      "name": "a WebSocket route's RouteResponseSelectionExpression can only be $default, on CreateRoute and UpdateRoute, and UpdateRoute removes it with an empty value",
+      "verifiedAt": "2026-12-09"
+    },
+    "T30": {
+      "path": "tests/aws/apigatewayv2/route/target.test.ts",
+      "name": "DeleteIntegration of an integration that a route targets is ConflictException 409, which names the routes; UpdateRoute with an empty Target removes the target, and the integration can then be deleted",
+      "verifiedAt": "2026-12-09"
+    },
+    "T31": {
+      "path": "tests/aws/apigatewayv2/route/target.test.ts",
+      "name": "Target integrations/{IntegrationId} is taken; a bare ID or another format is BadRequestException 400 on CreateRoute and UpdateRoute, and the ID of an integration that the API doesn't have is BadRequestException 400 with a message that differs between CreateRoute and UpdateRoute",
+      "verifiedAt": "2026-12-09"
+    },
+    "T32": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "JWT takes a JWT authorizer, with or without scopes, CUSTOM takes a REQUEST authorizer, and AWS_IAM needs no authorizer",
+      "verifiedAt": "2026-12-09"
+    },
+    "T33": {
+      "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
+      "name": "GetRoute, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter of a route that the API doesn't have are NotFoundException 404 'Invalid route identifier specified'",
+      "verifiedAt": "2026-12-09"
+    },
+    "T34": {
+      "path": "tests/aws/apigatewayv2/route/delete.test.ts",
+      "name": "DeleteRoute removes the route at once: GetRoute is NotFoundException and GetRoutes no longer lists it",
+      "verifiedAt": "2026-12-09"
+    },
+    "T35": {
+      "path": "tests/aws/apigatewayv2/route/authorization.test.ts",
+      "name": "10 scopes are taken; 11 are ConflictException 429 'Maximum number of Scopes for this route has been reached.' on CreateRoute and UpdateRoute, which change nothing",
+      "verifiedAt": "2026-12-09"
+    },
+    "T36": {
+      "path": "tests/aws/apigatewayv2/route/not-found.test.ts",
+      "name": "GetRoute, GetRoutes, UpdateRoute, DeleteRoute and DeleteRouteRequestParameter on an API that doesn't exist are NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
+      "verifiedAt": "2026-12-09"
+    }
+  }
 }
