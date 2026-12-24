@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workflows/instance",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "provider": "Cloudflare",
   "service": "Workflows",
   "name": "Instance",
@@ -13,24 +13,19 @@
       {
         "behaviour": "A new launch can still fail with already_exists after Cloudflare acknowledges deletion. Poll detail until the instance is gone before reusing the ID. Retention expiry also freed the ID.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
-              "name": "deleting a waiting instance frees its ID for a new execution",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/cloudflare/workflows/instance/propagation.slow.test.ts",
-              "name": "an immediate launch can still use the old workflow version and a deleted ID can remain reserved",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/cloudflare/workflows/instance/retention.test.ts",
-              "name": "success retention expires completed and terminated runs while error retention expires failures",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "delete": {
+            "statement": "After an instance was deleted and gone, a later launch with the same ID succeeded.",
+            "tests": ["T1"]
+          },
+          "reserved": {
+            "statement": "A new launch could still fail with `already_exists` after Cloudflare acknowledged deletion.",
+            "tests": ["T2"]
+          },
+          "expiry": {
+            "statement": "Retention expiry also freed the ID.",
+            "tests": ["T3"]
+          }
         }
       }
     ]
@@ -54,74 +49,110 @@
       "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}`.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances`.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances`.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch`.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1delete/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete`.",
+              "provider": ["S5"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1terminate/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate`.",
+              "provider": ["S6"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/terminate",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1terminate/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/terminate`.",
+              "provider": ["S7"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}`.",
+              "provider": ["S8"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step`.",
+              "provider": ["S9"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1subscribe~1token/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token`.",
+              "provider": ["S10"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1events~1%7Bevent_type%7D/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}`.",
+              "provider": ["S11"]
+            }
           }
         },
         {
           "call": "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1status/patch"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `account_id` for `PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status`.",
+              "provider": ["S12"]
+            }
           }
         }
       ],
@@ -131,14 +162,11 @@
       ],
       "notes": [],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/overrides.test.ts",
-              "name": "both launch methods accept a hint outside the jurisdiction and omit placement and retention from instance responses",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "The instance responses omitted `account_id`.",
+            "tests": ["T4"]
+          }
         }
       }
     },
@@ -149,74 +177,110 @@
       "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}`.",
+              "provider": ["S13"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances`.",
+              "provider": ["S14"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances`.",
+              "provider": ["S15"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch`.",
+              "provider": ["S16"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1delete/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete`.",
+              "provider": ["S17"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1terminate/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate`.",
+              "provider": ["S18"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/terminate",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1terminate/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/terminate`.",
+              "provider": ["S19"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}`.",
+              "provider": ["S20"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step`.",
+              "provider": ["S21"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1subscribe~1token/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token`.",
+              "provider": ["S22"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1events~1%7Bevent_type%7D/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}`.",
+              "provider": ["S23"]
+            }
           }
         },
         {
           "call": "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1status/patch"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `workflow_name` for `PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status`.",
+              "provider": ["S24"]
+            }
           }
         }
       ],
@@ -230,14 +294,11 @@
         "whenMissing": {
           "result": "refused",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                  "name": "instance operations distinguish a missing workflow from a missing instance",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Instance operations on a workflow that doesn't exist were refused.",
+                "tests": ["T5"]
+              }
             }
           },
           "error": {
@@ -248,27 +309,21 @@
         "whenDeleted": {
           "behaviour": "A deleted workflow’s instance was still readable immediately by ID. The old ID still resolved and blocked reuse immediately after recreating the workflow. The new workflow’s list eventually omitted it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/propagation.slow.test.ts",
-                "name": "workflow deletion and name reuse do not immediately release an existing instance ID",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A deleted workflow's instance was still readable immediately by ID. The old ID still resolved and blocked reuse immediately after recreating the workflow. The new workflow's list eventually omitted it.",
+              "tests": ["T6"]
+            }
           }
         }
       },
       "notes": [],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/overrides.test.ts",
-              "name": "both launch methods accept a hint outside the jurisdiction and omit placement and retention from instance responses",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "The instance responses omitted `workflow_name`.",
+            "tests": ["T4"]
+          }
         }
       }
     },
@@ -280,50 +335,74 @@
       "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `id` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}`.",
+              "provider": ["S25"]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `id` for `DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}`.",
+              "provider": ["S26"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `id` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step`.",
+              "provider": ["S27"]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1subscribe~1token/get"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `id` for `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token`.",
+              "provider": ["S28"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1events~1%7Bevent_type%7D/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `id` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}`.",
+              "provider": ["S29"]
+            }
           }
         },
         {
           "call": "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1status/patch"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `id` for `PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status`.",
+              "provider": ["S30"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1terminate/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `id` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate`.",
+              "provider": ["S31"]
+            }
           }
         },
         {
           "call": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1delete/post"
+          "claims": {
+            "required": {
+              "statement": "The API reference requires `id` for `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete`.",
+              "provider": ["S32"]
+            }
           }
         }
       ],
@@ -341,27 +420,22 @@
       "readWhenNeverSet": {
         "assigned": true,
         "note": "API-generated IDs had a cf_ prefix followed by 64 lowercase hexadecimal characters.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-              "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-              "name": "batch launch skips existing IDs and preserves native, encoded and plain string payloads",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "IDs that the API generated had a `cf_` prefix followed by 64 lowercase hexadecimal characters.",
+            "tests": ["T7", "T8"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The API model also accepts historical IDs consisting of a hyphen followed by 64 lowercase hexadecimal characters in the two batch ID lists.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1delete/post"
+          "claims": {
+            "documented": {
+              "statement": "The API model also accepts historical IDs consisting of a hyphen followed by 64 lowercase hexadecimal characters in the two batch ID lists.",
+              "provider": ["S33"]
+            }
           }
         }
       ],
@@ -370,14 +444,11 @@
         {
           "valueOrPattern": "A leading hyphen, a period or more than 100 characters",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                  "name": "both launch methods validate identifiers, placement and retention before creating instances",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both launch methods refused the IDs `-bad`, `invalid.id` and one of 101 characters and created no instance.",
+                "tests": ["T9"]
+              }
             }
           },
           "error": {
@@ -389,14 +460,11 @@
         {
           "valueOrPattern": "The reserved cf_ prefix followed by exactly 64 lowercase hexadecimal characters",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                  "name": "both launch methods validate identifiers, placement and retention before creating instances",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both launch methods refused an ID of `cf_` followed by 64 lowercase hexadecimal characters and created no instance.",
+                "tests": ["T9"]
+              }
             }
           },
           "error": {
@@ -423,48 +491,43 @@
         {
           "behaviour": "Native JSON values reach the entrypoint intact. A string containing JSON stays a string, as does ordinary text.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "batch launch skips existing IDs and preserves native, encoded and plain string payloads",
-                "verifiedAt": "2026-12-17"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/post"
-          }
+          "claims": {
+            "model": {
+              "statement": "The API model describes `params` in a create request as a JSON-encoded string.",
+              "provider": ["S34"]
+            },
+            "native": {
+              "statement": "Native JSON values reached the entrypoint intact.",
+              "tests": ["T7", "T8"]
+            },
+            "strings": {
+              "statement": "A string containing JSON stayed a string, as did ordinary text.",
+              "tests": ["T7", "T8"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "native"],
+              "reason": "The API model describes a JSON-encoded string, but Cloudflare accepted native JSON values."
+            }
+          ]
         },
         {
           "behaviour": "Explicit null reached the Worker on both routes. With params omitted, the API omitted the field and the Worker received undefined. A scheduled run reported an empty object.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "batch launch skips existing IDs and preserves native, encoded and plain string payloads",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-                "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/values.test.ts",
-                "name": "explicit null and absent inputs have distinct representations in an instance and its step",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "null": {
+              "statement": "Explicit null reached the Worker on both launch routes.",
+              "tests": ["T10"]
+            },
+            "omitted": {
+              "statement": "With `params` omitted, the API omitted the field and the Worker received `undefined`.",
+              "tests": ["T10", "T7", "T8"]
+            },
+            "scheduled": {
+              "statement": "A scheduled run reported an empty object.",
+              "tests": ["T11"]
+            }
           }
         }
       ],
@@ -490,14 +553,11 @@
             {
               "valueOrPattern": "A string without a duration, such as wrong or invalid",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                      "name": "both launch methods validate identifiers, placement and retention before creating instances",
-                      "verifiedAt": "2026-12-17"
-                    }
-                  ]
+                "claims": {
+                  "observed": {
+                    "statement": "Both launch methods refused a `success_retention` of `wrong` and created no instance.",
+                    "tests": ["T9"]
+                  }
                 }
               },
               "error": {
@@ -522,14 +582,11 @@
             {
               "valueOrPattern": "A string without a duration, such as wrong or invalid",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                      "name": "both launch methods validate identifiers, placement and retention before creating instances",
-                      "verifiedAt": "2026-12-17"
-                    }
-                  ]
+                "claims": {
+                  "observed": {
+                    "statement": "Both launch methods refused an `error_retention` of `invalid` and created no instance.",
+                    "tests": ["T9"]
+                  }
                 }
               },
               "error": {
@@ -549,39 +606,30 @@
         {
           "behaviour": "On a workflow configured for one day, a one-second success override expired completed and terminated runs. A one-second error override expired failed runs. In each case, changing just the other duration left the control readable. Expiry is asynchronous.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/retention.test.ts",
-                "name": "success retention expires completed and terminated runs while error retention expires failures",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "On a workflow configured for one day, a one-second success override expired completed and terminated runs, and a one-second error override expired failed runs. Changing only the other duration left the control readable. Expiry is asynchronous.",
+              "tests": ["T3"]
+            }
           }
         },
         {
           "behaviour": "The API queued requests with -1, 0 and 80 days as error retention. The test does not establish how long the service actually keeps failed instances with those values.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/overrides.test.ts",
-                "name": "the create endpoints accept numeric and long retention values beyond workflow configuration bounds",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The API queued requests with -1, 0 and `80 days` as error retention. This doesn't establish how long failed instances are kept with those values.",
+              "tests": ["T12"]
+            }
           }
         }
       ],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/overrides.test.ts",
-              "name": "both launch methods accept a hint outside the jurisdiction and omit placement and retention from instance responses",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "The instance responses omitted `instance_retention`.",
+            "tests": ["T4"]
+          }
         }
       }
     },
@@ -617,14 +665,11 @@
         {
           "behaviour": "On an EU workflow, both launch routes accepted a wnam hint and the workflow still reported eu. This observation establishes acceptance only.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/overrides.test.ts",
-                "name": "both launch methods accept a hint outside the jurisdiction and omit placement and retention from instance responses",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "On an EU workflow, both launch routes accepted a `wnam` hint and the workflow still reported `eu`. This establishes acceptance only.",
+              "tests": ["T4"]
+            }
           }
         }
       ],
@@ -632,14 +677,11 @@
         {
           "valueOrPattern": "An unknown hint such as invalid",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                  "name": "both launch methods validate identifiers, placement and retention before creating instances",
-                  "verifiedAt": "2026-12-17"
-                }
-              ]
+            "claims": {
+              "observed": {
+                "statement": "Both launch methods refused the location hint `invalid` and created no instance.",
+                "tests": ["T9"]
+              }
             }
           },
           "error": {
@@ -650,14 +692,11 @@
         }
       ],
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/overrides.test.ts",
-              "name": "both launch methods accept a hint outside the jurisdiction and omit placement and retention from instance responses",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "The instance responses omitted `location_hint`.",
+            "tests": ["T4"]
+          }
         }
       }
     },
@@ -694,32 +733,25 @@
         {
           "behaviour": "An instance waiting for an event finished on its original version after a deployment and workflow PUT. A full restart of that instance ran the new version.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/restart.test.ts",
-                "name": "a running instance keeps its version until a full restart picks up the new deployment",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "continue": {
+              "statement": "An instance waiting for an event finished on its original version after a deployment and workflow PUT. A full restart of it ran the new version.",
+              "tests": ["T13"]
+            },
+            "launch": {
+              "statement": "A launch's receipt and detail reported the workflow's current `version_id`.",
+              "tests": ["T7"]
+            }
           }
         },
         {
           "behaviour": "A launch immediately after a configuration PUT can still use the previous version. Check the version in the receipt.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/propagation.slow.test.ts",
-                "name": "an immediate launch can still use the old workflow version and a deleted ID can remain reserved",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A launch immediately after a configuration PUT still used the previous version.",
+              "tests": ["T2"]
+            }
           }
         }
       ],
@@ -758,27 +790,21 @@
         {
           "behaviour": "At a concurrency cap of one, the second launch stayed queued with no start time until the first active step completed.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/limits.test.ts",
-                "name": "a workflow cap of one queues a second execution until the first active step finishes",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "At a concurrency cap of one, the second launch stayed queued with no start time until the first active step completed.",
+              "tests": ["T14"]
+            }
           }
         },
         {
           "behaviour": "A pending event wait still counted against the cap while the instance reported running. The second launch queued until the first instance was paused.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/concurrency.test.ts",
-                "name": "a queued run starts after pausing an active event wait and matches date bounds by creation time",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A pending event wait still counted against the cap while the instance reported `running`. The second launch stayed queued until the first instance was paused.",
+              "tests": ["T15"]
+            }
           }
         }
       ],
@@ -787,24 +813,19 @@
         "calls": [
           "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}"
         ],
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/events.test.ts",
-              "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/cloudflare/workflows/instance/status.test.ts",
-              "name": "terminate ends an active instance and records the source in the step log",
-              "verifiedAt": "2026-12-17"
-            },
-            {
-              "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
-              "name": "rollback outcome distinguishes a failed compensation from the original exception",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "complete": {
+            "statement": "A completed instance refused a late event.",
+            "tests": ["T16"]
+          },
+          "terminated": {
+            "statement": "A terminated instance refused a late event.",
+            "tests": ["T17"]
+          },
+          "errored": {
+            "statement": "An errored instance refused a late event.",
+            "tests": ["T18"]
+          }
         }
       }
     },
@@ -984,21 +1005,30 @@
         {
           "behaviour": "A completed execution can return structured JSON. The tested failed execution omitted output.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                "name": "failed attempts remain observable after a retry or a terminal error",
-                "verifiedAt": "2026-12-17"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/get"
-          }
+          "claims": {
+            "model": {
+              "statement": "The API model gives `output` as a required string or number.",
+              "provider": ["S35"]
+            },
+            "json": {
+              "statement": "A completed execution returned structured JSON.",
+              "tests": ["T7"]
+            },
+            "failed": {
+              "statement": "The tested failed execution omitted `output`.",
+              "tests": ["T19"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "json"],
+              "reason": "The API model gives a string or number, but the output was structured JSON."
+            },
+            {
+              "between": ["model", "failed"],
+              "reason": "The API model requires `output`, but the response omitted it."
+            }
+          ]
         }
       ]
     },
@@ -1054,14 +1084,11 @@
         {
           "behaviour": "After a workflow failure the rollback outcome and error are separate from the original execution error.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
-                "name": "rollback outcome distinguishes a failed compensation from the original exception",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "After a workflow failure, the rollback outcome and error were reported separately from the original execution error.",
+              "tests": ["T18"]
+            }
           }
         }
       ]
@@ -1098,15 +1125,15 @@
         {
           "behaviour": "The Worker received the same cron expression and epoch milliseconds as the detail response. The recorded time was at or after the planned minute in the instance ID and no later than the end of the execution.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workflows/build/trigger-workflows/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-                "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "A scheduled launch passes schedule details to the Worker.",
+              "provider": ["S36"]
+            },
+            "observed": {
+              "statement": "The Worker received the same cron expression and epoch milliseconds as the detail response. The recorded time was at or after the planned minute in the instance ID and no later than the end of the execution.",
+              "tests": ["T11"]
+            }
           }
         }
       ]
@@ -1122,14 +1149,11 @@
         {
           "behaviour": "A sleep followed by a step.do reported two steps and completed under a cap of one. Two step.do calls hit WorkflowFatalError after the first step under that cap. Both completed when the execution version allowed two steps.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/limits.test.ts",
-                "name": "the execution version sets the step limit and a sleep does not count toward it",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A sleep followed by a `step.do` reported two steps and completed under a cap of one. Two `step.do` calls hit `WorkflowFatalError` after the first step under that cap, and both completed when the execution version allowed two.",
+              "tests": ["T20"]
+            }
           }
         }
       ]
@@ -1266,14 +1290,11 @@
             {
               "behaviour": "An active attempt has a start time and null end, success and error values.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workflows/instance/limits.test.ts",
-                    "name": "a workflow cap of one queues a second execution until the first active step finishes",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "An active attempt had a start time and null `end`, `success` and `error`.",
+                  "tests": ["T14"]
+                }
               }
             }
           ]
@@ -1347,15 +1368,15 @@
                 {
                   "behaviour": "With sensitive set to output, the Worker received the original step value. The log and the full step read both returned the string [REDACTED].",
                   "status": "verified",
-                  "proof": {
-                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get",
-                    "tests": [
-                      {
-                        "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                        "name": "a stream step returns the original bytes, and sensitive output stays out of the log and step read",
-                        "verifiedAt": "2026-12-17"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "The step read uses `[REDACTED]` for sensitive outputs.",
+                      "provider": ["S37"]
+                    },
+                    "observed": {
+                      "statement": "With `sensitive: \"output\"`, the Worker received the original value, and the log and the full step read both returned `[REDACTED]`.",
+                      "tests": ["T21"]
+                    }
                   }
                 }
               ]
@@ -1369,19 +1390,15 @@
             {
               "behaviour": "A step with no explicit configuration reported five retries, a delay of 10,000 milliseconds, exponential backoff and a ten-minute timeout. The retry fixture kept its configured duration strings.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                    "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-                    "verifiedAt": "2026-12-17"
-                  },
-                  {
-                    "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                    "name": "failed attempts remain observable after a retry or a terminal error",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "default": {
+                  "statement": "A step with no explicit configuration reported five retries, a delay of 10,000 milliseconds, exponential backoff and a ten-minute timeout.",
+                  "tests": ["T22"]
+                },
+                "configured": {
+                  "statement": "A step with its own configuration kept the duration strings as configured.",
+                  "tests": ["T19"]
+                }
               }
             }
           ]
@@ -1399,32 +1416,25 @@
             {
               "behaviour": "The log displays structured JSON as text and can truncate it. For a stream it reports the byte count. Read the step separately for the full JSON or bytes.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                    "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-                    "verifiedAt": "2026-12-17"
-                  },
-                  {
-                    "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                    "name": "a stream step returns the original bytes, and sensitive output stays out of the log and step read",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "json": {
+                  "statement": "The log displayed structured JSON as text and truncated a long value. The step read returned the full JSON.",
+                  "tests": ["T22"]
+                },
+                "stream": {
+                  "statement": "For a stream the log reported the byte count, and the step read returned the bytes.",
+                  "tests": ["T21"]
+                }
               }
             },
             {
               "behaviour": "For null the log contained the text null and the full step read returned JSON null. For undefined the log contained JSON null and the full read omitted output.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/workflows/instance/values.test.ts",
-                    "name": "explicit null and absent inputs have distinct representations in an instance and its step",
-                    "verifiedAt": "2026-12-17"
-                  }
-                ]
+              "claims": {
+                "observed": {
+                  "statement": "For null, the log contained the text `null` and the full step read returned JSON null. For `undefined`, the log contained JSON null and the full read omitted `output`.",
+                  "tests": ["T10"]
+                }
               }
             }
           ]
@@ -1508,19 +1518,15 @@
         {
           "behaviour": "Repeated calls with the same name use separate occurrence numbers. Retries appear as attempts within a single step.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                "name": "failed attempts remain observable after a retry or a terminal error",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "occurrences": {
+              "statement": "Repeated calls with the same name got separate occurrence numbers.",
+              "tests": ["T22"]
+            },
+            "attempts": {
+              "statement": "Retries appeared as attempts within a single step.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -1583,74 +1589,51 @@
         }
       ],
       "permission": "Workers Admin or Workers Scripts Write on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-            "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "both launch methods validate identifiers, placement and retention before creating instances",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/retention.test.ts",
-            "name": "success retention expires completed and terminated runs while error retention expires failures",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/values.test.ts",
-            "name": "explicit null and absent inputs have distinct representations in an instance and its step",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/rename.test.ts",
-            "name": "a Worker rename reaches workflow reads without a new PUT and keeps the execution version",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/availability.slow.test.ts",
-            "name": "an immediate launch can fail to find the Worker while a later launch of the same version succeeds",
-            "verifiedAt": "2026-12-17"
-          }
-        ],
-        "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/post"
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `POST /accounts/{account_id}/workflows/{workflow_name}/instances` to create an instance.",
+          "provider": ["S38"]
+        },
+        "model": {
+          "statement": "The API model describes `params` as a JSON-encoded string.",
+          "provider": ["S38"]
+        },
+        "native": {
+          "statement": "The POST accepted native JSON values as `params`.",
+          "tests": ["T7"]
+        },
+        "observed": {
+          "statement": "The POST queued instances, refused repeated IDs and invalid input, and refused a missing workflow.",
+          "tests": ["T7", "T9", "T5", "T3", "T10", "T23", "T24"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "native"],
+          "reason": "The API model describes a JSON-encoded string, but Cloudflare accepted native JSON values."
+        }
+      ],
       "notFound": {
         "error": {
           "code": "10200",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A launch on a workflow that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A repeat with either the original or a changed payload fails. The original instance keeps its parameters.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A repeat with either the original or a changed payload failed. The original instance kept its parameters.",
+              "tests": ["T7"]
+            }
           }
         }
       ]
@@ -1711,92 +1694,69 @@
         }
       ],
       "permission": "Workers Admin or Workers Scripts Write on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-            "name": "batch launch skips existing IDs and preserves native, encoded and plain string payloads",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-            "name": "a repeated ID within one batch starts one execution",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "batch calls reject empty and oversized lists and require the correct body shape",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "both launch methods validate identifiers, placement and retention before creating instances",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/retention.test.ts",
-            "name": "success retention expires completed and terminated runs while error retention expires failures",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/values.test.ts",
-            "name": "explicit null and absent inputs have distinct representations in an instance and its step",
-            "verifiedAt": "2026-12-17"
-          }
-        ],
-        "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch/post"
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch` to create instances in a batch.",
+          "provider": ["S39"]
+        },
+        "model": {
+          "statement": "The API model describes each entry's `params` as a JSON-encoded string.",
+          "provider": ["S39"]
+        },
+        "native": {
+          "statement": "The batch accepted native JSON values as `params`.",
+          "tests": ["T8"]
+        },
+        "observed": {
+          "statement": "The batch queued instances, skipped existing IDs, and refused invalid entries and lists.",
+          "tests": ["T8", "T25", "T26", "T9", "T3", "T10"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "native"],
+          "reason": "The API model describes a JSON-encoded string, but Cloudflare accepted native JSON values."
+        }
+      ],
       "notFound": {
         "error": {
           "code": "10200",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A batch launch on a workflow that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Existing IDs are skipped, so the result can be shorter than the request or empty. When the same new ID occurred twice, only its first input ran.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "batch launch skips existing IDs and preserves native, encoded and plain string payloads",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-                "name": "a repeated ID within one batch starts one execution",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                "name": "batch calls reject empty and oversized lists and require the correct body shape",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "existing": {
+              "statement": "Existing IDs were skipped, so the result was shorter than the request or empty.",
+              "tests": ["T8"]
+            },
+            "repeated": {
+              "statement": "When the same new ID occurred twice, only its first input ran.",
+              "tests": ["T25"]
+            },
+            "limits": {
+              "statement": "An empty list and one of 101 entries were refused.",
+              "tests": ["T26"]
+            }
           }
         },
         {
           "behaviour": "A malformed ID or location in one entry caused the entire batch to fail without launching the valid entry.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                "name": "both launch methods validate identifiers, placement and retention before creating instances",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A malformed ID or location in one entry caused the entire batch to fail without launching the valid entry.",
+              "tests": ["T9"]
+            }
           }
         }
       ]
@@ -1944,81 +1904,51 @@
       ],
       "pageParameter": "cursor",
       "permission": "Workers Metadata Read-Only, Workers Editor, Workers Content Read-Only, Workers Admin, Individual Workers Metadata Read-Only, Individual Workers Editor, Individual Workers Content Read-Only, Individual Workers Admin, Workers Tail Read, Workers Scripts Write or Workers Scripts Read on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/list.test.ts",
-            "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/concurrency.test.ts",
-            "name": "a queued run starts after pausing an active event wait and matches date bounds by creation time",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/limits.test.ts",
-            "name": "a workflow cap of one queues a second execution until the first active step finishes",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-            "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `GET /accounts/{account_id}/workflows/{workflow_name}/instances` to list a workflow's instances.",
+          "provider": ["S40"]
+        },
+        "observed": {
+          "statement": "The list returned instances with their status, trigger, version and timestamps, and took cursor, page, status and date queries.",
+          "tests": ["T27", "T15", "T5", "T14", "T11"]
+        }
       },
       "notFound": {
         "error": {
           "code": "10200",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A list for a workflow that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The default is newest first. Use the returned cursor with the same direction. The last page omits the cursor. Numbered pages still work, but page and cursor together fail validation.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/list.test.ts",
-                "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The default order is newest first. A cursor was used with the same direction, and the last page omitted it. Numbered pages also worked, but `page` and `cursor` together failed validation.",
+              "tests": ["T27"]
+            }
           }
         },
         {
           "behaviour": "Status filters affect both results and total_count. UTC date bounds select by creation time. With a bound between creation and start, date_end included the queued execution and date_start excluded it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/list.test.ts",
-                "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/concurrency.test.ts",
-                "name": "a queued run starts after pausing an active event wait and matches date bounds by creation time",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "status": {
+              "statement": "Status filters affected both the results and `total_count`.",
+              "tests": ["T27"]
+            },
+            "dates": {
+              "statement": "UTC date bounds selected by creation time. With a bound between creation and start, `date_end` included the queued execution and `date_start` excluded it.",
+              "tests": ["T15"]
+            }
           }
         }
       ]
@@ -2195,94 +2125,51 @@
         }
       ],
       "permission": "Workers Metadata Read-Only, Workers Editor, Workers Content Read-Only, Workers Admin, Individual Workers Metadata Read-Only, Individual Workers Editor, Individual Workers Content Read-Only, Individual Workers Admin, Workers Tail Read, Workers Scripts Write or Workers Scripts Read on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-            "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/list.test.ts",
-            "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-            "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/events.test.ts",
-            "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-            "name": "failed attempts remain observable after a retry or a terminal error",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
-            "name": "termination runs registered rollback handlers only when requested",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
-            "name": "rollback outcome distinguishes a failed compensation from the original exception",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-            "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/limits.test.ts",
-            "name": "a workflow cap of one queues a second execution until the first active step finishes",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/values.test.ts",
-            "name": "explicit null and absent inputs have distinct representations in an instance and its step",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/availability.slow.test.ts",
-            "name": "an immediate launch can fail to find the Worker while a later launch of the same version succeeds",
-            "verifiedAt": "2026-12-17"
-          }
-        ],
-        "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/get"
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}` to read an instance.",
+          "provider": ["S41"]
+        },
+        "model": {
+          "statement": "The API model gives `params` as an object, and `output` as a required string or number.",
+          "provider": ["S41"]
+        },
+        "values": {
+          "statement": "The GET returned `params` and `output` values that weren't objects, strings or numbers, and omitted them when there were none.",
+          "tests": ["T7", "T10", "T19"]
+        },
+        "observed": {
+          "statement": "The GET returned the status, steps, attempts, rollback and schedule of executions.",
+          "tests": ["T27", "T22", "T16", "T28", "T18", "T11", "T14", "T24"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "values"],
+          "reason": "The responses don't match the types and required members in the API model."
+        }
+      ],
       "notFound": {
         "error": {
           "code": "10400",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A GET of an instance that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "With simple set to true, steps is empty. The step count, metadata and result are preserved. Descending order reverses the step list.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "With `simple` set to true, `steps` was empty, and the step count, metadata and result were kept. Descending order reversed the step list.",
+              "tests": ["T22"]
+            }
           }
         }
       ]
@@ -2374,111 +2261,100 @@
         }
       ],
       "permission": "Workers Metadata Read-Only, Workers Editor, Workers Content Read-Only, Workers Admin, Individual Workers Metadata Read-Only, Individual Workers Editor, Individual Workers Content Read-Only, Individual Workers Admin, Workers Tail Read, Workers Scripts Write or Workers Scripts Read on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-            "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-            "name": "a stream step returns the original bytes, and sensitive output stays out of the log and step read",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-            "name": "failed attempts remain observable after a retry or a terminal error",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/events.test.ts",
-            "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/values.test.ts",
-            "name": "explicit null and absent inputs have distinct representations in an instance and its step",
-            "verifiedAt": "2026-12-17"
-          }
-        ],
-        "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get"
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step` to read a step's full output.",
+          "provider": ["S42"]
+        },
+        "model": {
+          "statement": "The API model gives the step `output` as an object.",
+          "provider": ["S42"]
+        },
+        "values": {
+          "statement": "The step read returned outputs that weren't objects, such as a number, a `[REDACTED]` string and null, and omitted `output` for `undefined`.",
+          "tests": ["T19", "T21", "T10"]
+        },
+        "observed": {
+          "statement": "The step read returned full JSON, stream bytes and event waits, and refused selectors that matched no step.",
+          "tests": ["T22", "T16", "T5"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "values"],
+          "reason": "The API model gives an object, but the response had other values or omitted the field."
+        }
+      ],
       "notFound": {
         "error": {
           "code": "10400",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A step read for an instance that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Select a log entry with its suffixed name and type. An unsuffixed name, the wrong type or a nonexistent attempt returned step_not_found.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A log entry was selected with its suffixed name and type. An unsuffixed name, the wrong type or a nonexistent attempt returned `step_not_found`.",
+              "tests": ["T22"]
+            }
           }
         },
         {
           "behaviour": "A pending event wait reports waiting with null output. Once the matching event arrives, output contains its payload.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/events.test.ts",
-                "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A pending event wait reported `waiting` with null output. Once the matching event arrived, `output` contained its payload.",
+              "tests": ["T16"]
+            }
           }
         },
         {
           "behaviour": "A stream is returned as application/octet-stream. The generated method exposes the bytes as body instead of a JSON result.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                "name": "a stream step returns the original bytes, and sensitive output stays out of the log and step read",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "A step that returned a stream is served as `application/octet-stream`.",
+              "provider": ["S42"]
+            },
+            "observed": {
+              "statement": "The generated method exposed the bytes as `body` instead of a JSON result.",
+              "tests": ["T21"]
+            }
           }
         },
         {
           "behaviour": "During a retry the step read returned running with a null error while the log already contained a failed attempt. Selecting attempt 1 later returned the error. Attempt 2 returned the successful value.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-                "name": "failed attempts remain observable after a retry or a terminal error",
-                "verifiedAt": "2026-12-17"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get"
-          }
+          "claims": {
+            "model": {
+              "statement": "The API model says that `running` with a non-null `error` means that the step is retrying after a failed attempt.",
+              "provider": ["S42"]
+            },
+            "retry": {
+              "statement": "During a retry, the step read returned `running` with a null `error` while the log already contained a failed attempt.",
+              "tests": ["T19"]
+            },
+            "attempts": {
+              "statement": "Selecting attempt 1 later returned the error, and attempt 2 returned the successful value.",
+              "tests": ["T19"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "retry"],
+              "reason": "The step was retrying, but `error` was null."
+            }
+          ]
         }
       ]
     },
@@ -2515,49 +2391,41 @@
         }
       ],
       "permission": "Workers Metadata Read-Only, Workers Editor, Workers Content Read-Only, Workers Admin, Individual Workers Metadata Read-Only, Individual Workers Editor, Individual Workers Content Read-Only, Individual Workers Admin, Workers Tail Read, Workers Scripts Write or Workers Scripts Read on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1subscribe~1token/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/events.test.ts",
-            "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token` to make a subscription token.",
+          "provider": ["S43"]
+        },
+        "observed": {
+          "statement": "The call returned a token and a `wss://` URL, and refused a missing instance.",
+          "tests": ["T16", "T5"]
+        }
       },
       "notFound": {
         "error": {
           "code": "10400",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A token request for an instance that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Use the token with the returned WebSocket URL. Cloudflare documents a five-minute token lifetime and requires control plane v2 for event subscriptions.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1subscribe~1token/get",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/events.test.ts",
-                "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The token is used with the returned WebSocket URL. Cloudflare documents a five-minute token lifetime and requires control plane v2 for event subscriptions.",
+              "provider": ["S43"]
+            },
+            "observed": {
+              "statement": "The call returned a non-empty token and a `wss://` URL.",
+              "tests": ["T16"]
+            }
           }
         }
       ]
@@ -2606,81 +2474,66 @@
         }
       ],
       "permission": "Workers Admin or Workers Scripts Write on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1events~1%7Bevent_type%7D/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/events.test.ts",
-            "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/events.test.ts",
-            "name": "events for a later wait are buffered and consumed in arrival order",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/events.test.ts",
-            "name": "event bodies preserve arrays, strings, numbers, booleans and null",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "terminate ends an active instance and records the source in the step log",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
-            "name": "rollback outcome distinguishes a failed compensation from the original exception",
-            "verifiedAt": "2026-12-17"
-          }
-        ],
-        "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1events~1%7Bevent_type%7D/post"
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}` to send an event.",
+          "provider": ["S44"]
+        },
+        "model": {
+          "statement": "The API model gives the request body as an object.",
+          "provider": ["S44"]
+        },
+        "values": {
+          "statement": "The call accepted arrays, strings, numbers, booleans and null as the body.",
+          "tests": ["T29"]
+        },
+        "observed": {
+          "statement": "Events reached waiting and later steps, and finished instances refused them.",
+          "tests": ["T16", "T30", "T5", "T17", "T18"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "values"],
+          "reason": "The API model gives an object, but Cloudflare accepted other JSON values."
+        }
+      ],
       "notFound": {
         "error": {
           "code": "10400",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "An event sent to an instance that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A waiting step received an object, an array, a string, a number, a boolean and null unchanged. Events for a later wait were buffered and delivered in arrival order.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/events.test.ts",
-                "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/events.test.ts",
-                "name": "event bodies preserve arrays, strings, numbers, booleans and null",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/events.test.ts",
-                "name": "events for a later wait are buffered and consumed in arrival order",
-                "verifiedAt": "2026-12-17"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1events~1%7Bevent_type%7D/post"
-          }
+          "claims": {
+            "model": {
+              "statement": "The API model gives the event body as an object.",
+              "provider": ["S44"]
+            },
+            "values": {
+              "statement": "A waiting step received an object, an array, a string, a number, a boolean and null unchanged.",
+              "tests": ["T16", "T29"]
+            },
+            "buffered": {
+              "statement": "Events for a later wait were buffered and delivered in arrival order.",
+              "tests": ["T30"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "values"],
+              "reason": "The API model gives an object, but Cloudflare accepted other JSON values."
+            }
+          ]
         }
       ]
     },
@@ -2747,170 +2600,111 @@
         }
       ],
       "permission": "Workers Editor, Workers Admin, Individual Workers Editor, Individual Workers Admin or Workers Scripts Write on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1status/patch",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "pause and resume acknowledge transitions while a waiting execution keeps its steps and can finish",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "terminate ends an active instance and records the source in the step log",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/restart.test.ts",
-            "name": "a restart selector reuses earlier results and a full restart repeats every step",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/restart.test.ts",
-            "name": "a running instance keeps its version until a full restart picks up the new deployment",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
-            "name": "termination runs registered rollback handlers only when requested",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/restart.test.ts",
-            "name": "restart acknowledges an unmatched step without rerunning the completed execution",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "pause, resume and terminate accept options for other status changes",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/restart-states.test.ts",
-            "name": "a restart during an event wait replaces the active run and reuses the instance ID",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status` to change an instance's status.",
+          "provider": ["S45"]
+        },
+        "observed": {
+          "statement": "The PATCH paused, resumed, terminated and restarted instances.",
+          "tests": ["T31", "T17", "T32", "T13", "T28", "T33", "T34", "T35"]
+        }
       },
       "notFound": {
         "error": {
           "code": "10400",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A status change for an instance that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The receipt can precede the state change. Pause acknowledged waitingForPause. Poll for paused before resuming. The same execution kept the steps it had already completed.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/status.test.ts",
-                "name": "pause and resume acknowledge transitions while a waiting execution keeps its steps and can finish",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The receipt could precede the state change: pause acknowledged `waitingForPause`. The test polled for `paused` before resuming. The same execution kept its completed steps.",
+              "tests": ["T31"]
+            }
           }
         },
         {
           "behaviour": "For a restart, from identifies the unsuffixed step name, type and one-based occurrence. Earlier steps kept their values. The selected step and later steps ran again. Omitting from reran every step.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/restart.test.ts",
-                "name": "a restart selector reuses earlier results and a full restart repeats every step",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "For a restart, `from` identified the unsuffixed step name, type and one-based occurrence. Earlier steps kept their values, and the selected step and later steps ran again. Omitting `from` reran every step.",
+              "tests": ["T32"]
+            }
           }
         },
         {
           "behaviour": "Use rollback on terminate to run registered compensation handlers. With rollback false the tested steps had no rollback entries.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
-                "name": "termination runs registered rollback handlers only when requested",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "Terminate with `rollback` ran the registered compensation handlers. With `rollback: false` the tested steps had no rollback entries.",
+              "tests": ["T28"]
+            }
           }
         },
         {
           "behaviour": "Resume and terminate both failed with a conflict on a completed instance.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/status.test.ts",
-                "name": "pause and resume acknowledge transitions while a waiting execution keeps its steps and can finish",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "Resume and terminate both failed with a conflict on a completed instance.",
+              "tests": ["T31"]
+            }
           }
         },
         {
           "behaviour": "A restart with an unmatched step name returned queued. Subsequent reads still showed the previous result and timestamps. A matching selector changed both.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/restart.test.ts",
-                "name": "restart acknowledges an unmatched step without rerunning the completed execution",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A restart with an unmatched step name returned `queued`, and later reads still showed the previous result and timestamps. A matching selector changed both.",
+              "tests": ["T33"]
+            }
           }
         },
         {
           "behaviour": "The model describes from for restart and rollback for terminate. Pause and resume also accepted both properties and kept the completed step. Terminate accepted from.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1status/patch",
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/status.test.ts",
-                "name": "pause, resume and terminate accept options for other status changes",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "The model describes `from` for restart and `rollback` for terminate.",
+              "provider": ["S45"]
+            },
+            "observed": {
+              "statement": "Pause and resume also accepted both properties and kept the completed step. Terminate accepted `from`.",
+              "tests": ["T34"]
+            }
           }
         },
         {
           "behaviour": "Pause returned waitingForPause even for paused and completed instances. Repeated reads of the completed instance still returned its original result.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/status.test.ts",
-                "name": "pause and resume acknowledge transitions while a waiting execution keeps its steps and can finish",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "Pause returned `waitingForPause` even for paused and completed instances. Repeated reads of the completed instance still returned its original result.",
+              "tests": ["T31"]
+            }
           }
         },
         {
           "behaviour": "A full restart during an active event wait accepted the same ID and parameters. The queue time changed and the first step generated a new value before the instance waited again.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/restart-states.test.ts",
-                "name": "a restart during an event wait replaces the active run and reuses the instance ID",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A full restart during an active event wait accepted the same ID and parameters. The queue time changed and the first step generated a new value before the instance waited again.",
+              "tests": ["T35"]
+            }
           }
         }
       ]
@@ -2946,59 +2740,60 @@
         }
       ],
       "permission": "Workers Admin or Workers Scripts Write on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1terminate/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "batch termination counts active executions, ignores missing and finished IDs and leaves a control running",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "batch calls reject empty and oversized lists and require the correct body shape",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-            "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-            "verifiedAt": "2026-12-17"
-          }
-        ],
-        "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1terminate/post"
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate` to terminate instances in a batch.",
+          "provider": ["S46"]
+        },
+        "model": {
+          "statement": "The API model restricts each ID to user-created and hyphen-prefixed patterns.",
+          "provider": ["S46"]
+        },
+        "scheduled": {
+          "statement": "The batch accepted a scheduled instance's ID, which contains spaces and `*`.",
+          "tests": ["T11"]
+        },
+        "observed": {
+          "statement": "The batch terminated active instances, refused empty and oversized lists, and refused a missing workflow.",
+          "tests": ["T36", "T26", "T5"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "scheduled"],
+          "reason": "Cloudflare accepted an ID that the API model's pattern refuses."
+        }
+      ],
       "notes": [
         {
           "behaviour": "The response counted the two active IDs in a mixed batch. A missing ID and a completed instance did not add to the count. Repeating the request after termination returned zero.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/status.test.ts",
-                "name": "batch termination counts active executions, ignores missing and finished IDs and leaves a control running",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "The response counted the two active IDs in a mixed batch. A missing ID and a completed instance didn't add to the count. Repeating the request after termination returned zero.",
+              "tests": ["T36"]
+            }
           }
         },
         {
           "behaviour": "The batch accepted a scheduled ID containing spaces and an asterisk despite the model’s pattern. For a completed instance it counted zero. Single read and delete accepted that ID, but batch deletion rejected it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-                "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-                "verifiedAt": "2026-12-17"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1terminate/post"
-          }
+          "claims": {
+            "model": {
+              "statement": "The API model's pattern allows no spaces or `*` in an ID.",
+              "provider": ["S46"]
+            },
+            "accepted": {
+              "statement": "The batch accepted a scheduled ID containing spaces and `*`, and counted zero for the completed instance. Single read and delete accepted that ID, but batch deletion rejected it.",
+              "tests": ["T11"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "accepted"],
+              "reason": "Cloudflare accepted an ID that the API model's pattern refuses."
+            }
+          ]
         }
       ]
     },
@@ -3025,36 +2820,46 @@
         }
       ],
       "permission": "Workers Metadata Read-Only, Workers Editor, Workers Content Read-Only, Workers Admin, Individual Workers Metadata Read-Only, Individual Workers Editor, Individual Workers Content Read-Only, Individual Workers Admin, Workers Tail Read, Workers Scripts Write or Workers Scripts Read on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1terminate/get",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "the termination job endpoint returns an internal error with and without a workflow",
-            "verifiedAt": "2026-12-17"
-          }
-        ],
-        "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1terminate/get"
+      "claims": {
+        "model": {
+          "statement": "The OpenAPI document describes `GET /accounts/{account_id}/workflows/{workflow_name}/instances/terminate` to return the status of a bulk termination job, `running` or `not_running`.",
+          "provider": ["S47"]
+        },
+        "observed": {
+          "statement": "The GET returned an internal error on the test account, with and without a workflow.",
+          "tests": ["T37"]
+        }
       },
+      "conflicts": [
+        {
+          "between": ["model", "observed"],
+          "reason": "The API model describes a status response, but the call failed."
+        }
+      ],
       "notes": [
         {
           "behaviour": "This endpoint describes workflow-wide termination. It returned an internal error on the test account for both an existing and an absent workflow. Verify batch termination through the individual instance statuses.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-                "name": "the termination job endpoint returns an internal error with and without a workflow",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/status.test.ts",
-                "name": "batch termination counts active executions, ignores missing and finished IDs and leaves a control running",
-                "verifiedAt": "2026-12-17"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1terminate/get"
-          }
+          "claims": {
+            "model": {
+              "statement": "The endpoint describes workflow-wide termination.",
+              "provider": ["S47"]
+            },
+            "error": {
+              "statement": "It returned an internal error on the test account for both an existing and an absent workflow.",
+              "tests": ["T37"]
+            },
+            "verify": {
+              "statement": "Batch termination was verified through the individual instance statuses.",
+              "tests": ["T36"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "error"],
+              "reason": "The API model describes the endpoint, but it failed for existing and absent workflows."
+            }
+          ]
         },
         {
           "behaviour": "A working way to start a workflow-wide termination job could not be verified.",
@@ -3095,53 +2900,37 @@
         }
       ],
       "permission": "Workers Admin, Individual Workers Admin or Workers Scripts Write on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/delete",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
-            "name": "deleting a waiting instance frees its ID for a new execution",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-            "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}` to delete an instance.",
+          "provider": ["S48"]
+        },
+        "observed": {
+          "statement": "The DELETE removed waiting and completed instances, including a scheduled one, and refused a missing instance.",
+          "tests": ["T1", "T5", "T11"]
+        }
       },
       "notFound": {
         "error": {
           "code": "10400",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-              "name": "instance operations distinguish a missing workflow from a missing instance",
-              "verifiedAt": "2026-12-17"
-            }
-          ]
+        "claims": {
+          "observed": {
+            "statement": "A DELETE of an instance that doesn't exist was refused.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Deleting while an execution waited for an event removed its recorded state. A later launch with the same ID started with a new queue time and fresh parameters.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
-                "name": "deleting a waiting instance frees its ID for a new execution",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "Deleting while an execution waited for an event removed its recorded state. A later launch with the same ID started with a new queue time and fresh parameters.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -3184,43 +2973,25 @@
         }
       ],
       "permission": "Workers Admin or Workers Scripts Write on the account.",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1delete/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
-            "name": "batch deletion reports repeated successes and per-ID errors and preserves omitted instances",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "batch calls reject empty and oversized lists and require the correct body shape",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-            "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "The OpenAPI document describes `POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete` to delete instances in a batch.",
+          "provider": ["S49"]
+        },
+        "observed": {
+          "statement": "The batch reported deleted IDs and per-ID errors, refused empty and oversized lists and a missing workflow, and rejected a scheduled ID.",
+          "tests": ["T38", "T26", "T5", "T11"]
+        }
       },
       "notes": [
         {
           "behaviour": "Each occurrence of a deleted ID has its own success entry. Missing IDs appear in errors with numeric code 10400, including on repeat requests.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
-                "name": "batch deletion reports repeated successes and per-ID errors and preserves omitted instances",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "Each occurrence of a deleted ID had its own success entry. Missing IDs appeared in `errors` with numeric code 10400, also on repeat requests.",
+              "tests": ["T38"]
+            }
           }
         }
       ]
@@ -3241,32 +3012,25 @@
         {
           "behaviour": "A successful receipt means the instance was queued. Check detail for execution errors. A missing class failed before its first step even though an exported class on the same Worker ran successfully. After deleting the Worker, both launch methods reported a missing workflow even though workflow detail still showed the definition.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/parents.test.ts",
-                "name": "the API can queue an instance for a stored class that the Worker does not export",
-                "verifiedAt": "2026-12-17"
-              },
-              {
-                "path": "tests/cloudflare/workflows/instance/parents.test.ts",
-                "name": "a deleted Worker can be replaced without recreating the workflow",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "missingClass": {
+              "statement": "A successful receipt meant the instance was queued. A missing class failed before its first step, although an exported class on the same Worker ran successfully.",
+              "tests": ["T39"]
+            },
+            "deletedWorker": {
+              "statement": "After the Worker was deleted, both launch methods reported a missing workflow, although workflow detail still showed the definition.",
+              "tests": ["T40"]
+            }
           }
         },
         {
           "behaviour": "A launch immediately after deployment returned queued and then failed before its first step with the error “Worker not found.” A later launch of the same version completed without a new deployment. The first instance stayed errored.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workflows/instance/availability.slow.test.ts",
-                "name": "an immediate launch can fail to find the Worker while a later launch of the same version succeeds",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
+          "claims": {
+            "observed": {
+              "statement": "A launch immediately after deployment returned `queued` and then failed before its first step with `Worker not found.` A later launch of the same version completed without a new deployment. The first instance stayed errored.",
+              "tests": ["T24"]
+            }
           }
         }
       ]
@@ -3339,44 +3103,35 @@
       "kind": "invalid input",
       "status": 400,
       "message": "workflows.api.error.body",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/list.test.ts",
-            "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-            "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "batch calls reject empty and oversized lists and require the correct body shape",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "both launch methods validate identifiers, placement and retention before creating instances",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/events.test.ts",
-            "name": "events for a later wait are buffered and consumed in arrival order",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "terminate ends an active instance and records the source in the step log",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
-            "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "list": {
+          "statement": "Invalid list queries were refused with 400 10002.",
+          "tests": ["T27"]
+        },
+        "step": {
+          "statement": "Invalid step selectors and read options were refused with 400 10002.",
+          "tests": ["T22"]
+        },
+        "batch": {
+          "statement": "Empty, oversized and misshaped batch lists were refused with 400 10002.",
+          "tests": ["T26"]
+        },
+        "create": {
+          "statement": "An invalid location hint or retention string was refused with 400 10002.",
+          "tests": ["T9"]
+        },
+        "events": {
+          "statement": "An event without a body or with an invalid type was refused with 400 10002.",
+          "tests": ["T30"]
+        },
+        "status": {
+          "statement": "Invalid status changes were refused with 400 10002.",
+          "tests": ["T17"]
+        },
+        "scheduled": {
+          "statement": "Batch deletion of a scheduled ID was refused with 400 10002.",
+          "tests": ["T11"]
+        }
       }
     },
     {
@@ -3397,14 +3152,11 @@
         "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}",
         "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "An operation on a missing workflow was refused with 404 10200.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -3420,19 +3172,15 @@
         "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}",
         "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "instance operations distinguish a missing workflow from a missing instance",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
-            "name": "deleting a waiting instance frees its ID for a new execution",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "An operation on a missing instance was refused with 404 10400.",
+          "tests": ["T5"]
+        },
+        "deleted": {
+          "statement": "A deleted instance was refused with 404 10400.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -3443,14 +3191,11 @@
       "calls": [
         "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "pause and resume acknowledge transitions while a waiting execution keeps its steps and can finish",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Terminate on a completed instance was refused with 409 10401.",
+          "tests": ["T31"]
+        }
       }
     },
     {
@@ -3461,14 +3206,11 @@
       "calls": [
         "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "pause and resume acknowledge transitions while a waiting execution keeps its steps and can finish",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Resume on a completed instance was refused with 409 10403.",
+          "tests": ["T31"]
+        }
       }
     },
     {
@@ -3478,8 +3220,11 @@
       "calls": [
         "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status"
       ],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1status/patch"
+      "claims": {
+        "documented": {
+          "statement": "Cloudflare documents a refusal when the instance is in a state that prevents a restart.",
+          "provider": ["S50"]
+        }
       },
       "notes": [
         {
@@ -3499,14 +3244,11 @@
         "POST /accounts/{account_id}/workflows/{workflow_name}/instances",
         "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "both launch methods validate identifiers, placement and retention before creating instances",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "An invalid or reserved instance ID was refused with 400 10404.",
+          "tests": ["T9"]
+        }
       }
     },
     {
@@ -3517,19 +3259,15 @@
       "calls": [
         "POST /accounts/{account_id}/workflows/{workflow_name}/instances"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/launch.test.ts",
-            "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
-            "name": "deleting a waiting instance frees its ID for a new execution",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "single": {
+          "statement": "A repeated launch of an ID was refused with 400 10405.",
+          "tests": ["T7"]
+        },
+        "reuse": {
+          "statement": "After the instance was deleted and gone, the ID launched again.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -3540,24 +3278,19 @@
       "calls": [
         "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/events.test.ts",
-            "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/status.test.ts",
-            "name": "terminate ends an active instance and records the source in the step log",
-            "verifiedAt": "2026-12-17"
-          },
-          {
-            "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
-            "name": "rollback outcome distinguishes a failed compensation from the original exception",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "complete": {
+          "statement": "An event for a completed instance was refused with 400 10407.",
+          "tests": ["T16"]
+        },
+        "terminated": {
+          "statement": "An event for a terminated instance was refused with 400 10407.",
+          "tests": ["T17"]
+        },
+        "errored": {
+          "statement": "An event for an errored instance was refused with 400 10407.",
+          "tests": ["T18"]
+        }
       }
     },
     {
@@ -3568,14 +3301,11 @@
       "calls": [
         "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/steps.test.ts",
-            "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "A step selector that matched no step was refused with 404 10410.",
+          "tests": ["T22"]
+        }
       }
     },
     {
@@ -3583,49 +3313,61 @@
       "kind": "unknown",
       "status": 500,
       "message": "workflows.api.error.internal_server",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "the termination job endpoint returns an internal error with and without a workflow",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "The termination job read returned 500 10001.",
+          "tests": ["T37"]
+        }
       }
     },
     {
       "kind": "retry",
       "status": 429,
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "Cloudflare documents a 429 for rate limited requests.",
+          "provider": ["S51"]
+        }
       },
       "notes": [
         {
           "behaviour": "A create or restart counts toward the launch rate.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+          "claims": {
+            "documented": {
+              "statement": "A create or restart counts toward the launch rate.",
+              "provider": ["S51"]
+            }
           }
         },
         {
           "behaviour": "Repeated requests for absent instances can be rate limited. The Retry-After header gives the wait in seconds.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/get"
+          "claims": {
+            "documented": {
+              "statement": "Repeated requests for absent instances can be rate limited. The `Retry-After` header gives the wait in seconds.",
+              "provider": ["S52"]
+            }
           }
         },
         {
           "behaviour": "Subscription token requests for absent instances can also trigger a limit on lookups.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1subscribe~1token/get"
+          "claims": {
+            "documented": {
+              "statement": "Subscription token requests for absent instances can also trigger a limit on lookups.",
+              "provider": ["S53"]
+            }
           }
         },
         {
           "behaviour": "The service limits full step output requests.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get"
+          "claims": {
+            "documented": {
+              "statement": "The service limits full step output requests.",
+              "provider": ["S54"]
+            }
           }
         },
         {
@@ -3642,15 +3384,21 @@
       "calls": [
         "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step"
       ],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get"
+      "claims": {
+        "documented": {
+          "statement": "Cloudflare documents a 500 on the step read.",
+          "provider": ["S54"]
+        }
       },
       "notes": [
         {
           "behaviour": "Cloudflare documents this response when a completed step has missing or corrupt stored output.",
           "status": "verified",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get"
+          "claims": {
+            "documented": {
+              "statement": "Cloudflare documents this response when a completed step has missing or corrupt stored output.",
+              "provider": ["S54"]
+            }
           }
         }
       ]
@@ -3661,63 +3409,81 @@
       "scope": "call",
       "measure": "Instances in a batch create, delete or terminate request",
       "max": "100",
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch/post",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workflows/instance/validation.test.ts",
-            "name": "batch calls reject empty and oversized lists and require the correct body shape",
-            "verifiedAt": "2026-12-17"
-          }
-        ]
+      "claims": {
+        "documented": {
+          "statement": "A batch create, delete or terminate request takes at most 100 instances.",
+          "provider": ["S55"]
+        },
+        "observed": {
+          "statement": "Each batch call refused a list of 101 IDs.",
+          "tests": ["T26"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "Event payload",
       "max": "1 MiB",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "An event payload can be at most 1 MiB.",
+          "provider": ["S56"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Non-stream result of one step",
       "max": "1 MiB",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "The non-stream result of one step can be at most 1 MiB.",
+          "provider": ["S57"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Persisted instance state including streams",
       "max": "100 MB on Workers Free and 1 GB on Workers Paid",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "Persisted instance state, including streams, is limited to 100 MB on Workers Free and 1 GB on Workers Paid.",
+          "provider": ["S58"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Retries per step",
       "max": "10,000",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "A step can be retried at most 10,000 times.",
+          "provider": ["S59"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "One sleep",
       "max": "365 days",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "One sleep can last at most 365 days.",
+          "provider": ["S60"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Queued instances per account",
       "max": "100,000 on Workers Free and 2,000,000 on Workers Paid",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "An account can have at most 100,000 queued instances on Workers Free and 2,000,000 on Workers Paid.",
+          "provider": ["S61"]
+        }
       }
     },
     {
@@ -3727,25 +3493,386 @@
       "error": {
         "kind": "retry"
       },
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "Launches and restarts are limited to 100 per second on Workers Free. On Workers Paid the limits are 300 per account and 100 per workflow.",
+          "provider": ["S62"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "CPU time per step",
       "max": "10 milliseconds on Workers Free. Workers Paid defaults to 30 seconds and allows up to 5 minutes.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "CPU time per step is limited to 10 milliseconds on Workers Free. Workers Paid defaults to 30 seconds and allows up to 5 minutes.",
+          "provider": ["S63"]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "Subrequests per instance",
       "max": "50 per request on Workers Free. Workers Paid defaults to 10,000 per request and allows up to 10 million.",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      "claims": {
+        "documented": {
+          "statement": "An instance can make 50 subrequests per request on Workers Free. Workers Paid defaults to 10,000 per request and allows up to 10 million.",
+          "provider": ["S64"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/get",
+      "basis": "specification",
+      "locations": {
+        "S1": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}, account_id",
+        "S13": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}, workflow_name",
+        "S25": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}, id",
+        "S35": "output",
+        "S41": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}",
+        "S52": "Error 10002"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/get",
+      "basis": "specification",
+      "locations": {
+        "S2": "GET /accounts/{account_id}/workflows/{workflow_name}/instances, account_id",
+        "S14": "GET /accounts/{account_id}/workflows/{workflow_name}/instances, workflow_name",
+        "S40": "GET /accounts/{account_id}/workflows/{workflow_name}/instances"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances/post",
+      "basis": "specification",
+      "locations": {
+        "S3": "POST /accounts/{account_id}/workflows/{workflow_name}/instances, account_id",
+        "S15": "POST /accounts/{account_id}/workflows/{workflow_name}/instances, workflow_name",
+        "S34": "params",
+        "S38": "POST /accounts/{account_id}/workflows/{workflow_name}/instances"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch/post",
+      "basis": "specification",
+      "locations": {
+        "S4": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch, account_id",
+        "S16": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch, workflow_name",
+        "S39": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch",
+        "S55": "Instances in a batch create, delete or terminate request"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1delete/post",
+      "basis": "specification",
+      "locations": {
+        "S5": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete, account_id",
+        "S17": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete, workflow_name",
+        "S32": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete, id",
+        "S33": "id",
+        "S49": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/delete"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1batch~1terminate/post",
+      "basis": "specification",
+      "locations": {
+        "S6": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate, account_id",
+        "S18": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate, workflow_name",
+        "S31": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate, id",
+        "S46": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/batch/terminate"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1terminate/get",
+      "basis": "specification",
+      "locations": {
+        "S7": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/terminate, account_id",
+        "S19": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/terminate, workflow_name",
+        "S47": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/terminate"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D/delete",
+      "basis": "specification",
+      "locations": {
+        "S8": "DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}, account_id",
+        "S20": "DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}, workflow_name",
+        "S26": "DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}, id",
+        "S48": "DELETE /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1step/get",
+      "basis": "specification",
+      "locations": {
+        "S9": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step, account_id",
+        "S21": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step, workflow_name",
+        "S27": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step, id",
+        "S37": "steps config sensitive",
+        "S42": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/step",
+        "S54": "Error 10002"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1subscribe~1token/get",
+      "basis": "specification",
+      "locations": {
+        "S10": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token, account_id",
+        "S22": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token, workflow_name",
+        "S28": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token, id",
+        "S43": "GET /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/subscribe/token",
+        "S53": "Error 10002"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1events~1%7Bevent_type%7D/post",
+      "basis": "specification",
+      "locations": {
+        "S11": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}, account_id",
+        "S23": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}, workflow_name",
+        "S29": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}, id",
+        "S44": "POST /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/events/{event_type}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1status/patch",
+      "basis": "specification",
+      "locations": {
+        "S12": "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status, account_id",
+        "S24": "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status, workflow_name",
+        "S30": "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status, id",
+        "S45": "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status",
+        "S50": "Error 10002"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workflows/build/trigger-workflows/",
+      "basis": "specification",
+      "locations": {
+        "S36": "schedule"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workflows/reference/limits/",
+      "basis": "specification",
+      "locations": {
+        "S51": "Error 10002",
+        "S56": "Event payload",
+        "S57": "Non-stream result of one step",
+        "S58": "Persisted instance state including streams",
+        "S59": "Retries per step",
+        "S60": "One sleep",
+        "S61": "Queued instances per account",
+        "S62": "Launches and restarts per second",
+        "S63": "CPU time per step",
+        "S64": "Subrequests per instance"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
+      "name": "deleting a waiting instance frees its ID for a new execution",
+      "verifiedAt": "2026-12-17"
+    },
+    "T2": {
+      "path": "tests/cloudflare/workflows/instance/propagation.slow.test.ts",
+      "name": "an immediate launch can still use the old workflow version and a deleted ID can remain reserved",
+      "verifiedAt": "2026-12-17"
+    },
+    "T3": {
+      "path": "tests/cloudflare/workflows/instance/retention.test.ts",
+      "name": "success retention expires completed and terminated runs while error retention expires failures",
+      "verifiedAt": "2026-12-17"
+    },
+    "T4": {
+      "path": "tests/cloudflare/workflows/instance/overrides.test.ts",
+      "name": "both launch methods accept a hint outside the jurisdiction and omit placement and retention from instance responses",
+      "verifiedAt": "2026-12-17"
+    },
+    "T5": {
+      "path": "tests/cloudflare/workflows/instance/validation.test.ts",
+      "name": "instance operations distinguish a missing workflow from a missing instance",
+      "verifiedAt": "2026-12-17"
+    },
+    "T6": {
+      "path": "tests/cloudflare/workflows/instance/propagation.slow.test.ts",
+      "name": "workflow deletion and name reuse do not immediately release an existing instance ID",
+      "verifiedAt": "2026-12-17"
+    },
+    "T7": {
+      "path": "tests/cloudflare/workflows/instance/launch.test.ts",
+      "name": "single launch assigns an ID, accepts an explicit ID and refuses either repeat without overwriting input",
+      "verifiedAt": "2026-12-17"
+    },
+    "T8": {
+      "path": "tests/cloudflare/workflows/instance/launch.test.ts",
+      "name": "batch launch skips existing IDs and preserves native, encoded and plain string payloads",
+      "verifiedAt": "2026-12-17"
+    },
+    "T9": {
+      "path": "tests/cloudflare/workflows/instance/validation.test.ts",
+      "name": "both launch methods validate identifiers, placement and retention before creating instances",
+      "verifiedAt": "2026-12-17"
+    },
+    "T10": {
+      "path": "tests/cloudflare/workflows/instance/values.test.ts",
+      "name": "explicit null and absent inputs have distinct representations in an instance and its step",
+      "verifiedAt": "2026-12-17"
+    },
+    "T11": {
+      "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
+      "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
+      "verifiedAt": "2026-12-17"
+    },
+    "T12": {
+      "path": "tests/cloudflare/workflows/instance/overrides.test.ts",
+      "name": "the create endpoints accept numeric and long retention values beyond workflow configuration bounds",
+      "verifiedAt": "2026-12-17"
+    },
+    "T13": {
+      "path": "tests/cloudflare/workflows/instance/restart.test.ts",
+      "name": "a running instance keeps its version until a full restart picks up the new deployment",
+      "verifiedAt": "2026-12-17"
+    },
+    "T14": {
+      "path": "tests/cloudflare/workflows/instance/limits.test.ts",
+      "name": "a workflow cap of one queues a second execution until the first active step finishes",
+      "verifiedAt": "2026-12-17"
+    },
+    "T15": {
+      "path": "tests/cloudflare/workflows/instance/concurrency.test.ts",
+      "name": "a queued run starts after pausing an active event wait and matches date bounds by creation time",
+      "verifiedAt": "2026-12-17"
+    },
+    "T16": {
+      "path": "tests/cloudflare/workflows/instance/events.test.ts",
+      "name": "event delivery updates the waiting step and the result, and a completed instance refuses late events",
+      "verifiedAt": "2026-12-17"
+    },
+    "T17": {
+      "path": "tests/cloudflare/workflows/instance/status.test.ts",
+      "name": "terminate ends an active instance and records the source in the step log",
+      "verifiedAt": "2026-12-17"
+    },
+    "T18": {
+      "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
+      "name": "rollback outcome distinguishes a failed compensation from the original exception",
+      "verifiedAt": "2026-12-17"
+    },
+    "T19": {
+      "path": "tests/cloudflare/workflows/instance/steps.test.ts",
+      "name": "failed attempts remain observable after a retry or a terminal error",
+      "verifiedAt": "2026-12-17"
+    },
+    "T20": {
+      "path": "tests/cloudflare/workflows/instance/limits.test.ts",
+      "name": "the execution version sets the step limit and a sleep does not count toward it",
+      "verifiedAt": "2026-12-17"
+    },
+    "T21": {
+      "path": "tests/cloudflare/workflows/instance/steps.test.ts",
+      "name": "a stream step returns the original bytes, and sensitive output stays out of the log and step read",
+      "verifiedAt": "2026-12-17"
+    },
+    "T22": {
+      "path": "tests/cloudflare/workflows/instance/steps.test.ts",
+      "name": "step logs use suffixed names, summary and ordering options, and the step endpoint returns full JSON",
+      "verifiedAt": "2026-12-17"
+    },
+    "T23": {
+      "path": "tests/cloudflare/workflows/instance/rename.test.ts",
+      "name": "a Worker rename reaches workflow reads without a new PUT and keeps the execution version",
+      "verifiedAt": "2026-12-17"
+    },
+    "T24": {
+      "path": "tests/cloudflare/workflows/instance/availability.slow.test.ts",
+      "name": "an immediate launch can fail to find the Worker while a later launch of the same version succeeds",
+      "verifiedAt": "2026-12-17"
+    },
+    "T25": {
+      "path": "tests/cloudflare/workflows/instance/launch.test.ts",
+      "name": "a repeated ID within one batch starts one execution",
+      "verifiedAt": "2026-12-17"
+    },
+    "T26": {
+      "path": "tests/cloudflare/workflows/instance/validation.test.ts",
+      "name": "batch calls reject empty and oversized lists and require the correct body shape",
+      "verifiedAt": "2026-12-17"
+    },
+    "T27": {
+      "path": "tests/cloudflare/workflows/instance/list.test.ts",
+      "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
+      "verifiedAt": "2026-12-17"
+    },
+    "T28": {
+      "path": "tests/cloudflare/workflows/instance/rollback.test.ts",
+      "name": "termination runs registered rollback handlers only when requested",
+      "verifiedAt": "2026-12-17"
+    },
+    "T29": {
+      "path": "tests/cloudflare/workflows/instance/events.test.ts",
+      "name": "event bodies preserve arrays, strings, numbers, booleans and null",
+      "verifiedAt": "2026-12-17"
+    },
+    "T30": {
+      "path": "tests/cloudflare/workflows/instance/events.test.ts",
+      "name": "events for a later wait are buffered and consumed in arrival order",
+      "verifiedAt": "2026-12-17"
+    },
+    "T31": {
+      "path": "tests/cloudflare/workflows/instance/status.test.ts",
+      "name": "pause and resume acknowledge transitions while a waiting execution keeps its steps and can finish",
+      "verifiedAt": "2026-12-17"
+    },
+    "T32": {
+      "path": "tests/cloudflare/workflows/instance/restart.test.ts",
+      "name": "a restart selector reuses earlier results and a full restart repeats every step",
+      "verifiedAt": "2026-12-17"
+    },
+    "T33": {
+      "path": "tests/cloudflare/workflows/instance/restart.test.ts",
+      "name": "restart acknowledges an unmatched step without rerunning the completed execution",
+      "verifiedAt": "2026-12-17"
+    },
+    "T34": {
+      "path": "tests/cloudflare/workflows/instance/status.test.ts",
+      "name": "pause, resume and terminate accept options for other status changes",
+      "verifiedAt": "2026-12-17"
+    },
+    "T35": {
+      "path": "tests/cloudflare/workflows/instance/restart-states.test.ts",
+      "name": "a restart during an event wait replaces the active run and reuses the instance ID",
+      "verifiedAt": "2026-12-17"
+    },
+    "T36": {
+      "path": "tests/cloudflare/workflows/instance/status.test.ts",
+      "name": "batch termination counts active executions, ignores missing and finished IDs and leaves a control running",
+      "verifiedAt": "2026-12-17"
+    },
+    "T37": {
+      "path": "tests/cloudflare/workflows/instance/validation.test.ts",
+      "name": "the termination job endpoint returns an internal error with and without a workflow",
+      "verifiedAt": "2026-12-17"
+    },
+    "T38": {
+      "path": "tests/cloudflare/workflows/instance/deletion.test.ts",
+      "name": "batch deletion reports repeated successes and per-ID errors and preserves omitted instances",
+      "verifiedAt": "2026-12-17"
+    },
+    "T39": {
+      "path": "tests/cloudflare/workflows/instance/parents.test.ts",
+      "name": "the API can queue an instance for a stored class that the Worker does not export",
+      "verifiedAt": "2026-12-17"
+    },
+    "T40": {
+      "path": "tests/cloudflare/workflows/instance/parents.test.ts",
+      "name": "a deleted Worker can be replaced without recreating the workflow",
+      "verifiedAt": "2026-12-17"
+    }
+  }
 }
