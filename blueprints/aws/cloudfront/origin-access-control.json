@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/origin-access-control",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "OriginAccessControl",
@@ -15,24 +15,19 @@
         "via": "list",
         "unique": true,
         "mutable": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-              "name": "a name that another origin access control has is refused by CreateOriginAccessControl, with the same or a different config, and by UpdateOriginAccessControl, with OriginAccessControlAlreadyExists, and a name that differs only in case is accepted",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-              "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
-              "name": "UpdateOriginAccessControl changes every field, answers the new config with a new ETag and the same Id, and the next GetOriginAccessControl returns the change",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "unique": {
+            "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused a name that another origin access control had, and accepted one that differed only in case.",
+            "tests": ["T1"]
+          },
+          "listed": {
+            "statement": "ListOriginAccessControls returned a new origin access control with its Name at once.",
+            "tests": ["T2"]
+          },
+          "mutable": {
+            "statement": "UpdateOriginAccessControl changed the Name, and the Id stayed the same.",
+            "tests": ["T3"]
+          }
         }
       }
     ],
@@ -40,14 +35,11 @@
       {
         "behaviour": "You can reuse an origin access control's Name immediately after deleting it.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-              "name": "in 3 rounds, the reads return an origin access control at once after CreateOriginAccessControl and don't at once after DeleteOriginAccessControl, and its name can be created again at once",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "reused": {
+            "statement": "In 3 rounds, a Name was created again at once after its origin access control was deleted.",
+            "tests": ["T4"]
+          }
         }
       }
     ]
@@ -62,39 +54,48 @@
       "requiredBy": [
         {
           "call": "GetOriginAccessControl",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required by GetOriginAccessControl.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GetOriginAccessControlConfig",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required by GetOriginAccessControlConfig.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "UpdateOriginAccessControl",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required by UpdateOriginAccessControl.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "DeleteOriginAccessControl",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required by DeleteOriginAccessControl.",
+              "provider": ["S4"]
+            }
           }
         }
       ],
       "immutable": {
         "note": "UpdateOriginAccessControl keeps it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
-              "name": "UpdateOriginAccessControl changes every field, answers the new config with a new ETag and the same Id, and the next GetOriginAccessControl returns the change",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "UpdateOriginAccessControl changed every field and answered with the same Id.",
+            "tests": ["T3"]
+          }
         }
       },
       "returnedBy": [
@@ -118,14 +119,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/if-match.test.ts",
-                "name": "UpdateOriginAccessControl and DeleteOriginAccessControl refuse a request without IfMatch, or with an IfMatch that no version has, with InvalidIfMatchVersion, and an earlier ETag with PreconditionFailed, and the origin access control is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateOriginAccessControl without IfMatch failed with InvalidIfMatchVersion, and the origin access control was unchanged.",
+              "tests": ["T5"]
+            }
           }
         },
         {
@@ -135,14 +133,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/if-match.test.ts",
-                "name": "UpdateOriginAccessControl and DeleteOriginAccessControl refuse a request without IfMatch, or with an IfMatch that no version has, with InvalidIfMatchVersion, and an earlier ETag with PreconditionFailed, and the origin access control is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "DeleteOriginAccessControl without IfMatch failed with InvalidIfMatchVersion, and the origin access control was unchanged.",
+              "tests": ["T5"]
+            }
           }
         }
       ],
@@ -153,14 +148,11 @@
           "kind": "refused",
           "message": "The request failed because it didn't meet the preconditions in one or more request-header fields."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/if-match.test.ts",
-              "name": "UpdateOriginAccessControl and DeleteOriginAccessControl refuse a request without IfMatch, or with an IfMatch that no version has, with InvalidIfMatchVersion, and an earlier ETag with PreconditionFailed, and the origin access control is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "stale": {
+            "statement": "UpdateOriginAccessControl and DeleteOriginAccessControl with an earlier ETag failed with PreconditionFailed, and the origin access control was unchanged.",
+            "tests": ["T5"]
+          }
         }
       },
       "changedBy": ["UpdateOriginAccessControl"],
@@ -174,14 +166,11 @@
         {
           "behaviour": "The ETag is a version and not an identifier: two new origin access controls have the same ETag.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/if-match.test.ts",
-                "name": "two new origin access controls have the same ETag",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "shared": {
+              "statement": "Two new origin access controls had different Ids and the same ETag.",
+              "tests": ["T6"]
+            }
           }
         }
       ]
@@ -200,14 +189,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'originAccessControlConfig.name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-                "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateOriginAccessControl with a config without Name failed with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -217,14 +203,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'originAccessControlConfig.name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-                "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateOriginAccessControl with a config without Name failed with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -237,14 +220,15 @@
             "kind": "invalid input",
             "message": "The parameter Name is too big."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-                "name": "a Name of 64 characters, counted as characters and not bytes, is accepted, and 65 characters are refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Name is too big.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "limit": {
+              "statement": "A Name of 64 characters that took more than 64 bytes in UTF-8 was accepted.",
+              "tests": ["T8"]
+            },
+            "refused": {
+              "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused a Name of 65 characters with this error.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -255,14 +239,11 @@
             "kind": "invalid input",
             "message": "The parameter Name is too small or empty."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-                "name": "an empty Name is refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Name is too small or empty.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused an empty Name with this error.",
+              "tests": ["T9"]
+            }
           }
         },
         {
@@ -273,14 +254,11 @@
             "kind": "already exists",
             "message": "An origin access control with the same name already exists."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-                "name": "a name that another origin access control has is refused by CreateOriginAccessControl, with the same or a different config, and by UpdateOriginAccessControl, with OriginAccessControlAlreadyExists, and a name that differs only in case is accepted",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateOriginAccessControl, with the same or a different config, and UpdateOriginAccessControl refused the name of another origin access control with this error, while a name that differed only in case was accepted.",
+              "tests": ["T1"]
+            }
           }
         }
       ],
@@ -297,19 +275,15 @@
         {
           "behaviour": "A name may contain spaces, `/`, `*`, `:` and non-ASCII letters such as `é`. Other characters weren't tested.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-                "name": "a Name may contain spaces and characters such as / * :",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-                "name": "a Name of 64 characters, counted as characters and not bytes, is accepted, and 65 characters are refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Name is too big.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "punctuation": {
+              "statement": "A Name with spaces, `/`, `*` and `:` was accepted and read back unchanged.",
+              "tests": ["T10"]
+            },
+            "nonAscii": {
+              "statement": "A Name padded with the letter `é` to 64 characters was accepted and read back unchanged.",
+              "tests": ["T8"]
+            }
           }
         }
       ]
@@ -329,14 +303,15 @@
             "kind": "invalid input",
             "message": "The parameter Description is too big."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
-                "name": "a Description of 256 characters is accepted, and 257 are refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Description is too big.'",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "limit": {
+              "statement": "A Description of 256 characters was accepted and read back unchanged.",
+              "tests": ["T11"]
+            },
+            "refused": {
+              "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused a Description of 257 characters with this error.",
+              "tests": ["T11"]
+            }
           }
         }
       ],
@@ -345,14 +320,11 @@
       "clearedBy": ["UpdateOriginAccessControl"],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
-              "name": "UpdateOriginAccessControl without Description removes it: its answer and the reads leave Description out",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "removed": {
+            "statement": "After UpdateOriginAccessControl without Description, its answer and the three reads left Description out.",
+            "tests": ["T12"]
+          }
         }
       },
       "returnedBy": [
@@ -364,43 +336,47 @@
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-              "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "An origin access control created without Description was read and listed without Description.",
+            "tests": ["T2"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "An empty Description is stored as none. The answer of the CreateOriginAccessControl or UpdateOriginAccessControl that sent it returns `\"\"`, and the reads leave Description out.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
-                "name": "an empty Description is stored as none: the answers of CreateOriginAccessControl and UpdateOriginAccessControl echo it, and the reads leave Description out",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "echoed": {
+              "statement": "The answers of CreateOriginAccessControl and UpdateOriginAccessControl that sent an empty Description returned it as `\"\"`.",
+              "tests": ["T13"]
+            },
+            "omitted": {
+              "statement": "After each of those calls, the two get calls and the list left Description out.",
+              "tests": ["T13"]
+            }
           }
         },
         {
           "behaviour": "ListOriginAccessControls leaves Description out of an item that has none, although the API model marks the summary's Description as required.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-                "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-                "verifiedAt": "2026-12-14"
-              }
-            ],
-            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-          }
+          "claims": {
+            "model": {
+              "statement": "The API model marks Description as required in OriginAccessControlSummary.",
+              "provider": ["S5"]
+            },
+            "omitted": {
+              "statement": "ListOriginAccessControls left Description out of the item of an origin access control that was created without one.",
+              "tests": ["T2"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "omitted"],
+              "reason": "A required member of the list's item was absent from it."
+            }
+          ]
         }
       ]
     },
@@ -418,14 +394,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'originAccessControlConfig.signingProtocol' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-                "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateOriginAccessControl with a config without SigningProtocol failed with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -435,14 +408,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'originAccessControlConfig.signingProtocol' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-                "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateOriginAccessControl with a config without SigningProtocol failed with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -459,14 +429,11 @@
             "kind": "invalid input",
             "message": "The parameter OriginType sigv4a is only supported with s3 or lambda origin types."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-                "name": "sigv4a is accepted with s3 and lambda origins, and refused with mediastore and mediapackagev2 origins by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused `sigv4a` with mediastore and mediapackagev2 origin types with this error, and accepted it with s3 and lambda.",
+              "tests": ["T14"]
+            }
           }
         },
         {
@@ -477,14 +444,11 @@
             "kind": "refused",
             "message": "Cannot update origin type when associated to origins."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/in-use.slow.test.ts",
-                "name": "while an origin of a distribution uses an origin access control, UpdateOriginAccessControl refuses a change of OriginAccessControlOriginType or SigningProtocol with IllegalUpdate, and changes the Name, Description and SigningBehavior",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "While an origin of a distribution used the origin access control, UpdateOriginAccessControl refused a change of SigningProtocol to `sigv4a` with this error.",
+              "tests": ["T15"]
+            }
           }
         },
         {
@@ -495,14 +459,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{value}' at 'originAccessControlConfig.signingProtocol' failed to satisfy constraint: Member must satisfy enum value set: [sigv4, sigv4a]"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-                "name": "a SigningProtocol, SigningBehavior or OriginAccessControlOriginType outside its values is refused by CreateOriginAccessControl and UpdateOriginAccessControl with MalformedXML of the enum",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused the SigningProtocol `sigv5` with this error.",
+              "tests": ["T16"]
+            }
           }
         }
       ],
@@ -531,14 +492,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'originAccessControlConfig.signingBehavior' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-                "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateOriginAccessControl with a config without SigningBehavior failed with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -548,14 +506,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'originAccessControlConfig.signingBehavior' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-                "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateOriginAccessControl with a config without SigningBehavior failed with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -572,14 +527,11 @@
             "kind": "invalid input",
             "message": "The parameter SigningBehavior always-amz-auth is only supported with lambda origin type."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-                "name": "never and no-override are accepted with s3 and lambda origins, and always-amz-auth with lambda origins only: CreateOriginAccessControl and UpdateOriginAccessControl refuse it with an s3, mediastore or mediapackagev2 origin with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused `always-amz-auth` with s3, mediastore and mediapackagev2 origin types with this error, and accepted it with lambda.",
+              "tests": ["T17"]
+            }
           }
         },
         {
@@ -590,14 +542,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{value}' at 'originAccessControlConfig.signingBehavior' failed to satisfy constraint: Member must satisfy enum value set: [always-amz-auth, never, always, no-override]"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-                "name": "a SigningProtocol, SigningBehavior or OriginAccessControlOriginType outside its values is refused by CreateOriginAccessControl and UpdateOriginAccessControl with MalformedXML of the enum",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused the SigningBehavior `sometimes` with this error.",
+              "tests": ["T16"]
+            }
           }
         }
       ],
@@ -614,8 +563,11 @@
         {
           "behaviour": "To forward the viewer's `Authorization` header with `no-override` or `always-amz-auth`, include it in the cache policy for every cache behavior that uses an origin with this control.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_OriginAccessControlConfig.html"
+          "claims": {
+            "header": {
+              "statement": "To pass along the viewer's `Authorization` header with `no-override`, or forward it with `always-amz-auth`, the header must be added to a cache policy for all cache behaviors that use origins associated with the origin access control.",
+              "provider": ["S6"]
+            }
           }
         }
       ]
@@ -634,14 +586,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'originAccessControlConfig.originAccessControlOriginType' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-                "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreateOriginAccessControl with a config without OriginAccessControlOriginType failed with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -651,14 +600,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'originAccessControlConfig.originAccessControlOriginType' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-                "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "UpdateOriginAccessControl with a config without OriginAccessControlOriginType failed with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         }
       ],
@@ -671,14 +617,11 @@
             "kind": "refused",
             "message": "Cannot update origin type when associated to origins."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/in-use.slow.test.ts",
-                "name": "while an origin of a distribution uses an origin access control, UpdateOriginAccessControl refuses a change of OriginAccessControlOriginType or SigningProtocol with IllegalUpdate, and changes the Name, Description and SigningBehavior",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "While an origin of a distribution used the origin access control, UpdateOriginAccessControl refused a change of OriginAccessControlOriginType to `lambda` with this error.",
+              "tests": ["T15"]
+            }
           }
         },
         {
@@ -689,14 +632,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{value}' at 'originAccessControlConfig.originAccessControlOriginType' failed to satisfy constraint: Member must satisfy enum value set: [s3, execute-api, lambda, mediastore, mediapackagev2]"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-                "name": "a SigningProtocol, SigningBehavior or OriginAccessControlOriginType outside its values is refused by CreateOriginAccessControl and UpdateOriginAccessControl with MalformedXML of the enum",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateOriginAccessControl and UpdateOriginAccessControl refused the origin type `ec2` with this error.",
+              "tests": ["T16"]
+            }
           }
         }
       ],
@@ -713,19 +653,15 @@
         {
           "behaviour": "CloudFront lists `execute-api` in its validation error for an invalid origin type. With `execute-api`, CreateOriginAccessControl returned AccessDenied for the test account.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-                "name": "CreateOriginAccessControl accepts each origin type, s3, lambda, mediastore and mediapackagev2, with sigv4 and always, and refuses execute-api with AccessDenied 'Access Denied.'",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-                "name": "a SigningProtocol, SigningBehavior or OriginAccessControlOriginType outside its values is refused by CreateOriginAccessControl and UpdateOriginAccessControl with MalformedXML of the enum",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "listed": {
+              "statement": "The validation error for an unknown origin type listed `execute-api` among the values.",
+              "tests": ["T16"]
+            },
+            "denied": {
+              "statement": "CreateOriginAccessControl with `execute-api` failed with AccessDenied 'Access Denied.' for the test account.",
+              "tests": ["T18"]
+            }
           }
         }
       ]
@@ -792,20 +728,19 @@
         }
       ],
       "permission": "cloudfront:CreateOriginAccessControl",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-            "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
-            "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model defines the CreateOriginAccessControl operation.",
+          "provider": ["S7"]
+        },
+        "observed": {
+          "statement": "CreateOriginAccessControl answered with the Id, ETag, Location and the config that it was sent.",
+          "tests": ["T2"]
+        },
+        "permission": {
+          "statement": "CreateOriginAccessControl by a user without CloudFront permissions was refused with AccessDenied that named the action cloudfront:CreateOriginAccessControl.",
+          "tests": ["T19"]
+        }
       }
     },
     {
@@ -852,31 +787,27 @@
           "kind": "not found",
           "message": "The specified origin access control does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/not-found.test.ts",
-              "name": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl of an Id that no origin access control has are refused with NoSuchOriginAccessControl",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetOriginAccessControl of an Id that no origin access control had failed with NoSuchOriginAccessControl.",
+            "tests": ["T20"]
+          }
         }
       },
       "permission": "cloudfront:GetOriginAccessControl",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-            "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
-            "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model defines the GetOriginAccessControl operation.",
+          "provider": ["S8"]
+        },
+        "observed": {
+          "statement": "GetOriginAccessControl returned the config of a new origin access control at once.",
+          "tests": ["T2"]
+        },
+        "permission": {
+          "statement": "GetOriginAccessControl by a user without CloudFront permissions was refused with AccessDenied that named the action cloudfront:GetOriginAccessControl.",
+          "tests": ["T19"]
+        }
       }
     },
     {
@@ -919,31 +850,27 @@
           "kind": "not found",
           "message": "The specified origin access control does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/not-found.test.ts",
-              "name": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl of an Id that no origin access control has are refused with NoSuchOriginAccessControl",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetOriginAccessControlConfig of an Id that no origin access control had failed with NoSuchOriginAccessControl.",
+            "tests": ["T20"]
+          }
         }
       },
       "permission": "cloudfront:GetOriginAccessControlConfig",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-            "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
-            "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model defines the GetOriginAccessControlConfig operation.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "GetOriginAccessControlConfig returned the config of a new origin access control at once.",
+          "tests": ["T2"]
+        },
+        "permission": {
+          "statement": "GetOriginAccessControlConfig by a user without CloudFront permissions was refused with AccessDenied that named the action cloudfront:GetOriginAccessControlConfig.",
+          "tests": ["T19"]
+        }
       }
     },
     {
@@ -1015,31 +942,27 @@
           "kind": "not found",
           "message": "The specified origin access control does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/not-found.test.ts",
-              "name": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl of an Id that no origin access control has are refused with NoSuchOriginAccessControl",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "UpdateOriginAccessControl of an Id that no origin access control had failed with NoSuchOriginAccessControl.",
+            "tests": ["T20"]
+          }
         }
       },
       "permission": "cloudfront:UpdateOriginAccessControl",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-            "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
-            "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model defines the UpdateOriginAccessControl operation.",
+          "provider": ["S10"]
+        },
+        "cited": {
+          "statement": "The cited create and read test passed. It doesn't call UpdateOriginAccessControl itself.",
+          "tests": ["T2"]
+        },
+        "permission": {
+          "statement": "UpdateOriginAccessControl by a user without CloudFront permissions was refused with AccessDenied that named the action cloudfront:UpdateOriginAccessControl.",
+          "tests": ["T19"]
+        }
       }
     },
     {
@@ -1061,31 +984,27 @@
           "kind": "not found",
           "message": "The specified origin access control does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/not-found.test.ts",
-              "name": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl of an Id that no origin access control has are refused with NoSuchOriginAccessControl",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "DeleteOriginAccessControl of an Id that no origin access control had failed with NoSuchOriginAccessControl.",
+            "tests": ["T20"]
+          }
         }
       },
       "permission": "cloudfront:DeleteOriginAccessControl",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-            "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
-            "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model defines the DeleteOriginAccessControl operation.",
+          "provider": ["S11"]
+        },
+        "cited": {
+          "statement": "The cited create and read test passed. It asserts nothing about DeleteOriginAccessControl, which its helpers use for cleanup.",
+          "tests": ["T2"]
+        },
+        "permission": {
+          "statement": "DeleteOriginAccessControl by a user without CloudFront permissions was refused with AccessDenied that named the action cloudfront:DeleteOriginAccessControl.",
+          "tests": ["T19"]
+        }
       }
     },
     {
@@ -1162,25 +1081,23 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListOriginAccessControls",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-            "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/list.test.ts",
-            "name": "ListOriginAccessControls pages with MaxItems and Marker, leaves out NextMarker on the last page, and leaves out Items on a page without any",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
-            "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model defines the ListOriginAccessControls operation and marks it as paginated.",
+          "provider": ["S12"]
+        },
+        "listed": {
+          "statement": "ListOriginAccessControls returned a new origin access control at once.",
+          "tests": ["T2"]
+        },
+        "pages": {
+          "statement": "ListOriginAccessControls paged with MaxItems and Marker, left out NextMarker on the last page and left out Items on a page without any.",
+          "tests": ["T21"]
+        },
+        "permission": {
+          "statement": "ListOriginAccessControls by a user without CloudFront permissions was refused with AccessDenied that named the action cloudfront:ListOriginAccessControls.",
+          "tests": ["T19"]
+        }
       }
     }
   ],
@@ -1199,26 +1116,20 @@
           "code": "OriginAccessControlAlreadyExists",
           "kind": "already exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-              "name": "a name that another origin access control has is refused by CreateOriginAccessControl, with the same or a different config, and by UpdateOriginAccessControl, with OriginAccessControlAlreadyExists, and a name that differs only in case is accepted",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "CreateOriginAccessControl with the name of another origin access control was refused with OriginAccessControlAlreadyExists, with the same config and with a different one.",
+            "tests": ["T1"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-              "name": "in 3 rounds, the reads return an origin access control at once after CreateOriginAccessControl and don't at once after DeleteOriginAccessControl, and its name can be created again at once",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "In 3 rounds, GetOriginAccessControl and ListOriginAccessControls returned an origin access control at once after CreateOriginAccessControl.",
+            "tests": ["T4"]
+          }
         }
       },
       "notes": []
@@ -1253,14 +1164,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
-              "name": "in 3 rounds, the reads return an origin access control at once after CreateOriginAccessControl and don't at once after DeleteOriginAccessControl, and its name can be created again at once",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "In 3 rounds, the two get calls and the list no longer returned an origin access control at once after DeleteOriginAccessControl.",
+            "tests": ["T4"]
+          }
         }
       },
       "notes": []
@@ -1281,30 +1189,26 @@
       "code": "AccessDenied",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
-              "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "all": {
+            "statement": "Each of the six calls by a user without CloudFront permissions was refused with AccessDenied.",
+            "tests": ["T19"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
-            "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-            "name": "CreateOriginAccessControl accepts each origin type, s3, lambda, mediastore and mediapackagev2, with sigv4 and always, and refuses execute-api with AccessDenied 'Access Denied.'",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists AccessDenied for the get, update and delete operations.",
+          "provider": ["S13"]
+        },
+        "noPermission": {
+          "statement": "Each of the six calls by a user without CloudFront permissions was refused with AccessDenied that named the action.",
+          "tests": ["T19"]
+        },
+        "executeApi": {
+          "statement": "CreateOriginAccessControl with the origin type `execute-api` failed with AccessDenied 'Access Denied.'.",
+          "tests": ["T18"]
+        }
       }
     },
     {
@@ -1316,35 +1220,23 @@
         "UpdateOriginAccessControl",
         "ListOriginAccessControls"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-            "name": "a Name of 64 characters, counted as characters and not bytes, is accepted, and 65 characters are refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Name is too big.'",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-            "name": "an empty Name is refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Name is too small or empty.'",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-            "name": "sigv4a is accepted with s3 and lambda origins, and refused with mediastore and mediapackagev2 origins by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-            "name": "never and no-override are accepted with s3 and lambda origins, and always-amz-auth with lambda origins only: CreateOriginAccessControl and UpdateOriginAccessControl refuse it with an s3, mediastore or mediapackagev2 origin with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
-            "name": "a Description of 256 characters is accepted, and 257 are refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Description is too big.'",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists InvalidArgument for CreateOriginAccessControl, UpdateOriginAccessControl and ListOriginAccessControls.",
+          "provider": ["S14"]
+        },
+        "name": {
+          "statement": "A Name of 65 characters or an empty one was refused with InvalidArgument on create and update.",
+          "tests": ["T8", "T9"]
+        },
+        "signing": {
+          "statement": "`sigv4a` and `always-amz-auth` with origin types that don't support them were refused with InvalidArgument on create and update.",
+          "tests": ["T14", "T17"]
+        },
+        "description": {
+          "statement": "A Description of 257 characters was refused with InvalidArgument on create and update.",
+          "tests": ["T11"]
+        }
       }
     },
     {
@@ -1353,19 +1245,15 @@
       "status": 400,
       "calls": ["CreateOriginAccessControl", "UpdateOriginAccessControl"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
-            "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
-            "name": "a SigningProtocol, SigningBehavior or OriginAccessControlOriginType outside its values is refused by CreateOriginAccessControl and UpdateOriginAccessControl with MalformedXML of the enum",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "omitted": {
+          "statement": "A config without a required member was refused with MalformedXML on create and update.",
+          "tests": ["T7"]
+        },
+        "enum": {
+          "statement": "A value outside an enum was refused with MalformedXML on create and update.",
+          "tests": ["T16"]
+        }
       }
     },
     {
@@ -1374,15 +1262,15 @@
       "status": 409,
       "message": "An origin access control with the same name already exists.",
       "calls": ["CreateOriginAccessControl", "UpdateOriginAccessControl"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
-            "name": "a name that another origin access control has is refused by CreateOriginAccessControl, with the same or a different config, and by UpdateOriginAccessControl, with OriginAccessControlAlreadyExists, and a name that differs only in case is accepted",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists OriginAccessControlAlreadyExists for CreateOriginAccessControl and UpdateOriginAccessControl.",
+          "provider": ["S15"]
+        },
+        "observed": {
+          "statement": "Both calls refused the name of another origin access control with this error.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1390,8 +1278,11 @@
       "code": "TooManyOriginAccessControls",
       "status": 400,
       "calls": ["CreateOriginAccessControl"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists TooManyOriginAccessControls for CreateOriginAccessControl.",
+          "provider": ["S16"]
+        }
       }
     },
     {
@@ -1405,15 +1296,15 @@
         "UpdateOriginAccessControl",
         "DeleteOriginAccessControl"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/not-found.test.ts",
-            "name": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl of an Id that no origin access control has are refused with NoSuchOriginAccessControl",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists NoSuchOriginAccessControl for the get, update and delete operations.",
+          "provider": ["S17"]
+        },
+        "observed": {
+          "statement": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl of an unknown Id failed with this error.",
+          "tests": ["T20"]
+        }
       }
     },
     {
@@ -1422,17 +1313,17 @@
       "status": 400,
       "message": "Cannot update origin type when associated to origins.",
       "calls": ["UpdateOriginAccessControl"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/in-use.slow.test.ts",
-            "name": "while an origin of a distribution uses an origin access control, UpdateOriginAccessControl refuses a change of OriginAccessControlOriginType or SigningProtocol with IllegalUpdate, and changes the Name, Description and SigningBehavior",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
-      "reason": "An origin of a distribution uses the origin access control, and the request changes its OriginAccessControlOriginType or SigningProtocol."
+      "reason": "An origin of a distribution uses the origin access control, and the request changes its OriginAccessControlOriginType or SigningProtocol.",
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists IllegalUpdate for UpdateOriginAccessControl.",
+          "provider": ["S18"]
+        },
+        "observed": {
+          "statement": "While an origin of a distribution used the origin access control, a change of OriginAccessControlOriginType or SigningProtocol failed with this error.",
+          "tests": ["T15"]
+        }
+      }
     },
     {
       "kind": "invalid input",
@@ -1440,15 +1331,15 @@
       "status": 400,
       "message": "The If-Match version is missing or not valid for the resource.",
       "calls": ["UpdateOriginAccessControl", "DeleteOriginAccessControl"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/if-match.test.ts",
-            "name": "UpdateOriginAccessControl and DeleteOriginAccessControl refuse a request without IfMatch, or with an IfMatch that no version has, with InvalidIfMatchVersion, and an earlier ETag with PreconditionFailed, and the origin access control is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists InvalidIfMatchVersion for UpdateOriginAccessControl and DeleteOriginAccessControl.",
+          "provider": ["S19"]
+        },
+        "observed": {
+          "statement": "Both calls without IfMatch, or with an IfMatch that no version had, failed with this error.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -1458,15 +1349,15 @@
       "status": 412,
       "message": "The request failed because it didn't meet the preconditions in one or more request-header fields.",
       "calls": ["UpdateOriginAccessControl", "DeleteOriginAccessControl"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/if-match.test.ts",
-            "name": "UpdateOriginAccessControl and DeleteOriginAccessControl refuse a request without IfMatch, or with an IfMatch that no version has, with InvalidIfMatchVersion, and an earlier ETag with PreconditionFailed, and the origin access control is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists PreconditionFailed for UpdateOriginAccessControl and DeleteOriginAccessControl.",
+          "provider": ["S20"]
+        },
+        "observed": {
+          "statement": "Both calls with an earlier ETag failed with this error.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -1476,15 +1367,15 @@
       "status": 409,
       "message": "The CloudFront origin access control is still being used.",
       "calls": ["DeleteOriginAccessControl"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/origin-access-control/in-use.slow.test.ts",
-            "name": "DeleteOriginAccessControl of an origin access control that an origin of a distribution uses is refused with OriginAccessControlInUse, and the origin access control stays",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modeled": {
+          "statement": "The API model lists OriginAccessControlInUse for DeleteOriginAccessControl.",
+          "provider": ["S21"]
+        },
+        "observed": {
+          "statement": "DeleteOriginAccessControl of an origin access control that an origin of a distribution used failed with this error, and it stayed.",
+          "tests": ["T22"]
+        }
       }
     },
     {
@@ -1513,8 +1404,11 @@
         "kind": "quota"
       },
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+      "claims": {
+        "documented": {
+          "statement": "An account can have 100 origin access controls, and the quota can be increased.",
+          "provider": ["S22"]
+        }
       }
     },
     {
@@ -1522,9 +1416,167 @@
       "measure": "Distributions per origin access control",
       "max": "100",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+      "claims": {
+        "documented": {
+          "statement": "An origin access control can be associated with 100 distributions, and the quota can be increased.",
+          "provider": ["S23"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "GetOriginAccessControlRequest, Id, required",
+        "S2": "GetOriginAccessControlConfigRequest, Id, required",
+        "S3": "UpdateOriginAccessControlRequest, Id, required",
+        "S4": "DeleteOriginAccessControlRequest, Id, required",
+        "S5": "OriginAccessControlSummary, Description, required",
+        "S7": "CreateOriginAccessControl operation",
+        "S8": "GetOriginAccessControl operation",
+        "S9": "GetOriginAccessControlConfig operation",
+        "S10": "UpdateOriginAccessControl operation",
+        "S11": "DeleteOriginAccessControl operation",
+        "S12": "ListOriginAccessControls operation, paginated",
+        "S13": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl errors, AccessDenied",
+        "S14": "CreateOriginAccessControl, UpdateOriginAccessControl and ListOriginAccessControls errors, InvalidArgument",
+        "S15": "CreateOriginAccessControl and UpdateOriginAccessControl errors, OriginAccessControlAlreadyExists",
+        "S16": "CreateOriginAccessControl errors, TooManyOriginAccessControls",
+        "S17": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl errors, NoSuchOriginAccessControl",
+        "S18": "UpdateOriginAccessControl errors, IllegalUpdate",
+        "S19": "UpdateOriginAccessControl and DeleteOriginAccessControl errors, InvalidIfMatchVersion",
+        "S20": "UpdateOriginAccessControl and DeleteOriginAccessControl errors, PreconditionFailed",
+        "S21": "DeleteOriginAccessControl errors, OriginAccessControlInUse"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_OriginAccessControlConfig.html",
+      "basis": "specification",
+      "locations": {
+        "S6": "SigningBehavior, no-override and always-amz-auth, warnings"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S22": "Quotas on origin access control, Origin access controls per AWS account",
+        "S23": "Quotas on origin access control, Maximum number of distributions associated with an origin access control"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
+      "name": "a name that another origin access control has is refused by CreateOriginAccessControl, with the same or a different config, and by UpdateOriginAccessControl, with OriginAccessControlAlreadyExists, and a name that differs only in case is accepted",
+      "verifiedAt": "2026-12-14"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
+      "name": "CreateOriginAccessControl answers the Id, ETag and Location and the config that it was sent, and GetOriginAccessControl, GetOriginAccessControlConfig and ListOriginAccessControls return the config at once, leaving out the Description that the create didn't send",
+      "verifiedAt": "2026-12-14"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
+      "name": "UpdateOriginAccessControl changes every field, answers the new config with a new ETag and the same Id, and the next GetOriginAccessControl returns the change",
+      "verifiedAt": "2026-12-14"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/origin-access-control/create-read.test.ts",
+      "name": "in 3 rounds, the reads return an origin access control at once after CreateOriginAccessControl and don't at once after DeleteOriginAccessControl, and its name can be created again at once",
+      "verifiedAt": "2026-12-14"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/origin-access-control/if-match.test.ts",
+      "name": "UpdateOriginAccessControl and DeleteOriginAccessControl refuse a request without IfMatch, or with an IfMatch that no version has, with InvalidIfMatchVersion, and an earlier ETag with PreconditionFailed, and the origin access control is unchanged",
+      "verifiedAt": "2026-12-14"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/origin-access-control/if-match.test.ts",
+      "name": "two new origin access controls have the same ETag",
+      "verifiedAt": "2026-12-14"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/origin-access-control/required.test.ts",
+      "name": "CreateOriginAccessControl and UpdateOriginAccessControl refuse a config without Name, SigningProtocol, SigningBehavior or OriginAccessControlOriginType with MalformedXML that the member must not be null",
+      "verifiedAt": "2026-12-14"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
+      "name": "a Name of 64 characters, counted as characters and not bytes, is accepted, and 65 characters are refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Name is too big.'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
+      "name": "an empty Name is refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Name is too small or empty.'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/origin-access-control/name.test.ts",
+      "name": "a Name may contain spaces and characters such as / * :",
+      "verifiedAt": "2026-12-14"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
+      "name": "a Description of 256 characters is accepted, and 257 are refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Description is too big.'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
+      "name": "UpdateOriginAccessControl without Description removes it: its answer and the reads leave Description out",
+      "verifiedAt": "2026-12-14"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/origin-access-control/update.test.ts",
+      "name": "an empty Description is stored as none: the answers of CreateOriginAccessControl and UpdateOriginAccessControl echo it, and the reads leave Description out",
+      "verifiedAt": "2026-12-14"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
+      "name": "sigv4a is accepted with s3 and lambda origins, and refused with mediastore and mediapackagev2 origins by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/origin-access-control/in-use.slow.test.ts",
+      "name": "while an origin of a distribution uses an origin access control, UpdateOriginAccessControl refuses a change of OriginAccessControlOriginType or SigningProtocol with IllegalUpdate, and changes the Name, Description and SigningBehavior",
+      "verifiedAt": "2026-12-14"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
+      "name": "a SigningProtocol, SigningBehavior or OriginAccessControlOriginType outside its values is refused by CreateOriginAccessControl and UpdateOriginAccessControl with MalformedXML of the enum",
+      "verifiedAt": "2026-12-14"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
+      "name": "never and no-override are accepted with s3 and lambda origins, and always-amz-auth with lambda origins only: CreateOriginAccessControl and UpdateOriginAccessControl refuse it with an s3, mediastore or mediapackagev2 origin with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/origin-access-control/signing.test.ts",
+      "name": "CreateOriginAccessControl accepts each origin type, s3, lambda, mediastore and mediapackagev2, with sigv4 and always, and refuses execute-api with AccessDenied 'Access Denied.'",
+      "verifiedAt": "2026-12-14"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/origin-access-control/permission.test.ts",
+      "name": "each call of a user without CloudFront permissions is refused with AccessDenied that names the action",
+      "verifiedAt": "2026-12-14"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/origin-access-control/not-found.test.ts",
+      "name": "GetOriginAccessControl, GetOriginAccessControlConfig, UpdateOriginAccessControl and DeleteOriginAccessControl of an Id that no origin access control has are refused with NoSuchOriginAccessControl",
+      "verifiedAt": "2026-12-14"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/origin-access-control/list.test.ts",
+      "name": "ListOriginAccessControls pages with MaxItems and Marker, leaves out NextMarker on the last page, and leaves out Items on a page without any",
+      "verifiedAt": "2026-12-14"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/origin-access-control/in-use.slow.test.ts",
+      "name": "DeleteOriginAccessControl of an origin access control that an origin of a distribution uses is refused with OriginAccessControlInUse, and the origin access control stays",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }
