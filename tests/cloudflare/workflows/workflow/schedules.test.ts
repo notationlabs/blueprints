@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { account, billable, invalid, workflows } from "../helpers.ts";
+import { CloudflareError } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  account,
+  billable,
+  expectError,
+  failure,
+  invalid,
+  workflows,
+} from "../helpers.ts";
 import { create } from "../fixtures.ts";
 
 // Half a year ahead, so that no schedule fires while a test runs.
@@ -105,5 +113,45 @@ test(
     for (const day of ["0", "8", "0-5"])
       await invalid(put([`1 2 * ${month} ${day}`]));
     expect(await read()).toEqual(before);
+  },
+);
+
+test(
+  "a cron expression with a tab at its start or end is refused and one with a line break produces an internal error",
+  billable,
+  async () => {
+    const { put, read } = await scheduled();
+    await put([`1 2 10 ${month} *`]);
+    const before = await read();
+    for (const cron of [`\t1 2 10 ${month} *`, `1 2 10 ${month} *\t`])
+      await invalid(put([cron]));
+    for (const cron of [
+      `1\n2 10 ${month} *`,
+      `1 2 10 ${month} *\n`,
+      `1\r2 10 ${month} *`,
+    ])
+      expectError(await failure(put([cron])), CloudflareError, {
+        status: 500,
+        code: "10001",
+        message: "workflows.api.error.internal_server",
+      });
+    expect(await read()).toEqual(before);
+  },
+);
+
+test(
+  "schedules are returned in the byte order of their text, with upper case before lower case",
+  billable,
+  async () => {
+    const { put, read } = await scheduled();
+    // A dictionary order would put the lower-case name first.
+    const sorted = [
+      `*/7 2 10 ${month} *`,
+      `1 2 10 ${month} *`,
+      `1 2 10 ${monthName} *`,
+      `1 2 10 ${monthName.toLowerCase()} *`,
+    ];
+    await put([...sorted].reverse());
+    expect((await read()).map((s) => s.cron)).toEqual(sorted);
   },
 );
