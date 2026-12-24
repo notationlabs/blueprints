@@ -77,7 +77,7 @@ test("a single test can support several claims", () => {
     unprovedClaims: 1,
     conflicts: 1,
   });
-  expect(reconcile([bp], [observed], [])).toMatchObject({
+  expect(reconcile([bp], [observed], [], () => true)).toMatchObject({
     matched: 1,
     missing: [],
     uncited: [],
