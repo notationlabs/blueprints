@@ -5,7 +5,7 @@
 Give each reviewer the task, the [scoping skill](../scoping-a-blueprint/SKILL.md) and the paths to the extracts, inventory and oracles.
 
 1. Ask a reviewer to check [completeness](#completeness-prompt). Verify the findings and update the scope.
-2. Give the revised scope to a different reviewer to check [correctness](#correctness-prompt). Resolve any errors before implementation.
+2. Give the revised scope to a different reviewer to check [correctness](#correctness-prompt). Verify the findings and resolve any errors before implementation.
 
 ### Completeness prompt
 
@@ -17,7 +17,7 @@ Give each reviewer the task, the [scoping skill](../scoping-a-blueprint/SKILL.md
 
 ## Implementation review
 
-Use the reviewers selected for the run. If Opus leads and no reviewers were specified, use a separate Opus session for implementation review and Astra Medium for final review.
+If the user named the reviewers, use those. If Opus leads and no reviewers were specified, use a separate Opus session for implementation review and Astra Medium for final review.
 
 Give the implementation reviewer the following.
 
@@ -27,11 +27,11 @@ Give the implementation reviewer the following.
 
 ### Review fixes
 
-1. Verify the findings, fix confirmed defects and test the changes.
-2. Return the changes to the same implementation reviewer for approval.
-3. If a final reviewer was assigned, ask the implementation reviewer to request the final review once satisfied.
-
-If the final reviewer finds a defect, repeat the process with the same reviewers until they approve the changes.
+1. Verify each finding against the source or the live API. Fix confirmed defects and test the changes. For each finding you reject, write down the evidence.
+2. Return the changes and the rejected findings to the same implementation reviewer. Ask them to [check the corrections](../reviewing-a-blueprint/SKILL.md#check-the-corrections) only.
+3. If the reviewer finds a defect in a correction, fix it and ask for a second check of that correction.
+4. If a final reviewer was assigned, ask them to review the corrected work. Repeat steps 1 to 3 once for their findings.
+5. Stop after the second check of each review. Give the user any finding that is still open, with its location, the evidence and the reason it wasn't resolved.
 
 ## Open a reviewer in Rex
 

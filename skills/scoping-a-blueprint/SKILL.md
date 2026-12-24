@@ -5,12 +5,46 @@ description: Decide which resources need blueprints and which questions about th
 
 # Scoping a blueprint
 
+## Output
+
 Complete the following documents in `<provider>/<service>/scope/`.
 
 1. `inventory.md` — a [blueprint inventory](#blueprint-inventory) for the service or resource you were asked to cover.
 2. `oracles.md` — a [behavioural oracle](#behavioural-oracle) for each blueprint in the inventory.
 
-## Read the extracts
+### Blueprint inventory
+
+The inventory lists the blueprint ID for each resource and the API calls it defines. Each call belongs to a single blueprint or appears under `Exclusions` with the reason for excluding it.
+
+### Behavioural oracle
+
+A behavioural oracle describes what to test against the live API and how to tell the possible outcomes apart. The test cases are grouped by blueprint ID and behaviour.
+
+| Column | Contents |
+|---|---|
+| Condition | How to establish and confirm the starting state. |
+| Action | Which calls to make, with which inputs and in what order. |
+| Observations | What to check to distinguish the possible outcomes. For a write, include what changed and what stayed the same, even if the request failed. |
+| Predictions | The outcome the provider documents. If sources disagree, include each prediction. Use `—` if there is no prediction. |
+
+Under each blueprint, `Verification prerequisites` lists any access or resources needed to run its tests.
+
+#### Example — `aws/sfn/state-machine-alias`
+
+##### Omitting fields from an update
+
+The `onOmittedFields` property describes what happens to values omitted from an update. For a Step Functions alias, can a caller change the routes without losing the description, and vice versa?
+
+| Condition | Action | Observations | Predictions |
+|---|---|---|---|
+| An alias routes to version A and has the description `"prod"`. | Call `UpdateStateMachineAlias` to route to version B only. Omit `description`. | Once `DescribeStateMachineAlias` shows B only, is `description` still `"prod"`, absent or a different value? | — |
+| The same alias routes to version B. | Change only the description. | Once the new description is visible, does the alias still route to B only? | — |
+
+## Workflow
+
+### 1. Read the extracts
+
+**Objective** — Find what the provider documents about the resources you were asked to cover.
 
 Your task gives the path to the service's extracts, relative to the repository root. For example, `../blueprints-extractor/services/key-value-store`. Extracts are cleaned copies of the provider's API model and documentation, pinned to a version.
 
@@ -22,56 +56,56 @@ Your task gives the path to the service's extracts, relative to the repository r
 1. List the operations in the API model and [identify the resources](#identify-the-resources) you were asked to cover.
 2. Read the extracts for the operations that manage those resources. Fields of a resource may be exposed by more than one API call.
 3. Read the pages that apply to the whole service, such as limits, permissions and errors.
-4. Compare the extracts with the [blueprint schema](../../schema/index.d.ts) to find properties the sources omit or disagree about.
 
 Skip pages about other resources, unless a behaviour you are investigating depends on them.
 
 If you weren't given a path, read the provider's API model and documentation directly.
 
-Verify first-party claims, because they are sometimes wrong. Only trust a third-party claim once you have verified it.
+### 2. Write the inventory
 
-## Blueprint inventory
+**Objective** — Give every API call in scope a blueprint or a reason for excluding it.
 
-The inventory lists the blueprint ID for each resource and the API calls it defines.
+1. List the calls in the provider's API model with `pok discover <service-id>`. Append an action name or a quoted HTTP method and path to inspect a call.
 
-### Identify the resources
+   ```sh
+   pok discover aws/sfn
+   pok discover aws/sfn CreateStateMachine
+   pok discover cloudflare/r2 'GET /accounts/{account_id}/r2/buckets'
+   ```
 
-Give an entity its own blueprint if the provider exposes API calls specifically for managing it.
-
-### Sub-resources
-
-A resource may also appear as a field on a parent resource. In this case, link the parent's field to the sub-resource blueprint.
-
-### Shared sub-resources
-
-If the sub-resource is a child of many resources, and, in each case, it is managed by the same set of API calls, link each parent's field to the sub-resource blueprint.
-
-### Assign the API calls
-
-Use `pok discover <service-id>` to list the calls in the provider's API model. Append an action name or a quoted HTTP method and path to inspect a call.
-
-```sh
-pok discover aws/sfn
-pok discover aws/sfn CreateStateMachine
-pok discover cloudflare/r2 'GET /accounts/{account_id}/r2/buckets'
-```
-
-Compare the list with the documented [AWS actions](../writing-a-blueprint/aws.md#check-the-actions) or [Cloudflare routes](../writing-a-blueprint/cloudflare.md#check-the-routes).
+2. Compare the list with the documented [AWS actions](../writing-a-blueprint/aws.md#check-the-actions) or [Cloudflare routes](../writing-a-blueprint/cloudflare.md#check-the-routes).
+3. Add each [resource](#identify-the-resources) to `inventory.md` with its blueprint ID.
+4. Assign each call to a single blueprint or list it under `Exclusions` with the reason for excluding it. Other blueprints can [refer to a shared call](../writing-a-blueprint/SKILL.md#shared-calls).
 
 | Scope | Calls to include |
 |---|---|
 | Service | Every call in the model or the source documents. |
 | Resource | Every call that reads or changes the resource, including calls on related resources. |
 
-Assign each call to a single blueprint or list it under `Exclusions` with the reason for excluding it. Other blueprints can [refer to a shared call](../writing-a-blueprint/SKILL.md#shared-calls).
+#### Identify the resources
 
-## Behavioural oracle
+Give an entity its own blueprint if the provider exposes API calls specifically for managing it.
 
-A behavioural oracle describes what to test against the live API and how to tell the possible outcomes apart.
+#### Sub-resources
 
-### Choosing what to investigate
+A resource may also appear as a field on a parent resource. In this case, link the parent's field to the sub-resource blueprint.
 
-For each assumption that a caller needs to make – whether implicit or explicit – design a test that could falsify it. Only include tests that could change how the caller manages the resource.
+#### Shared sub-resources
+
+If the sub-resource is a child of many resources, and, in each case, it is managed by the same set of API calls, link each parent's field to the sub-resource blueprint.
+
+### 3. Write the oracles
+
+**Objective** — Find the assumptions about each resource that a live test could prove wrong.
+
+1. For each blueprint in the inventory, go through the [questions](#choosing-what-to-investigate) and the [topics](#topics-to-cover). For each assumption that a caller needs to make – whether implicit or explicit – design a test that could falsify it. Add a row for each test case to `oracles.md`, with the columns described under [Behavioural oracle](#behavioural-oracle). Only include tests that could change how the caller manages the resource.
+2. Compare the extracts with the [blueprint schema](../../schema/index.d.ts). For each property that the sources omit or disagree about, add a test case to `oracles.md` if the result could change how the caller manages the resource.
+3. Copy each prediction into the `Predictions` column with every condition and exception that the source gives. For example, “rules can't overlap” and “rules for the same queue can't overlap” predict different results when a bucket has two queues.
+4. Under each blueprint, list any access or resources needed to run its tests. If the test account lacks any of them, tell the user what is missing straight away.
+
+Verify first-party claims, because they are sometimes wrong. Only trust a third-party claim once you have verified it.
+
+#### Choosing what to investigate
 
 | Question | Example |
 |---|---|
@@ -85,28 +119,24 @@ For each assumption that a caller needs to make – whether implicit or explicit
 | What changes when a request fails? | A request to rename a Cloudflare account token also supplies an invalid policy. Does the name change despite the error? |
 | Is it safe to retry? | SQS creates a queue but the caller loses the response. If the caller repeats the request, does it get the original queue URL? Do any attributes change? |
 
-### Recording an investigation
+#### Topics to cover
 
-Group the test cases by blueprint ID and behaviour.
-
-| Column | What to record |
+| Topic | What to look for in the extracts |
 |---|---|
-| Condition | How to establish and confirm the starting state. |
-| Action | Which calls to make, with which inputs and in what order. |
-| Observations | What to check to distinguish the possible outcomes. For a write, include what changed and what stayed the same, even if the request failed. |
-| Predictions | The outcome the provider documents. If sources disagree, include each prediction. Use `—` if there is no prediction. |
+| Deprecated operations | The operation that replaces each one, and any behaviour that differs. |
+| Identifiers | An ID that has a different name or format in another call, such as a queue ID with and without hyphens. |
+| Omitted fields | What an update does to a field the caller leaves out, and what a read returns for a field that was never set. |
+| Errors | The error for a missing resource, a missing parent and a repeated request. |
+| Deletion | What must be removed first, and what is left behind. |
+| Permissions | A permission that differs between calls on the same resource. |
+| Limits | The scope of each quota, such as per bucket or per account, and whether the provider can raise it. |
+| Tags | The calls that read and change tags, including those in another API of the provider. |
+| Related resources | Calls in another service that read, change or block the resource. |
 
-### Example — `aws/sfn/state-machine-alias`
+### 4. Check the scope
 
-#### Omitting fields from an update
+**Objective** — Make sure the inventory and the oracles agree.
 
-The `onOmittedFields` property describes what happens to values omitted from an update. For a Step Functions alias, can a caller change the routes without losing the description, and vice versa?
-
-| Condition | Action | Observations | Predictions |
-|---|---|---|---|
-| An alias routes to version A and has the description `"prod"`. | Call `UpdateStateMachineAlias` to route to version B only. Omit `description`. | Once `DescribeStateMachineAlias` shows B only, is `description` still `"prod"`, absent or a different value? | — |
-| The same alias routes to version B. | Change only the description. | Once the new description is visible, does the alias still route to B only? | — |
-
-### Verification prerequisites
-
-Under each blueprint, list any access or resources needed to run its tests. Request missing access as soon as you identify it.
+1. Compare the output of `pok discover <service-id>` with `inventory.md`. Add any call in scope that is missing.
+2. For each blueprint in `inventory.md`, check that `oracles.md` has a section with the same blueprint ID.
+3. Give the user the paths to both documents, the excluded calls and any access that is missing.
