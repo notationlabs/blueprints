@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/public-key",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "PublicKey",
@@ -14,24 +14,15 @@
         "fields": ["Name"],
         "via": "list",
         "unique": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/name.test.ts",
-              "name": "CreatePublicKey with the Name of another key is refused with PublicKeyAlreadyExists, and the Name can be used again at once after that key is deleted",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/public-key/name.test.ts",
-              "name": "CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-              "name": "a key created without Comment has an empty Comment in the answers of CreatePublicKey, GetPublicKey and GetPublicKeyConfig, and ListPublicKeys leaves Comment out",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "unique": {
+            "statement": "CreatePublicKey with another key's Name was refused, with the same or a different input.",
+            "tests": ["T1", "T2"]
+          },
+          "listed": {
+            "statement": "ListPublicKeys returned a new key with its Name at once.",
+            "tests": ["T3"]
+          }
         }
       }
     ],
@@ -39,15 +30,15 @@
       {
         "behaviour": "Clients configured for us-east-1 and eu-west-2 can read the same key by its Id.",
         "status": "verified",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-              "name": "a client configured for eu-west-2 reads the key created through us-east-1 by its Id",
-              "verifiedAt": "2026-12-15"
-            }
-          ]
+        "claims": {
+          "endpoint": {
+            "statement": "The CloudFront API has a single endpoint, in us-east-1.",
+            "provider": ["S1"]
+          },
+          "otherRegion": {
+            "statement": "A client configured for eu-west-2 read by its Id a key created through us-east-1.",
+            "tests": ["T4"]
+          }
         }
       }
     ]
@@ -62,39 +53,48 @@
       "requiredBy": [
         {
           "call": "GetPublicKey",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in GetPublicKeyRequest.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "GetPublicKeyConfig",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in GetPublicKeyConfigRequest.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "UpdatePublicKey",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in UpdatePublicKeyRequest.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "DeletePublicKey",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Id as required in DeletePublicKeyRequest.",
+              "provider": ["S5"]
+            }
           }
         }
       ],
       "immutable": {
         "note": "UpdatePublicKey keeps it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/update.test.ts",
-              "name": "UpdatePublicKey changes Comment and answers the key, and the reads return the change with the same Id, CreatedTime, CallerReference, Name and EncodedKey",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "UpdatePublicKey changed Comment and answered with the same Id.",
+            "tests": ["T5"]
+          }
         }
       },
       "returnedBy": [
@@ -112,14 +112,11 @@
             "kind": "not found",
             "message": "Id format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
-                "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "malformed": {
+              "statement": "GetPublicKey, GetPublicKeyConfig and DeletePublicKey refused a malformed Id with NoSuchPublicKey 'Id format is invalid'.",
+              "tests": ["T6"]
+            }
           }
         },
         {
@@ -130,14 +127,11 @@
             "kind": "invalid input",
             "message": "Id format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
-                "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "malformed": {
+              "statement": "UpdatePublicKey refused a malformed Id with InvalidArgument 'Id format is invalid'.",
+              "tests": ["T6"]
+            }
           }
         }
       ],
@@ -157,20 +151,20 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'publicKeyConfig.callerReference' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "CreatePublicKey without CallerReference, Name or EncodedKey is refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreatePublicKey without CallerReference was refused with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         },
         {
           "call": "UpdatePublicKey",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks CallerReference as required in PublicKeyConfig.",
+              "provider": ["S6"]
+            }
           }
         }
       ],
@@ -183,14 +177,11 @@
             "kind": "invalid input",
             "message": "The parameter CallerReference is too big."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument, and the refused creates make no key",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "long": {
+              "statement": "CreatePublicKey accepted a CallerReference of 128 characters and refused one of 129 with this error.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -201,14 +192,11 @@
             "kind": "invalid input",
             "message": "The parameter CallerReference is too small or empty."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument, and the refused creates make no key",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "CreatePublicKey refused an empty CallerReference with this error, and made no key.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -219,14 +207,11 @@
             "kind": "already exists",
             "message": "The caller reference that you are using to create a CloudFront public key is associated with another public key in your account."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "reused": {
+              "statement": "CreatePublicKey with another key's CallerReference and a new Name was refused with PublicKeyAlreadyExists of the caller reference.",
+              "tests": ["T2"]
+            }
           }
         },
         {
@@ -237,14 +222,11 @@
             "kind": "invalid input",
             "message": "You cannot update Name or CallerReference."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/update.test.ts",
-                "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "changed": {
+              "statement": "UpdatePublicKey with a new CallerReference was refused with IllegalUpdate, and the key was unchanged.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -272,20 +254,20 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'publicKeyConfig.name' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "CreatePublicKey without CallerReference, Name or EncodedKey is refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreatePublicKey without Name was refused with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         },
         {
           "call": "UpdatePublicKey",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks Name as required in PublicKeyConfig.",
+              "provider": ["S7"]
+            }
           }
         }
       ],
@@ -298,14 +280,11 @@
             "kind": "invalid input",
             "message": "The parameter PublicKeyName is too big."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer one, an empty one, or one with another character is refused with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "long": {
+              "statement": "CreatePublicKey accepted a Name of 128 characters and refused a longer one with InvalidArgument.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -316,14 +295,11 @@
             "kind": "invalid input",
             "message": "The parameter PublicKeyName is too small or empty."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer one, an empty one, or one with another character is refused with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "CreatePublicKey refused an empty Name with InvalidArgument.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -334,14 +310,11 @@
             "kind": "invalid input",
             "message": "The parameter PublicKey:Name contains illegal characters."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer one, an empty one, or one with another character is refused with InvalidArgument",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "characters": {
+              "statement": "CreatePublicKey refused a Name with a character other than a-z, A-Z, 0-9, - and _ with InvalidArgument.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -352,14 +325,11 @@
             "kind": "already exists",
             "message": "The name that you are using to create a CloudFront public key is associated with another public key in your account."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "CreatePublicKey with the Name of another key is refused with PublicKeyAlreadyExists, and the Name can be used again at once after that key is deleted",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "taken": {
+              "statement": "CreatePublicKey with another key's Name was refused with PublicKeyAlreadyExists.",
+              "tests": ["T1"]
+            }
           }
         },
         {
@@ -370,14 +340,11 @@
             "kind": "invalid input",
             "message": "You cannot modify encoded material and name of a public key once created."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/update.test.ts",
-                "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "changed": {
+              "statement": "UpdatePublicKey with a new Name was refused with CannotChangeImmutablePublicKeyFields, and the key was unchanged.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -394,14 +361,11 @@
         {
           "behaviour": "The Name of a deleted key can be given to a new key at once.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "CreatePublicKey with the Name of another key is refused with PublicKeyAlreadyExists, and the Name can be used again at once after that key is deleted",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "reused": {
+              "statement": "A Name was used again at once after its key was deleted.",
+              "tests": ["T1"]
+            }
           }
         }
       ]
@@ -420,20 +384,20 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'publicKeyConfig.encodedKey' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "CreatePublicKey without CallerReference, Name or EncodedKey is refused with MalformedXML that the member must not be null",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "CreatePublicKey without EncodedKey was refused with this MalformedXML error.",
+              "tests": ["T7"]
+            }
           }
         },
         {
           "call": "UpdatePublicKey",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "The API model marks EncodedKey as required in PublicKeyConfig.",
+              "provider": ["S8"]
+            }
           }
         }
       ],
@@ -446,14 +410,11 @@
             "kind": "invalid input",
             "message": "Your request contains empty/invalid/out of limits RSA Encoded Key"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
-                "name": "CreatePublicKey refuses with InvalidArgument an RSA key of 1024, 3072 or 4096 bits, an ECDSA P-384 key, a key without its PEM armour, and a PEM with spaces before it",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreatePublicKey refused with InvalidArgument an RSA key of 1024, 3072 or 4096 bits, an ECDSA P-384 key, a key without its PEM armour and a PEM with spaces before it.",
+              "tests": ["T11"]
+            }
           }
         },
         {
@@ -464,14 +425,11 @@
             "kind": "invalid input",
             "message": "You cannot modify encoded material and name of a public key once created."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/update.test.ts",
-                "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "changed": {
+              "statement": "UpdatePublicKey with a new EncodedKey was refused with CannotChangeImmutablePublicKeyFields, and the key was unchanged.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -488,37 +446,29 @@
         {
           "behaviour": "The answers and reads return a SubjectPublicKeyInfo PEM as it was sent, without a newline before it or spaces and newlines after its final newline. A PKCS #1 RSA key is stored as SubjectPublicKeyInfo: they return the SubjectPublicKeyInfo PEM of the key, not the PEM that was sent.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
-                "name": "an RSA 2048-bit key or an ECDSA P-256 key in PEM, as SubjectPublicKeyInfo, is accepted, and the reads return the PEM as it was sent",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
-                "name": "an RSA 2048-bit key in PEM as PKCS #1 is accepted, and the answers and reads return it as SubjectPublicKeyInfo",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
-                "name": "CreatePublicKey accepts a PEM with a newline before it, or with spaces or newlines after it, and the answers and reads return the PEM without them",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "asSent": {
+              "statement": "An RSA 2048-bit or ECDSA P-256 SubjectPublicKeyInfo PEM was accepted, and reads returned it as sent.",
+              "tests": ["T12"]
+            },
+            "converted": {
+              "statement": "An RSA 2048-bit PKCS #1 PEM was accepted, and the answers and reads returned it as SubjectPublicKeyInfo.",
+              "tests": ["T13"]
+            },
+            "trimmed": {
+              "statement": "A PEM with a newline before it, or spaces or newlines after it, was accepted and returned without them.",
+              "tests": ["T14"]
+            }
           }
         },
         {
           "behaviour": "Two keys of the account can have the same EncodedKey.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
-                "name": "two keys can have the same EncodedKey",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "shared": {
+              "statement": "Two keys had the same EncodedKey.",
+              "tests": ["T15"]
+            }
           }
         }
       ]
@@ -538,14 +488,11 @@
             "message": "The parameter Comment is too big."
           },
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/public-key/update.test.ts",
-                  "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument by CreatePublicKey and UpdatePublicKey",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "bothRefused": {
+                "statement": "CreatePublicKey and UpdatePublicKey each refused a Comment of 129 characters with InvalidArgument, and 128 was accepted.",
+                "tests": ["T16"]
+              }
             }
           }
         }
@@ -555,14 +502,11 @@
       "clearedBy": ["UpdatePublicKey"],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/update.test.ts",
-              "name": "UpdatePublicKey without Comment, or with an empty Comment, sets Comment to an empty string",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "omitEmpties": {
+            "statement": "UpdatePublicKey without Comment set Comment to an empty string.",
+            "tests": ["T17"]
+          }
         }
       },
       "returnedBy": [
@@ -575,33 +519,26 @@
       "readWhenNeverSet": {
         "value": "\"\"",
         "note": "ListPublicKeys leaves Comment out instead.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-              "name": "a key created without Comment has an empty Comment in the answers of CreatePublicKey, GetPublicKey and GetPublicKeyConfig, and ListPublicKeys leaves Comment out",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "A key created without Comment had an empty Comment in the answers of CreatePublicKey, GetPublicKey and GetPublicKeyConfig, and ListPublicKeys left it out.",
+            "tests": ["T3"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "UpdatePublicKey with an empty Comment clears it too.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/update.test.ts",
-                "name": "UpdatePublicKey without Comment, or with an empty Comment, sets Comment to an empty string",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-                "name": "a key created without Comment has an empty Comment in the answers of CreatePublicKey, GetPublicKey and GetPublicKeyConfig, and ListPublicKeys leaves Comment out",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "emptyClears": {
+              "statement": "UpdatePublicKey with an empty Comment set Comment to an empty string.",
+              "tests": ["T17"]
+            },
+            "empty": {
+              "statement": "A key created without Comment also had an empty Comment.",
+              "tests": ["T3"]
+            }
           }
         }
       ]
@@ -613,14 +550,11 @@
       "role": "output",
       "immutable": {
         "note": "UpdatePublicKey keeps it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/update.test.ts",
-              "name": "UpdatePublicKey changes Comment and answers the key, and the reads return the change with the same Id, CreatedTime, CallerReference, Name and EncodedKey",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "UpdatePublicKey changed Comment and the reads returned the same CreatedTime.",
+            "tests": ["T5"]
+          }
         }
       },
       "returnedBy": [
@@ -644,14 +578,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-                "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "UpdatePublicKey without IfMatch was refused with InvalidIfMatchVersion, and the key was unchanged.",
+              "tests": ["T18"]
+            }
           }
         },
         {
@@ -661,14 +592,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-                "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "DeletePublicKey without IfMatch was refused with InvalidIfMatchVersion, and the key was unchanged.",
+              "tests": ["T18"]
+            }
           }
         }
       ],
@@ -681,14 +609,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-                "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "UpdatePublicKey and DeletePublicKey refused an IfMatch that isn't an ETag with InvalidIfMatchVersion.",
+              "tests": ["T18"]
+            }
           }
         }
       ],
@@ -699,14 +624,11 @@
           "kind": "refused",
           "message": "The request failed because it didn't meet the preconditions in one or more request-header fields."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-              "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "stale": {
+            "statement": "UpdatePublicKey and DeletePublicKey with an earlier ETag failed with PreconditionFailed, and the key was unchanged.",
+            "tests": ["T18"]
+          }
         }
       },
       "changedBy": ["UpdatePublicKey"],
@@ -720,14 +642,15 @@
         {
           "behaviour": "The test created two keys with the same initial ETag. UpdatePublicKey returns a new ETag even when the configuration stays the same.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-                "name": "two new keys share an initial ETag, and even an unchanged configuration gives a new ETag on UpdatePublicKey that the reads return",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "shared": {
+              "statement": "Two new keys had the same initial ETag.",
+              "tests": ["T19"]
+            },
+            "renewed": {
+              "statement": "UpdatePublicKey with an unchanged configuration returned a new ETag, which the reads returned.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -790,15 +713,15 @@
         }
       ],
       "permission": "cloudfront:CreatePublicKey",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-            "name": "CreatePublicKey answers the key with its Id, CreatedTime and config, an ETag and a Location, and GetPublicKey, GetPublicKeyConfig and ListPublicKeys read it at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines CreatePublicKey.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "CreatePublicKey answered with the key, its Id, CreatedTime, an ETag and a Location.",
+          "tests": ["T20"]
+        }
       }
     },
     {
@@ -844,26 +767,23 @@
           "code": "NoSuchPublicKey",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
-              "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "GetPublicKey of a deleted key was refused with NoSuchPublicKey 404.",
+            "tests": ["T6"]
+          }
         }
       },
       "permission": "cloudfront:GetPublicKey",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-            "name": "CreatePublicKey answers the key with its Id, CreatedTime and config, an ETag and a Location, and GetPublicKey, GetPublicKeyConfig and ListPublicKeys read it at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines GetPublicKey.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "GetPublicKey read a new key at once.",
+          "tests": ["T20"]
+        }
       }
     },
     {
@@ -901,26 +821,23 @@
           "code": "NoSuchPublicKey",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
-              "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "GetPublicKeyConfig of a deleted key was refused with NoSuchPublicKey 404.",
+            "tests": ["T6"]
+          }
         }
       },
       "permission": "cloudfront:GetPublicKeyConfig",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-            "name": "CreatePublicKey answers the key with its Id, CreatedTime and config, an ETag and a Location, and GetPublicKey, GetPublicKeyConfig and ListPublicKeys read it at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines GetPublicKeyConfig.",
+          "provider": ["S11"]
+        },
+        "observed": {
+          "statement": "GetPublicKeyConfig read the config of a new key at once.",
+          "tests": ["T20"]
+        }
       }
     },
     {
@@ -987,31 +904,27 @@
           "code": "NoSuchPublicKey",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
-              "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "UpdatePublicKey of a deleted key was refused with NoSuchPublicKey 404.",
+            "tests": ["T6"]
+          }
         }
       },
       "permission": "cloudfront:UpdatePublicKey",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/update.test.ts",
-            "name": "UpdatePublicKey changes Comment and answers the key, and the reads return the change with the same Id, CreatedTime, CallerReference, Name and EncodedKey",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/public-key/update.test.ts",
-            "name": "UpdatePublicKey without Comment, or with an empty Comment, sets Comment to an empty string",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines UpdatePublicKey.",
+          "provider": ["S12"]
+        },
+        "observed": {
+          "statement": "UpdatePublicKey changed Comment, and the reads returned the change.",
+          "tests": ["T5"]
+        },
+        "omitted": {
+          "statement": "UpdatePublicKey without Comment set it to an empty string.",
+          "tests": ["T17"]
+        }
       }
     },
     {
@@ -1032,26 +945,23 @@
           "code": "NoSuchPublicKey",
           "kind": "not found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
-              "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "DeletePublicKey of a deleted key was refused with NoSuchPublicKey 404.",
+            "tests": ["T6"]
+          }
         }
       },
       "permission": "cloudfront:DeletePublicKey",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-            "name": "in 3 rounds, GetPublicKey and ListPublicKeys find a key at once after CreatePublicKey and don't at once after DeletePublicKey",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines DeletePublicKey.",
+          "provider": ["S13"]
+        },
+        "observed": {
+          "statement": "After DeletePublicKey, GetPublicKey and ListPublicKeys didn't find the key.",
+          "tests": ["T21"]
+        }
       }
     },
     {
@@ -1107,41 +1017,36 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListPublicKeys",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/list.test.ts",
-            "name": "ListPublicKeys pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a malformed Marker with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-            "name": "CreatePublicKey answers the key with its Id, CreatedTime and config, an ETag and a Location, and GetPublicKey, GetPublicKeyConfig and ListPublicKeys read it at once",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "ListPublicKeys leaves out each key's CallerReference.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-                "name": "CreatePublicKey answers the key with its Id, CreatedTime and config, an ETag and a Location, and GetPublicKey, GetPublicKeyConfig and ListPublicKeys read it at once",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-                "name": "a key created without Comment has an empty Comment in the answers of CreatePublicKey, GetPublicKey and GetPublicKeyConfig, and ListPublicKeys leaves Comment out",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "noCallerReference": {
+              "statement": "ListPublicKeys returned a key's entry with its Id, Name, CreatedTime, EncodedKey and Comment, and no CallerReference.",
+              "tests": ["T20"]
+            },
+            "noComment": {
+              "statement": "For a key created without Comment, the entry had no Comment either.",
+              "tests": ["T3"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "modelled": {
+          "statement": "The API model defines ListPublicKeys.",
+          "provider": ["S14"]
+        },
+        "observed": {
+          "statement": "ListPublicKeys paged with MaxItems and Marker, answered NextMarker until the last page, and refused a malformed Marker.",
+          "tests": ["T22"]
+        },
+        "listed": {
+          "statement": "ListPublicKeys listed a new key at once.",
+          "tests": ["T20"]
+        }
+      }
     }
   ],
   "operations": [
@@ -1154,14 +1059,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-              "name": "in 3 rounds, GetPublicKey and ListPublicKeys find a key at once after CreatePublicKey and don't at once after DeletePublicKey",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "In 3 rounds, GetPublicKey and ListPublicKeys found a key at once after CreatePublicKey.",
+            "tests": ["T21"]
+          }
         }
       },
       "notes": [],
@@ -1172,19 +1074,15 @@
           "code": "PublicKeyAlreadyExists",
           "kind": "already exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/name.test.ts",
-              "name": "CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/public-key/name.test.ts",
-              "name": "CreatePublicKey with the Name of another key is refused with PublicKeyAlreadyExists, and the Name can be used again at once after that key is deleted",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "sameInput": {
+            "statement": "CreatePublicKey with the same input as another key was refused with PublicKeyAlreadyExists of the name.",
+            "tests": ["T2"]
+          },
+          "sameName": {
+            "statement": "CreatePublicKey with another key's Name was refused with PublicKeyAlreadyExists.",
+            "tests": ["T1"]
+          }
         }
       }
     },
@@ -1206,14 +1104,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/update.test.ts",
-              "name": "UpdatePublicKey changes Comment and answers the key, and the reads return the change with the same Id, CreatedTime, CallerReference, Name and EncodedKey",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "The reads right after UpdatePublicKey returned the change.",
+            "tests": ["T5"]
+          }
         }
       },
       "notes": []
@@ -1227,14 +1122,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
-              "name": "in 3 rounds, GetPublicKey and ListPublicKeys find a key at once after CreatePublicKey and don't at once after DeletePublicKey",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "atOnce": {
+            "statement": "In 3 rounds, GetPublicKey and ListPublicKeys didn't find a key at once after DeletePublicKey.",
+            "tests": ["T21"]
+          }
         }
       },
       "notes": []
@@ -1255,24 +1147,19 @@
       "kind": "invalid input",
       "status": 400,
       "calls": ["CreatePublicKey", "UpdatePublicKey", "ListPublicKeys"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/update.test.ts",
-            "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument by CreatePublicKey and UpdatePublicKey",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/public-key/list.test.ts",
-            "name": "ListPublicKeys pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a malformed Marker with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
-            "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "comment": {
+          "statement": "A Comment of 129 characters was refused with InvalidArgument on create and update.",
+          "tests": ["T16"]
+        },
+        "marker": {
+          "statement": "ListPublicKeys refused a malformed Marker with InvalidArgument.",
+          "tests": ["T22"]
+        },
+        "id": {
+          "statement": "UpdatePublicKey refused a malformed Id with InvalidArgument.",
+          "tests": ["T6"]
+        }
       }
     },
     {
@@ -1281,19 +1168,15 @@
       "status": 409,
       "message": "The {subject} that you are using to create a CloudFront public key is associated with another public key in your account.",
       "calls": ["CreatePublicKey"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/name.test.ts",
-            "name": "CreatePublicKey with the Name of another key is refused with PublicKeyAlreadyExists, and the Name can be used again at once after that key is deleted",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/public-key/name.test.ts",
-            "name": "CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "name": {
+          "statement": "CreatePublicKey with a Name in use was refused with PublicKeyAlreadyExists, status 409.",
+          "tests": ["T1"]
+        },
+        "reference": {
+          "statement": "With a CallerReference in use and a new Name, the message named the caller reference.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -1303,14 +1186,11 @@
       "message": "1 validation error detected: Value null at '{member}' failed to satisfy constraint: Member must not be null",
       "calls": ["CreatePublicKey"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/name.test.ts",
-            "name": "CreatePublicKey without CallerReference, Name or EncodedKey is refused with MalformedXML that the member must not be null",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "omitted": {
+          "statement": "CreatePublicKey without CallerReference, Name or EncodedKey was refused with MalformedXML that the member must not be null.",
+          "tests": ["T7"]
+        }
       }
     },
     {
@@ -1318,8 +1198,11 @@
       "kind": "quota",
       "status": 400,
       "calls": ["CreatePublicKey"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "modelled": {
+          "statement": "The API model lists TooManyPublicKeys for CreatePublicKey.",
+          "provider": ["S15"]
+        }
       }
     },
     {
@@ -1330,24 +1213,18 @@
       "calls": ["UpdatePublicKey"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/update.test.ts",
-              "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The key was unchanged after the refused update.",
+            "tests": ["T9"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/update.test.ts",
-            "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdatePublicKey with a new Name or EncodedKey was refused with CannotChangeImmutablePublicKeyFields, status 400.",
+          "tests": ["T9"]
+        }
       }
     },
     {
@@ -1358,24 +1235,18 @@
       "calls": ["UpdatePublicKey"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/update.test.ts",
-              "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The key was unchanged after the refused update.",
+            "tests": ["T9"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/update.test.ts",
-            "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdatePublicKey with a new CallerReference was refused with IllegalUpdate, status 400.",
+          "tests": ["T9"]
+        }
       }
     },
     {
@@ -1386,24 +1257,18 @@
       "calls": ["UpdatePublicKey", "DeletePublicKey"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-              "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The key was unchanged after the refused calls.",
+            "tests": ["T18"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-            "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdatePublicKey and DeletePublicKey without a valid IfMatch were refused with InvalidIfMatchVersion, status 400.",
+          "tests": ["T18"]
+        }
       }
     },
     {
@@ -1415,24 +1280,18 @@
       "calls": ["UpdatePublicKey", "DeletePublicKey"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-              "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "The key was unchanged after the failed calls.",
+            "tests": ["T18"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/etag.test.ts",
-            "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "UpdatePublicKey and DeletePublicKey with an earlier ETag failed with PreconditionFailed, status 412.",
+          "tests": ["T18"]
+        }
       }
     },
     {
@@ -1445,14 +1304,11 @@
         "UpdatePublicKey",
         "DeletePublicKey"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
-            "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key were refused with NoSuchPublicKey, status 404.",
+          "tests": ["T6"]
+        }
       }
     },
     {
@@ -1464,34 +1320,26 @@
       "calls": ["DeletePublicKey"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/in-use.test.ts",
-              "name": "DeletePublicKey of a key in a key group is refused with PublicKeyInUse 409, and the key stays until the group leaves it out",
-              "verifiedAt": "2026-12-14"
-            },
-            {
-              "path": "tests/aws/cloudfront/field-level-encryption-profile/in-use.test.ts",
-              "name": "DeletePublicKey of a public key that a profile names is refused with PublicKeyInUse, and the key stays",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "keyGroup": {
+            "statement": "The key stayed until the key group left it out.",
+            "tests": ["T23"]
+          },
+          "profile": {
+            "statement": "The key that a profile named stayed.",
+            "tests": ["T24"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/in-use.test.ts",
-            "name": "DeletePublicKey of a key in a key group is refused with PublicKeyInUse 409, and the key stays until the group leaves it out",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/field-level-encryption-profile/in-use.test.ts",
-            "name": "DeletePublicKey of a public key that a profile names is refused with PublicKeyInUse, and the key stays",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "keyGroup": {
+          "statement": "DeletePublicKey of a key in a key group was refused with PublicKeyInUse, status 409.",
+          "tests": ["T23"]
+        },
+        "profile": {
+          "statement": "DeletePublicKey of a key that a field-level encryption profile names was refused with PublicKeyInUse.",
+          "tests": ["T24"]
+        }
       }
     },
     {
@@ -1514,24 +1362,18 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/public-key/permission.test.ts",
-              "name": "each public key call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "everyKeyCall": {
+            "statement": "Each public key call made with those credentials was refused with AccessDenied.",
+            "tests": ["T25"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/permission.test.ts",
-            "name": "each public key call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Calls with credentials that CloudFront didn't allow were refused with AccessDenied, status 403.",
+          "tests": ["T25"]
+        }
       }
     }
   ],
@@ -1544,18 +1386,196 @@
         "code": "TooManyPublicKeys",
         "kind": "quota"
       },
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/public-key/account-quota.test.ts",
-            "name": "AWS Service Quotas lists an adjustable default of 10 public keys per account",
-            "verifiedAt": "2026-12-14"
-          }
-        ],
-        "contradicts": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html"
+      "adjustable": true,
+      "claims": {
+        "developerGuide": {
+          "statement": "The developer guide lists a quota of 10 public keys per account.",
+          "provider": ["S16"]
+        },
+        "generalReference": {
+          "statement": "The AWS General Reference entry for this quota was recorded on 2026-12-14 as disagreeing with the other evidence. The record doesn't say what differed.",
+          "provider": ["S17"]
+        },
+        "serviceQuotas": {
+          "statement": "AWS Service Quotas listed an adjustable default of 10 per account.",
+          "tests": ["T26"]
+        }
       },
-      "adjustable": true
+      "conflicts": [
+        {
+          "between": ["generalReference", "serviceQuotas"],
+          "reason": "The disagreement was recorded without the page's wording. When read on 2026-12-24, the page listed 10 and adjustable, which agrees with Service Quotas."
+        }
+      ]
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Amazon CloudFront endpoints",
+        "S17": "Amazon CloudFront service quotas, public keys per account"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S2": "GetPublicKeyRequest, Id, required",
+        "S3": "GetPublicKeyConfigRequest, Id, required",
+        "S4": "UpdatePublicKeyRequest, Id, required",
+        "S5": "DeletePublicKeyRequest, Id, required",
+        "S6": "PublicKeyConfig, CallerReference, required",
+        "S7": "PublicKeyConfig, Name, required",
+        "S8": "PublicKeyConfig, EncodedKey, required",
+        "S9": "operations, CreatePublicKey",
+        "S10": "operations, GetPublicKey",
+        "S11": "operations, GetPublicKeyConfig",
+        "S12": "operations, UpdatePublicKey",
+        "S13": "operations, DeletePublicKey",
+        "S14": "operations, ListPublicKeys",
+        "S15": "operations, CreatePublicKey, errors, TooManyPublicKeys"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S16": "Quotas on field-level encryption, public keys that can be added to one AWS account"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/public-key/name.test.ts",
+      "name": "CreatePublicKey with the Name of another key is refused with PublicKeyAlreadyExists, and the Name can be used again at once after that key is deleted",
+      "verifiedAt": "2026-12-14"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/public-key/name.test.ts",
+      "name": "CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference",
+      "verifiedAt": "2026-12-14"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
+      "name": "a key created without Comment has an empty Comment in the answers of CreatePublicKey, GetPublicKey and GetPublicKeyConfig, and ListPublicKeys leaves Comment out",
+      "verifiedAt": "2026-12-14"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
+      "name": "a client configured for eu-west-2 reads the key created through us-east-1 by its Id",
+      "verifiedAt": "2026-12-15"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/public-key/update.test.ts",
+      "name": "UpdatePublicKey changes Comment and answers the key, and the reads return the change with the same Id, CreatedTime, CallerReference, Name and EncodedKey",
+      "verifiedAt": "2026-12-14"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/public-key/not-found.test.ts",
+      "name": "GetPublicKey, GetPublicKeyConfig, UpdatePublicKey and DeletePublicKey of a deleted key are refused with NoSuchPublicKey 404, and of a malformed Id with NoSuchPublicKey 'Id format is invalid', which UpdatePublicKey answers with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/public-key/name.test.ts",
+      "name": "CreatePublicKey without CallerReference, Name or EncodedKey is refused with MalformedXML that the member must not be null",
+      "verifiedAt": "2026-12-14"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/public-key/name.test.ts",
+      "name": "a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument, and the refused creates make no key",
+      "verifiedAt": "2026-12-14"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/public-key/update.test.ts",
+      "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
+      "verifiedAt": "2026-12-14"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/public-key/name.test.ts",
+      "name": "a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer one, an empty one, or one with another character is refused with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
+      "name": "CreatePublicKey refuses with InvalidArgument an RSA key of 1024, 3072 or 4096 bits, an ECDSA P-384 key, a key without its PEM armour, and a PEM with spaces before it",
+      "verifiedAt": "2026-12-14"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
+      "name": "an RSA 2048-bit key or an ECDSA P-256 key in PEM, as SubjectPublicKeyInfo, is accepted, and the reads return the PEM as it was sent",
+      "verifiedAt": "2026-12-14"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
+      "name": "an RSA 2048-bit key in PEM as PKCS #1 is accepted, and the answers and reads return it as SubjectPublicKeyInfo",
+      "verifiedAt": "2026-12-14"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
+      "name": "CreatePublicKey accepts a PEM with a newline before it, or with spaces or newlines after it, and the answers and reads return the PEM without them",
+      "verifiedAt": "2026-12-14"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
+      "name": "two keys can have the same EncodedKey",
+      "verifiedAt": "2026-12-14"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/public-key/update.test.ts",
+      "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument by CreatePublicKey and UpdatePublicKey",
+      "verifiedAt": "2026-12-14"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/public-key/update.test.ts",
+      "name": "UpdatePublicKey without Comment, or with an empty Comment, sets Comment to an empty string",
+      "verifiedAt": "2026-12-14"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/public-key/etag.test.ts",
+      "name": "UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that isn't an ETag, are refused with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the key is unchanged",
+      "verifiedAt": "2026-12-14"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/public-key/etag.test.ts",
+      "name": "two new keys share an initial ETag, and even an unchanged configuration gives a new ETag on UpdatePublicKey that the reads return",
+      "verifiedAt": "2026-12-14"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
+      "name": "CreatePublicKey answers the key with its Id, CreatedTime and config, an ETag and a Location, and GetPublicKey, GetPublicKeyConfig and ListPublicKeys read it at once",
+      "verifiedAt": "2026-12-14"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/public-key/create-read.test.ts",
+      "name": "in 3 rounds, GetPublicKey and ListPublicKeys find a key at once after CreatePublicKey and don't at once after DeletePublicKey",
+      "verifiedAt": "2026-12-14"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/public-key/list.test.ts",
+      "name": "ListPublicKeys pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a malformed Marker with InvalidArgument",
+      "verifiedAt": "2026-12-14"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront/public-key/in-use.test.ts",
+      "name": "DeletePublicKey of a key in a key group is refused with PublicKeyInUse 409, and the key stays until the group leaves it out",
+      "verifiedAt": "2026-12-14"
+    },
+    "T24": {
+      "path": "tests/aws/cloudfront/field-level-encryption-profile/in-use.test.ts",
+      "name": "DeletePublicKey of a public key that a profile names is refused with PublicKeyInUse, and the key stays",
+      "verifiedAt": "2026-12-14"
+    },
+    "T25": {
+      "path": "tests/aws/cloudfront/public-key/permission.test.ts",
+      "name": "each public key call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
+      "verifiedAt": "2026-12-14"
+    },
+    "T26": {
+      "path": "tests/aws/cloudfront/public-key/account-quota.test.ts",
+      "name": "AWS Service Quotas lists an adjustable default of 10 public keys per account",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }
