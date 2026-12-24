@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/vectorize/metadata-index",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "provider": "Cloudflare",
   "service": "Vectorize",
   "name": "MetadataIndex",
@@ -9,7 +9,27 @@
   "summary": "A lookup on a metadata property for filtering similarity searches in a Vectorize index.",
   "identity": {
     "fields": ["account_id", "index_name", "propertyName"],
-    "notes": [],
+    "notes": [
+      {
+        "behaviour": "The property name can be reused once Cloudflare has processed the delete. While the delete is queued, Cloudflare refuses a create for the property with 40004, whichever type it requests.",
+        "appliesTo": "reuseDelay",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
+              "name": "a create is refused while the delete of its property is queued, and a second delete is accepted",
+              "verifiedAt": "2026-12-24"
+            },
+            {
+              "path": "tests/cloudflare/vectorize/metadata-index/replacement.slow.test.ts",
+              "name": "a nested property rejects duplicate creates and can use a different type after its delete mutation",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    ],
     "reuseDelay": {
       "seconds": 0,
       "proof": {
@@ -719,7 +739,21 @@
               {
                 "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
                 "name": "an index keeps ten metadata indexes, drops an eleventh that was queued with them and then refuses another",
-                "verifiedAt": "2026-12-17"
+                "verifiedAt": "2026-12-24"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "When the index already has ten metadata indexes, a create for a property that has one fails with the quota error 40003 instead of 40004. A queued delete does not make room until Cloudflare processes it. Until then, a create for any property fails with 40003.",
+          "appliesTo": "onCreateIfExists",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
+                "name": "at the limit, a create returns the quota error for an indexed property, and for any property while a delete is queued",
+                "verifiedAt": "2026-12-24"
               }
             ]
           }
@@ -779,7 +813,21 @@
           ]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "After a create or a delete, the list can return the new entries, then the old ones again, several times, even once the parent index reports the mutation as processed. In 18 measured changes, the old entries kept coming back for 5 to 23 seconds after the first list with the new ones. A single list that shows the change doesn't mean that the next one does.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/metadata-index/list-lag.test.ts",
+                "name": "a list with a new change can be followed by lists without it, even after the index reports the mutation",
+                "verifiedAt": "2026-12-24"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "delete",
@@ -790,7 +838,39 @@
           ]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "While the create of a property is queued, Cloudflare refuses a delete of that property with 40005. The refused delete does not cancel the create, so the metadata index appears in the list later. To remove it, wait for Cloudflare to process the create, then delete it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
+                "name": "a delete is refused while the create of its property is queued, and the create still takes effect",
+                "verifiedAt": "2026-12-24"
+              },
+              {
+                "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
+                "name": "a create is refused while the delete of its property is queued, and a second delete is accepted",
+                "verifiedAt": "2026-12-24"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "While a delete is queued, Cloudflare accepts another delete of the same property and returns a new mutation ID.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/metadata-index/queued.test.ts",
+                "name": "a create is refused while the delete of its property is queued, and a second delete is accepted",
+                "verifiedAt": "2026-12-24"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "errors": [
@@ -864,7 +944,7 @@
           {
             "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
             "name": "an index keeps ten metadata indexes, drops an eleventh that was queued with them and then refuses another",
-            "verifiedAt": "2026-12-17"
+            "verifiedAt": "2026-12-24"
           }
         ]
       }
@@ -985,7 +1065,7 @@
           {
             "path": "tests/cloudflare/vectorize/metadata-index/limits.test.ts",
             "name": "an index keeps ten metadata indexes, drops an eleventh that was queued with them and then refuses another",
-            "verifiedAt": "2026-12-17"
+            "verifiedAt": "2026-12-24"
           }
         ]
       },
