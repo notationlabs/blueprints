@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workflows/workflow",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "provider": "Cloudflare",
   "service": "Workflows",
   "name": "Workflow",
@@ -261,9 +261,17 @@
         },
         {
           "behaviour": "After a Worker is deleted, a workflow stays marked script_deleted even when a new Worker with the same name is deployed. The next PUT succeeds, keeps the workflow's ID and clears the flag.",
-          "status": "unverified",
-          "testBlockedBy": "test-not-run",
-          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
+          "status": "verified",
+          "claims": {
+            "stays": {
+              "statement": "After a new Worker took the name of the deleted Worker, the workflow still read `script_deleted: true`.",
+              "tests": ["T31"]
+            },
+            "put": {
+              "statement": "The next PUT for the new Worker succeeded, kept the workflow's `id` and cleared `script_deleted`.",
+              "tests": ["T31"]
+            }
+          }
         }
       ],
       "rejectedInputs": [
@@ -495,9 +503,21 @@
             },
             {
               "behaviour": "A tab at the start or end of the expression is refused with 400 10002, as a space is. A line feed or carriage return in the expression or at its end makes the PUT fail with 500 10001. The stored schedules stay as they were.",
-              "status": "unverified",
-              "testBlockedBy": "test-not-run",
-              "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
+              "status": "verified",
+              "claims": {
+                "tab": {
+                  "statement": "A PUT with a tab at the start or end of a cron expression was refused as invalid input.",
+                  "tests": ["T32"]
+                },
+                "lineBreak": {
+                  "statement": "A PUT with a line feed inside or at the end of a cron expression, or a carriage return inside it, failed with 500 10001.",
+                  "tests": ["T32"]
+                },
+                "unchanged": {
+                  "statement": "The PUTs with a tab or a line break in a cron expression left the stored schedules unchanged.",
+                  "tests": ["T32"]
+                }
+              }
             }
           ],
           "rejectedInputs": [
@@ -603,9 +623,13 @@
         },
         {
           "behaviour": "The sort is by bytes, so MAY comes before may.",
-          "status": "unverified",
-          "testBlockedBy": "test-not-run",
-          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
+          "status": "verified",
+          "claims": {
+            "bytes": {
+              "statement": "Schedules sent in reverse order read back in the byte order of their text, with the upper-case month name before the lower-case one.",
+              "tests": ["T33"]
+            }
+          }
         }
       ],
       "readWhenNeverSet": {
@@ -1125,9 +1149,25 @@
         },
         {
           "behaviour": "Both settings refuse zero and negative numbers, with or without a unit, and infinite numbers. A unit can also have digits and underscores, but a letter such as é is refused. A number without a unit can have spaces around it. The limit of 30 days applies after the fraction of a millisecond is dropped.",
-          "status": "unverified",
-          "testBlockedBy": "test-not-run",
-          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
+          "status": "verified",
+          "claims": {
+            "refused": {
+              "statement": "`success_retention` and `error_retention` each refused zero and negative numbers, with and without a unit, `Infinity hours` and `10 é`, and no workflow version was created.",
+              "tests": ["T34"]
+            },
+            "unit": {
+              "statement": "Both retention settings accepted a unit with digits or underscores, such as `10 h_2`, and stored the number as milliseconds.",
+              "tests": ["T35"]
+            },
+            "spaces": {
+              "statement": "Both retention settings accepted a number without a unit with spaces around it, ` 5000 `, and stored 5000 ms.",
+              "tests": ["T35"]
+            },
+            "limit": {
+              "statement": "Both retention settings accepted 30 days plus half a millisecond and stored 30 days.",
+              "tests": ["T35"]
+            }
+          }
         }
       ],
       "clearedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
@@ -1220,15 +1260,37 @@
         },
         {
           "behaviour": "Retention durations are compared in milliseconds, so changing 1 hour to 3600000 reuses the version. Going back to earlier settings produces a new version.",
-          "status": "unverified",
-          "testBlockedBy": "test-not-run",
-          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
+          "status": "verified",
+          "claims": {
+            "same": {
+              "statement": "Changing `success_retention` from `1 hour` to the number 3600000, `60 minutes` or `3600000 h` reused the workflow version.",
+              "tests": ["T36"]
+            },
+            "back": {
+              "statement": "Changing `success_retention` to `2 hours` and back to `1 hour` created a new workflow version each time.",
+              "tests": ["T36"]
+            }
+          }
         },
         {
-          "behaviour": "The graph of a new workflow version shows the code of the newest Worker version, even when an older one is deployed. Deploying that newest version later, or going back to an older one, doesn't make an identical PUT create a workflow version. Which code the instances run in these cases isn't known.",
+          "behaviour": "The graph of a new workflow version shows the code of the newest Worker version, even when an older one is deployed. Deploying that newest version later, or going back to an older one, doesn't make an identical PUT create a workflow version.",
+          "status": "verified",
+          "claims": {
+            "graph": {
+              "statement": "A workflow version created while an older Worker version was deployed showed the code of the newest Worker version in its graph.",
+              "tests": ["T37"]
+            },
+            "deploy": {
+              "statement": "After the newest Worker version was deployed, and again after the older one was, an identical PUT kept the workflow version.",
+              "tests": ["T37"]
+            }
+          }
+        },
+        {
+          "behaviour": "The newest Worker version can differ from the deployed one. Which of them runs the instances of a workflow version created in that state isn't known.",
           "status": "unverified",
           "testBlockedBy": "test-not-run",
-          "testBlockReason": "Direct calls to the live API showed this on 2026-12-24. No test in this repository has passed for it yet."
+          "testBlockReason": "No test has started an instance while the newest Worker version was not deployed."
         }
       ]
     },
@@ -1923,6 +1985,10 @@
         "put": {
           "statement": "A PUT that names a Worker that is missing, deleted or has no deployed version failed with 500 10001.",
           "tests": ["T6", "T9", "T8"]
+        },
+        "cron": {
+          "statement": "A PUT with a line break in a cron expression failed with 500 10001.",
+          "tests": ["T32"]
         }
       }
     },
@@ -2231,6 +2297,41 @@
       "path": "tests/cloudflare/workflows/instance/propagation.slow.test.ts",
       "name": "workflow deletion and name reuse do not immediately release an existing instance ID",
       "verifiedAt": "2026-12-17"
+    },
+    "T31": {
+      "path": "tests/cloudflare/workflows/workflow/worker-versions.test.ts",
+      "name": "a PUT restores the workflow of a deleted Worker once a new Worker has the name",
+      "verifiedAt": "2026-12-24"
+    },
+    "T32": {
+      "path": "tests/cloudflare/workflows/workflow/schedules.test.ts",
+      "name": "a cron expression with a tab at its start or end is refused and one with a line break produces an internal error",
+      "verifiedAt": "2026-12-24"
+    },
+    "T33": {
+      "path": "tests/cloudflare/workflows/workflow/schedules.test.ts",
+      "name": "schedules are returned in the byte order of their text, with upper case before lower case",
+      "verifiedAt": "2026-12-24"
+    },
+    "T34": {
+      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+      "name": "each retention setting refuses zero, negative and infinite numbers and a unit with other letters than ASCII",
+      "verifiedAt": "2026-12-24"
+    },
+    "T35": {
+      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+      "name": "retention accepts spaces around a number without a unit, digits as a unit, and a fraction over 30 days",
+      "verifiedAt": "2026-12-24"
+    },
+    "T36": {
+      "path": "tests/cloudflare/workflows/workflow/retention.test.ts",
+      "name": "retention settings with the same milliseconds reuse the version and going back to earlier settings creates one",
+      "verifiedAt": "2026-12-24"
+    },
+    "T37": {
+      "path": "tests/cloudflare/workflows/workflow/worker-versions.test.ts",
+      "name": "a workflow version shows the code of the newest Worker version, and deploying that version or an older one creates no workflow version",
+      "verifiedAt": "2026-12-24"
     }
   }
 }
