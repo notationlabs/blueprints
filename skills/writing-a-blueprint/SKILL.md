@@ -11,12 +11,17 @@ Each blueprint describes a resource within a service. For example, the R2 servic
 
 ### Existing blueprints
 
-Use `pok show <blueprint-id>` to inspect the current claims and citations.
+Use `pok show <blueprint-id>` for an outline of a blueprint. The outline marks the items that have notes, disputed claims or rejected inputs. Open those items to read them.
 
 ```sh
-pok show cloudflare/r2/bucket calls         ## narrow output to just calls
-pok show cloudflare/r2/bucket --field name  ## narrow output to just the `name` field
-pok show aws/cloudfront/key-value-store @1            ## read the group's statements and citation IDs
+pok show cloudflare/r2/bucket                      ## outline
+pok show cloudflare/r2/bucket --field cors.rules   ## a field and the fields inside it
+pok show cloudflare/r2/bucket --operation delete   ## an operation's steps, waits and notes
+pok show aws/sqs/queue --call CreateQueue          ## a call
+pok show aws/sqs/queue --error QueueNameExists     ## the errors with this code
+pok show cloudflare/r2/bucket limits               ## a section
+pok show cloudflare/r2/bucket --full               ## the whole blueprint
+pok show aws/cloudfront/key-value-store @1            ## a claim group's statements and citation IDs
 pok show aws/cloudfront/key-value-store @1 --details  ## include the cited sources and tests
 ```
 
@@ -50,10 +55,10 @@ You may omit schema-defined properties from the blueprint where the behaviour is
 
 Keep a note only if it could change how a consumer manages the resource and the structured data does not already explain why. Give each note a status.
 
-| Status | Contents of note |
-|---|---|
-| `verified` | Cites the test or source that directly establishes the behaviour. |
-| `assumed` | Cites the partial evidence and explains what you inferred. |
+| Status       | Contents of note                                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `verified`   | Cites the test or source that directly establishes the behaviour.                                              |
+| `assumed`    | Cites the partial evidence and explains what you inferred.                                                     |
 | `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `claims` and `appliesTo`. |
 
 #### Evidence for individual claims
@@ -66,11 +71,11 @@ Give each claim a key in `claims`. In `statement`, say what happens and under wh
 
 At the root of the blueprint, group `sources` by URL and basis. Give each location a unique ID such as `S1`. Give each test in `tests` an ID such as `T1`. Reuse these IDs wherever the same evidence supports another claim.
 
-| Evidence | IDs to include on the claim |
-|---|---|
-| Provider documentation or API model | `provider: ["S1"]` |
-| Third-party material | `thirdParty: ["S2"]` |
-| Observed behaviour | `tests: ["T1"]` |
+| Evidence                            | IDs to include on the claim |
+| ----------------------------------- | --------------------------- |
+| Provider documentation or API model | `provider: ["S1"]`          |
+| Third-party material                | `thirdParty: ["S2"]`        |
+| Observed behaviour                  | `tests: ["T1"]`             |
 
 Omit all three lists if the claim has no supporting evidence.
 
@@ -80,11 +85,11 @@ If the provider doesn't mention the behaviour, there is no provider claim to con
 
 #### Links between resources
 
-| What the field contains | How to link it |
-|---|---|
-| An identifier for another resource | Set `references` on the identifier. |
-| A sub-resource | Set `subResource` on the field. |
-| A collection of sub-resources | Set `subResource` on the list or map whose entries are the sub-resources. |
+| What the field contains            | How to link it                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| An identifier for another resource | Set `references` on the identifier.                                       |
+| A sub-resource                     | Set `subResource` on the field.                                           |
+| A collection of sub-resources      | Set `subResource` on the list or map whose entries are the sub-resources. |
 
 If a collection can contain both sub-resources and references, use `when` on each link to specify which entries it applies to.
 
@@ -100,11 +105,11 @@ Define each call once, in the blueprint for the resource it manages. If several 
 
 Use a `CallRef` to record the effect of a call defined in another blueprint of the same service.
 
-| Effect on a parent field | Where to put the `CallRef` |
-|---|---|
-| The call returns the field | `returnedBy` |
-| The call lets the caller change an input after creation | `updatedBy` |
-| The call changes an output as a side effect | `changedBy` |
+| Effect on a parent field                                | Where to put the `CallRef` |
+| ------------------------------------------------------- | -------------------------- |
+| The call returns the field                              | `returnedBy`               |
+| The call lets the caller change an input after creation | `updatedBy`                |
+| The call changes an output as a side effect             | `changedBy`                |
 
 #### Excluded calls
 
@@ -114,13 +119,13 @@ Leave unfinished calls out of `excluded` so they remain visible in `pok coverage
 
 ### Version
 
-| Change | Blueprint version |
-|---|---|
-| New blueprint | `1.0.0` |
-| Breaking change to identity, fields or behaviour | Increment major |
-| New facts | Increment minor |
-| Clarification | Increment patch |
-| Formatting only | No change |
+| Change                                           | Blueprint version |
+| ------------------------------------------------ | ----------------- |
+| New blueprint                                    | `1.0.0`           |
+| Breaking change to identity, fields or behaviour | Increment major   |
+| New facts                                        | Increment minor   |
+| Clarification                                    | Increment patch   |
+| Formatting only                                  | No change         |
 
 ## Test the claims
 
@@ -141,11 +146,11 @@ Update the inventory and oracles as you discover new calls, resources or behavio
 
 Compare each blueprint and its tests with the final scope.
 
-| Check | Expected result |
-|---|---|
-| Inventory | Each API call is defined once or has a documented reason for exclusion. |
-| Behavioural oracle | Each investigation has a result supported by test assertions or an explanation of what prevented verification. |
-| Claims based on documentation or assumptions | Each claim has been tested against the live API where possible. Any gaps are documented. |
+| Check                                        | Expected result                                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Inventory                                    | Each API call is defined once or has a documented reason for exclusion.                                        |
+| Behavioural oracle                           | Each investigation has a result supported by test assertions or an explanation of what prevented verification. |
+| Claims based on documentation or assumptions | Each claim has been tested against the live API where possible. Any gaps are documented.                       |
 
 ### Repository checks
 

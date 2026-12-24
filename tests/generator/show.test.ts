@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Blueprint } from "../../schema/index.d.ts";
 import { readBlueprints } from "../../cli/lib/files/blueprints.ts";
+import { outlineBlueprint } from "../../cli/lib/reports/outline.ts";
 import { showBlueprint } from "../../cli/lib/reports/show.ts";
 
 /** Restores the JSON from the text alone, as a reader would with the lists. */
@@ -143,7 +144,7 @@ test("unknown selections fail and list the choices", () => {
   );
   expect(() =>
     showBlueprint(example, { section: "calls", field: "rules" }),
-  ).toThrow(/not both/);
+  ).toThrow(/only one of/);
 });
 
 test("claim citations retain their role, location and basis in a field selection", () => {
@@ -274,5 +275,114 @@ test("unknown claim groups and mixed selections fail", () => {
   );
   expect(() =>
     showBlueprint(example, { section: "@1", field: "rules" }),
-  ).toThrow(/not both/);
+  ).toThrow(/only one of/);
+});
+
+const outlined = {
+  id: "example/service/thing",
+  version: "1.0.0",
+  summary: "A thing.",
+  identity: { fields: ["id"], notes: [note("reused", {})] },
+  fields: [
+    {
+      name: "rules",
+      type: "list<object>",
+      role: "input",
+      requiredBy: [{ call: "PutThing" }],
+      createOnly: true,
+      notes: [],
+      rejectedInputs: [{ valueOrPattern: "empty" }],
+      fields: [
+        {
+          name: "kind",
+          type: "string",
+          role: "input",
+          notes: [
+            { ...note("odd", {}), conflicts: [{ between: ["a", "b"] }] },
+            note("late", {}),
+          ],
+        },
+      ],
+    },
+  ],
+  calls: [
+    { name: "PutThing", returns: [], notes: [note("slow", {})] },
+    { name: "GetThing", returns: [], notes: [] },
+  ],
+  operations: [
+    {
+      name: "update",
+      steps: [
+        {
+          oneOfCalls: ["PutThing"],
+          poll: { call: "GetThing", field: "State" },
+        },
+        { oneOfCalls: ["PutThing", "GetThing"], when: "tags change" },
+      ],
+      notes: [],
+    },
+  ],
+  errors: [
+    { code: "Busy", kind: "retry", notes: [note("first", {})] },
+    { code: "Busy", kind: "refused", notes: [note("second", {})] },
+    { kind: "unknown" },
+  ],
+  limits: [{ measure: "things", max: "5" }],
+} as unknown as Blueprint;
+
+test("the outline lists every part and marks the item that has the warning", () => {
+  const lines = outlineBlueprint(outlined).split("\n");
+  expect(lines.slice(lines.indexOf("Fields"))).toEqual([
+    "Fields",
+    "rules list<object> input required createOnly x1",
+    "  kind string input !2 ?1",
+    "",
+    "Calls",
+    "PutThing !1",
+    "GetThing",
+    "",
+    "Operations",
+    "update: PutThing then wait for State; PutThing or GetThing (conditional)",
+    "",
+    "Errors",
+    "Busy !2, (no code)",
+    "",
+    "Other sections",
+    "identity !1, limits(1)",
+  ]);
+});
+
+test("every item in the outline of every blueprint can be opened", () => {
+  for (const { filePath, blueprint } of readBlueprints()) {
+    const text = outlineBlueprint(blueprint);
+    const options = [
+      ...blueprint.calls.map(({ name }) => ({ call: name })),
+      ...blueprint.operations.map(({ name }) => ({ operation: name })),
+      ...(blueprint.errors ?? []).flatMap(({ code }) =>
+        code ? [{ error: code }] : [],
+      ),
+    ];
+    for (const option of options) {
+      const [name] = Object.values(option);
+      expect(text, filePath).toContain(name);
+    }
+    for (const option of [options[0]!, options.at(-1)!])
+      expect(showBlueprint(blueprint, option), filePath).toContain("Only the");
+  }
+});
+
+test("a call, an error or an operation can be opened alone", () => {
+  const call = restore(showBlueprint(outlined, { call: "PutThing" }));
+  expect(call.calls.map((c: { name: string }) => c.name)).toEqual(["PutThing"]);
+  const error = restore(showBlueprint(outlined, { error: "Busy" }));
+  expect(error.errors).toHaveLength(2);
+  const operation = restore(showBlueprint(outlined, { operation: "update" }));
+  expect(operation.operations).toHaveLength(1);
+
+  expect(() => showBlueprint(outlined, { call: "Put" })).toThrow(
+    "Unknown call: Put. Choose from: PutThing, GetThing",
+  );
+  expect(() =>
+    showBlueprint(outlined, { call: "PutThing", error: "Busy" }),
+  ).toThrow(/only one of/);
 });

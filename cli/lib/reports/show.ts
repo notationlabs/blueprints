@@ -64,13 +64,62 @@ function references(blueprint: Blueprint) {
   return { sources: sourceIndex(blueprint), envelopes, groups };
 }
 
-/**
- * The part of the blueprint to show: all of it, a top-level property, or the
- * fields at a path such as `policies[].resources`.
- */
-function select(blueprint: Blueprint, section?: string, field?: string) {
-  if (section !== undefined && field !== undefined)
-    throw new Error("Give a section or --field, not both");
+type Selection = {
+  /** A top-level property, or a claim group such as `@1`. */
+  section?: string;
+  /** The path of a field, such as `policies[].resources`. */
+  field?: string;
+  call?: string;
+  /** An error code. Several errors can have the same code. */
+  error?: string;
+  operation?: string;
+};
+
+function pick<T>(
+  kind: string,
+  items: readonly T[],
+  nameOf: (item: T) => string | undefined,
+  name: string,
+) {
+  const found = items.filter((item) => nameOf(item) === name);
+  if (found.length) return found;
+  const names = new Set(items.map(nameOf).filter(Boolean));
+  throw new Error(
+    `Unknown ${kind}: ${name}. ` +
+      (names.size
+        ? `Choose from: ${[...names].join(", ")}`
+        : "There are none."),
+  );
+}
+
+function select(
+  blueprint: Blueprint,
+  { section, field, call, error, operation }: Selection,
+) {
+  if (call !== undefined)
+    return {
+      value: { calls: pick("call", blueprint.calls, (c) => c.name, call) },
+      scope: `Only the call ${call}. Its errors are in the errors section.`,
+    };
+  if (error !== undefined)
+    return {
+      value: {
+        errors: pick("error", blueprint.errors ?? [], (e) => e.code, error),
+      },
+      scope: `Only the errors with the code ${error}.`,
+    };
+  if (operation !== undefined)
+    return {
+      value: {
+        operations: pick(
+          "operation",
+          blueprint.operations,
+          (o) => o.name,
+          operation,
+        ),
+      },
+      scope: `Only the operation ${operation}.`,
+    };
   if (field !== undefined) {
     const all = nestedFields(blueprint.fields);
     const found = all.filter(({ path }) => path === field);
@@ -154,12 +203,13 @@ function summarize(
 /** Keeps IDs stable across selections from the same file. */
 export function showBlueprint(
   blueprint: Blueprint,
-  {
-    section,
-    field,
-    details,
-  }: { section?: string; field?: string; details?: boolean } = {},
+  { details, ...selected }: Selection & { details?: boolean } = {},
 ) {
+  const { section } = selected;
+  if (Object.values(selected).filter((name) => name !== undefined).length > 1)
+    throw new Error(
+      "Give only one of a section, --field, --call, --error or --operation",
+    );
   const { sources, envelopes, groups } = references(blueprint);
   const title = `${blueprint.id} ${blueprint.version}`;
   const usage = `Run pok show ${blueprint.id} @ID for statements and citation IDs. Add --details to any selection for all statements and citations.`;
@@ -170,12 +220,10 @@ export function showBlueprint(
   };
   let selection;
   if (section?.startsWith("@")) {
-    if (field !== undefined)
-      throw new Error("Give a claim group or --field, not both");
     const group = [...groups].find(([, { id }]) => id === section);
     if (!group)
       throw new Error(
-        `Unknown claim group ${section}. Run pok show ${blueprint.id} to find group IDs.`,
+        `Unknown claim group ${section}. Run pok show ${blueprint.id} --full to find group IDs.`,
       );
     const [evidence, { pointer }] = group;
     const { claims, conflicts } = evidence;
@@ -199,7 +247,7 @@ export function showBlueprint(
         lines.push(conflict.between.join(" vs ") + " — " + conflict.reason);
       return lines.join("\n");
     }
-  } else selection = select(blueprint, section, field);
+  } else selection = select(blueprint, selected);
   const { value, scope } = selection;
   let hidden = 0;
 
@@ -259,23 +307,23 @@ export function showBlueprint(
     return `${open}\n${children.join(",\n")}\n${close}`;
   }
 
-  function selected() {
+  function subject() {
     if (section === "sources" || section === "tests") return value;
     if (details && value === blueprint) return blueprint;
-    const { tests: _, sources: __, ...subject } = value as JsonObject;
+    const { tests: _, sources: __, ...rest } = value as JsonObject;
     if (!details) {
       const group = groups.get(blueprint as ClaimGroup);
       if (group && value === blueprint) {
-        const { claims, conflicts, ...rest } = subject;
+        const { claims, conflicts, ...others } = rest;
         return {
-          ...rest,
+          ...others,
           ...summarize(blueprint as ClaimGroup, group.id, sources),
         };
       }
-      return subject;
+      return rest;
     }
     const used = new Set<string>();
-    for (const { subject: group } of claimGroups(subject)) {
+    for (const { subject: group } of claimGroups(rest)) {
       for (const claim of Object.values(group.claims))
         for (const key of ["provider", "thirdParty", "tests"] as const)
           for (const id of claim[key] ?? []) used.add(id);
@@ -289,12 +337,12 @@ export function showBlueprint(
       ?.map((s) => ({ ...s, locations: keep(s.locations) }))
       .filter((s) => Object.keys(s.locations).length);
     return {
-      ...subject,
+      ...rest,
       ...(Object.keys(tests).length && { tests }),
       ...(selectedSources?.length && { sources: selectedSources }),
     };
   }
-  const body = render(selected());
+  const body = render(subject());
   const shownEnvelopes = envelopes.list().filter(({ id }) => used.has(id));
 
   const lines = [
