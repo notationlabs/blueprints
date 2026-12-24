@@ -9,4 +9,5 @@ export type Route = {
   id: string;
   pattern?: string;
   script?: string;
+  request_limit_fail_open?: boolean;
 };

@@ -37,8 +37,11 @@ export const deleteWorker = (script_name: string) =>
     {},
   );
 
-/** Uploads a Worker that answers with its own name, and returns the name. */
-export async function makeWorker(label: string) {
+/**
+ * Uploads a Worker that answers with its own name, and returns the name. With
+ * `passes`, it also sends the request on, and adds the body that it gets.
+ */
+export async function makeWorker(label: string, { passes = false } = {}) {
   const name = unique(label);
   onCleanup(() => gone(deleteWorker(name)));
   await call(
@@ -48,7 +51,11 @@ export async function makeWorker(label: string) {
       part: {
         metadata: { main_module: "m.js", compatibility_date: "2026-12-01" },
         "m.js": new File(
-          [`export default{fetch(){return new Response("${name}")}}`],
+          [
+            passes
+              ? `export default{async fetch(q){return new Response("${name}>"+await(await fetch(q)).text())}}`
+              : `export default{fetch(){return new Response("${name}")}}`,
+          ],
           "m.js",
           { type: "application/javascript+module" },
         ),
@@ -84,7 +91,23 @@ export const changeRecord = (id: string, body: object) =>
 export const deleteRecord = (id: string) =>
   call(`DELETE ${records}/{id}`, { path: { zone_id: zoneId, id } }, {});
 
-/** Detaches every domain of this run, then runs the cleanups, and fails when something is left. */
+const deleteRoute = (route_id: string) =>
+  routing.deleteRoute({ zone_id: zoneId, route_id });
+
+/** Creates a route of the zone, which the cleanup deletes. */
+export async function makeRoute(pattern: string, script?: string) {
+  const route = await routing.createRoute({ zone_id: zoneId, pattern, script });
+  onCleanup(() => gone(deleteRoute(route.id)));
+  return route;
+}
+
+/** The routes of the zone whose pattern has a host name of this run. */
+export const ownRoutes = async () =>
+  (await routing.listRoutes({ zone_id: zoneId })).filter(({ pattern }) =>
+    pattern?.toLowerCase().includes(run),
+  );
+
+/** Detaches every domain of this run and deletes its routes, then runs the cleanups, and fails when something is left. */
 export async function cleanUp() {
   const failures: unknown[] = [];
   const attempt = (promise: Promise<unknown>) =>
@@ -102,10 +125,19 @@ export async function cleanUp() {
       if (!result.length) return own;
     }
   };
-  for (const { id } of await mine())
+  // A list that fails must not stop the cleanups after it.
+  const left = <T>(list: () => Promise<T[]>) =>
+    list().catch((error: unknown) => {
+      failures.push(error);
+      return [];
+    });
+  for (const { id } of await left(mine))
     await attempt(routing.deleteCustomDomain({ account_id, domain_id: id }));
+  for (const { id } of await left(ownRoutes)) await attempt(deleteRoute(id));
   for (const cleanup of cleanups.splice(0).reverse()) await attempt(cleanup());
-  for (const { hostname } of await mine())
+  for (const { hostname } of await left(mine))
     failures.push(new Error(`${hostname} is left`));
+  for (const { pattern } of await left(ownRoutes))
+    failures.push(new Error(`the route ${pattern} is left`));
   if (failures.length) throw new AggregateError(failures, "cleanup failed");
 }

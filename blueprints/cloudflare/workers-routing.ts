@@ -100,7 +100,24 @@ const errors = {
       message: "Origin '{domain_id}' not found.",
     },
   ],
-  createRoute: [],
+  createRoute: [
+    {
+      kind: "already exists",
+      code: "10020",
+      status: 409,
+      message:
+        "A route with the same pattern already exists{used_by}. Either delete the existing route or try a different pattern.",
+      callMayHaveApplied: false,
+    },
+    { kind: "invalid input", code: "10022", status: 400, message: "{reason}" },
+    {
+      kind: "invalid input",
+      code: "10019",
+      status: 400,
+      message:
+        "Cannot configure a route for a Worker which does not exist. Please ensure this Worker exists and try again.",
+    },
+  ],
   getRoute: [
     {
       kind: "not found",
@@ -117,8 +134,38 @@ const errors = {
       message: "Authentication error",
     },
   ],
-  replaceRoute: [],
-  deleteRoute: [],
+  replaceRoute: [
+    {
+      kind: "not found",
+      code: "10009",
+      status: 404,
+      message: "The route you are trying to access does not exist.",
+    },
+    {
+      kind: "already exists",
+      code: "10020",
+      status: 409,
+      message:
+        "A route with the same pattern already exists{used_by}. Either delete the existing route or try a different pattern.",
+      callMayHaveApplied: false,
+    },
+    { kind: "invalid input", code: "10022", status: 400, message: "{reason}" },
+    {
+      kind: "invalid input",
+      code: "10019",
+      status: 400,
+      message:
+        "Cannot configure a route for a Worker which does not exist. Please ensure this Worker exists and try again.",
+    },
+  ],
+  deleteRoute: [
+    {
+      kind: "not found",
+      code: "10009",
+      status: 404,
+      message: "The route you are trying to access does not exist.",
+    },
+  ],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
@@ -210,22 +257,29 @@ export type DeleteCustomDomainOutput = unknown;
 /** The input of the method `createRoute`. */
 export type CreateRouteInput = {
   zone_id: string;
-  pattern?: string;
+  pattern: string;
   script?: string;
+  request_limit_fail_open?: boolean;
 };
 
 /** What the method `createRoute` returns. */
 export type CreateRouteOutput = {
   id: string;
-  pattern?: string;
-  script?: string;
+  pattern: string;
+  script: string | null;
+  request_limit_fail_open: boolean;
 };
 
 /** The input of the method `getRoute`. */
 export type GetRouteInput = { zone_id: string; route_id: string };
 
 /** What the method `getRoute` returns. */
-export type GetRouteOutput = { id: string; pattern?: string; script?: string };
+export type GetRouteOutput = {
+  id: string;
+  pattern: string;
+  script: string | null;
+  request_limit_fail_open: boolean;
+};
 
 /** The input of the method `listRoutes`. */
 export type ListRoutesInput = { zone_id: string };
@@ -233,23 +287,26 @@ export type ListRoutesInput = { zone_id: string };
 /** What the method `listRoutes` returns. */
 export type ListRoutesOutput = Array<{
   id: string;
-  pattern?: string;
-  script?: string;
+  pattern: string;
+  script: string | null;
+  request_limit_fail_open: boolean;
 }>;
 
 /** The input of the method `replaceRoute`. */
 export type ReplaceRouteInput = {
   zone_id: string;
   route_id: string;
-  pattern?: string;
+  pattern: string;
   script?: string;
+  request_limit_fail_open?: boolean;
 };
 
 /** What the method `replaceRoute` returns. */
 export type ReplaceRouteOutput = {
   id: string;
-  pattern?: string;
-  script?: string;
+  pattern: string;
+  script: string | null;
+  request_limit_fail_open: boolean;
 };
 
 /** The input of the method `deleteRoute`. */
@@ -361,7 +418,11 @@ export class WorkersRouting extends CloudflareClient {
     errors.createRoute,
     (input) => ({
       path: { zone_id: input.zone_id },
-      body: { pattern: input.pattern, script: input.script },
+      body: {
+        pattern: input.pattern,
+        script: input.script,
+        request_limit_fail_open: input.request_limit_fail_open,
+      },
     }),
   );
 
@@ -396,7 +457,11 @@ export class WorkersRouting extends CloudflareClient {
     errors.replaceRoute,
     (input) => ({
       path: { zone_id: input.zone_id, route_id: input.route_id },
-      body: { pattern: input.pattern, script: input.script },
+      body: {
+        pattern: input.pattern,
+        script: input.script,
+        request_limit_fail_open: input.request_limit_fail_open,
+      },
     }),
   );
 
