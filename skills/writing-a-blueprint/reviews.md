@@ -2,7 +2,7 @@
 
 ## Scope review
 
-Give each reviewer the task, the [scoping skill](../scoping-a-blueprint/SKILL.md) and the paths to the evidence, inventory and oracles.
+Give each reviewer the task, the [scoping skill](../scoping-a-blueprint/SKILL.md) and the paths to the extracts, inventory and oracles.
 
 1. Ask a reviewer to check [completeness](#completeness-prompt). Verify the findings and update the scope.
 2. Give the revised scope to a different reviewer to check [correctness](#correctness-prompt). Resolve any errors before implementation.

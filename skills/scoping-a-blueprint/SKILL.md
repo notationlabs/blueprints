@@ -10,11 +10,23 @@ Complete the following documents in `<provider>/<service>/scope/`.
 1. `inventory.md` — a [blueprint inventory](#blueprint-inventory) for the service or resource you were asked to cover.
 2. `oracles.md` — a [behavioural oracle](#behavioural-oracle) for each blueprint in the inventory.
 
-## Read the evidence
+## Read the extracts
 
-If the service has prepared evidence, start with `<provider>/<service>/evidence/README.md`. The source documents are in the adjacent `sources/` directory.
+Your task gives the path to the service's extracts, relative to the repository root. For example, `../blueprints-extractor/services/key-value-store`. Extracts are cleaned copies of the provider's API model and documentation, pinned to a version.
 
-Read all sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call. Compare the sources with the [blueprint schema](../../schema/index.d.ts) to find properties the sources omit or disagree about.
+| Path | Contents |
+|---|---|
+| `sources/models/` | The operations in the API model, with their inputs, outputs and errors. |
+| `sources/docs/<provider>.md` | An index of the documentation pages in `sources/docs/<provider>/`. |
+
+1. List the operations in the API model and [identify the resources](#identify-the-resources) you were asked to cover.
+2. Read the extracts for the operations that manage those resources. Fields of a resource may be exposed by more than one API call.
+3. Read the pages that apply to the whole service, such as limits, permissions and errors.
+4. Compare the extracts with the [blueprint schema](../../schema/index.d.ts) to find properties the sources omit or disagree about.
+
+Skip pages about other resources, unless a behaviour you are investigating depends on them.
+
+If you weren't given a path, read the provider's API model and documentation directly.
 
 Verify first-party claims, because they are sometimes wrong. Only trust a third-party claim once you have verified it.
 

@@ -32,7 +32,7 @@ Start tracking elapsed time and model usage for each [phase of the work](costs.m
 
 Run `pok discover <service-id>` to list the operations in the API model.
 
-Compare the list with the documented [AWS actions](./aws.md#check-the-actions) or [Cloudflare routes](./cloudflare.md#check-the-routes). Use the prepared copy of the documentation if available.
+Compare the list with the documented [AWS actions](./aws.md#check-the-actions) or [Cloudflare routes](./cloudflare.md#check-the-routes). If your task gives a path to the service's [extracts](../scoping-a-blueprint/SKILL.md#read-the-extracts), use those copies of the documentation.
 
 Follow [Scoping a blueprint](../scoping-a-blueprint/SKILL.md) to draft the inventory of blueprints and a behavioural oracle for each. Get the [scope reviews](reviews.md#scope-review) before implementation.
 
