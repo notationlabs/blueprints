@@ -208,6 +208,7 @@ const errors = {
       status: 400,
       message: "BadRequest: invalid jurisdiction",
     },
+    { kind: "quota", code: "10009", status: 400 },
     {
       kind: "permission",
       code: "10000",
@@ -275,6 +276,7 @@ const errors = {
       message: "The storage class specified is not valid.",
       callMayHaveApplied: false,
     },
+    { kind: "quota", code: "10009", status: 400 },
     {
       kind: "permission",
       code: "10000",
@@ -1040,6 +1042,12 @@ const errors = {
       kind: "invalid input",
       code: "10061",
       status: 400,
+      message: "Invalid Lifecycle Configuration: Rule IDs must be unique.",
+    },
+    {
+      kind: "invalid input",
+      code: "10061",
+      status: 400,
       message:
         "Invalid Lifecycle Configuration: Rule IDs must be at most 255 characters.",
     },
@@ -1060,12 +1068,6 @@ const errors = {
       code: "10061",
       status: 400,
       message: "Invalid Lifecycle Configuration: {reason}",
-    },
-    {
-      kind: "already exists",
-      code: "10061",
-      status: 400,
-      message: "Invalid Lifecycle Configuration: Rule IDs must be unique.",
     },
     {
       kind: "quota",

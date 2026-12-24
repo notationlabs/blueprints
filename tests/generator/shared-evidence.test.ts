@@ -269,7 +269,7 @@ test("the account key has every variable that the provider tests read", () => {
 test("a file that calls both providers depends on both accounts", () => {
   const read = inputReader();
   const providers = (file: string) => read(file).providers;
-  expect(providers("tests/cloudflare/r2/bucket/sippy.test.ts")).toEqual([
+  expect(providers("tests/cloudflare/r2/sippy/config.test.ts")).toEqual([
     "aws",
     "cloudflare",
   ]);

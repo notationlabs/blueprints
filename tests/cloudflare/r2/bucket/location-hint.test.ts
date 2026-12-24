@@ -76,20 +76,23 @@ test("an eu bucket ignores a location hint outside the eu", async () => {
 
 // Which outcome a name gets isn't predictable, so the test recreates several.
 test("a deleted name created again with another hint can take the new hint or keep the old location", async () => {
-  const hints = ["weur", "wnam"].flatMap((hint) => Array(6).fill(hint));
-  const outcomes = await Promise.all(
-    hints.map(async (hint) => {
-      const name = bucketName("loc-again");
-      created.push(name);
-      expect((await createWithHint(name, "apac")).location).toBe("APAC");
-      await r2.deleteBucket({ account_id: accountId, bucket_name: name });
-      // The name is blocked for 60 seconds.
-      await sleep(65_000);
-      const { location } = await createWithHint(name, hint);
-      expect((await read(name)).location).toBe(location);
-      expect(["APAC", hint.toUpperCase()]).toContain(location);
-      return location === "APAC" ? "kept" : "moved";
-    }),
+  const again = ["weur", "wnam"].flatMap((hint) =>
+    Array.from({ length: 6 }, () => ({ hint, name: bucketName("loc-again") })),
   );
-  expect(new Set(outcomes)).toEqual(new Set(["kept", "moved"]));
+  for (const { name } of again) {
+    created.push(name);
+    expect((await createWithHint(name, "apac")).location).toBe("APAC");
+  }
+  for (const { name } of again)
+    await r2.deleteBucket({ account_id: accountId, bucket_name: name });
+  // The names are blocked for 60 seconds.
+  await sleep(65_000);
+  const outcomes = new Set<string>();
+  for (const { hint, name } of again) {
+    const { location } = await createWithHint(name, hint);
+    expect((await read(name)).location).toBe(location);
+    expect(["APAC", hint.toUpperCase()]).toContain(location);
+    outcomes.add(location === "APAC" ? "kept" : "moved");
+  }
+  expect(outcomes).toEqual(new Set(["kept", "moved"]));
 }, 180_000);
