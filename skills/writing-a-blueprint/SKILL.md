@@ -121,8 +121,9 @@ Repeat these steps for each resource in `inventory.md`.
 1. Create `blueprints/<blueprint-id>.json`. If it already exists, [read its outline](#read-a-blueprint).
 2. Add the calls that the inventory assigns to the blueprint to its `calls` array. Copy the request and response properties from the API model.
 3. Add a field for each property that the provider stores on the resource, then the operations, errors and limits. On each one, add a claim that [cites its source](#evidence-for-individual-claims).
-4. Reread each passage you cited. Add any condition or exception that is missing from the claim's `statement`.
-5. Generate the client and validate the blueprint.
+4. Reread each documentation page about the resource from start to finish. For each rule, warning, limit and required permission that the blueprint doesn't have, record it if it could change how a consumer manages the resource.
+5. Compare each claim's `statement` with the passage it cites. Add any condition or exception that is missing.
+6. Generate the client and validate the blueprint.
 
 Use `--scope <service-id>` to limit generation and validation to the service you're working on.
 
