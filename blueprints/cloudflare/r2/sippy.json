@@ -846,7 +846,22 @@
               }
             }
           ],
-          "notes": [],
+          "notes": [
+            {
+              "behaviour": "The access key ID is the `id` of a Cloudflare API token, and the secret access key is the SHA-256 hash, in hexadecimal, of the token's `value`.",
+              "status": "verified",
+              "claims": {
+                "documented": {
+                  "statement": "The access key ID is the token ID, and the secret access key is the SHA-256 hash of the token value.",
+                  "provider": ["S18"]
+                },
+                "observed": {
+                  "statement": "Sippy copied objects to the bucket with these credentials.",
+                  "tests": ["T8"]
+                }
+              }
+            }
+          ],
           "returnedBy": [
             "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
             "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy"
@@ -1301,6 +1316,31 @@
   ],
   "errors": [
     {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T14"]
+        }
+      }
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T15"]
+        }
+      }
+    },
+    {
       "code": "10006",
       "kind": "not found",
       "message": "The specified bucket does not exist.",
@@ -1456,46 +1496,6 @@
               "tests": ["T8"]
             }
           }
-        },
-        {
-          "behaviour": "An object larger than 199 MiB can need several GET requests before it is fully copied, and concurrent reads of an uncopied object can each fetch it from the source.",
-          "status": "verified",
-          "claims": {
-            "documented": {
-              "statement": "An object larger than 199 MiB can need several GET requests before it is fully copied, and concurrent reads of an uncopied object can each fetch it from the source.",
-              "provider": ["S8"]
-            }
-          }
-        },
-        {
-          "behaviour": "The ETag of a copy can differ from the source object's ETag, because Sippy may upload it in parts.",
-          "status": "verified",
-          "claims": {
-            "documented": {
-              "statement": "The ETag of a copy can differ from the source object's ETag, because Sippy may upload it in parts.",
-              "provider": ["S9"]
-            }
-          }
-        },
-        {
-          "behaviour": "Sippy is free, but its operations on the R2 bucket are charged, and the source provider might charge for the reads.",
-          "status": "verified",
-          "claims": {
-            "docs": {
-              "statement": "You are only charged for the operations Sippy makes to your R2 bucket. An object under 200 MiB is uploaded in one Class A operation and a larger one in several. The source bucket might incur additional charges.",
-              "provider": ["S16"]
-            }
-          }
-        },
-        {
-          "behaviour": "The source credentials must be able to read the source bucket. Cloudflare recommends limiting them to reads.",
-          "status": "verified",
-          "claims": {
-            "docs": {
-              "statement": "The credentials you enter must have permissions to read from this bucket. Cloudflare also recommends scoping your credentials to only allow reads from this bucket.",
-              "provider": ["S17"]
-            }
-          }
         }
       ]
     },
@@ -1595,6 +1595,12 @@
       "locations": {
         "S16": "Data migration pricing: Sippy"
       }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/api/tokens/",
+      "locations": {
+        "S18": "Access Key ID and Secret Access Key"
+      }
     }
   ],
   "tests": {
@@ -1661,6 +1667,16 @@
     "T13": {
       "path": "tests/cloudflare/r2/sippy/reads.test.ts",
       "name": "a source key that can't list the source bucket is refused, and one that can list but not read is accepted and can't copy",
+      "verifiedAt": "2026-12-24"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T15": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
       "verifiedAt": "2026-12-24"
     }
   }

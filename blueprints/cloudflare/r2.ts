@@ -25,6 +25,13 @@ const errors = {
       status: 400,
       message: "resource_type and resource_id are required",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   putBucketTags: [
     {
@@ -84,6 +91,13 @@ const errors = {
       status: 500,
       message: "internal service error",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   deleteBucketTags: [
     {
@@ -99,6 +113,13 @@ const errors = {
       status: 400,
       message: "resource_type and resource_id are required",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   listTaggedBuckets: [
     {
@@ -113,6 +134,13 @@ const errors = {
       status: 400,
       message: "too many OR values in tag filter (maximum 10)",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   listBuckets: [
     { kind: "invalid input", code: "10029", status: 400 },
@@ -121,6 +149,18 @@ const errors = {
       code: "10023",
       status: 400,
       message: "Continuation token is not valid.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   createBucket: [
@@ -168,6 +208,18 @@ const errors = {
       status: 400,
       message: "BadRequest: invalid jurisdiction",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   getBucket: [
     {
@@ -182,8 +234,20 @@ const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  createBucketByName: [
+  putBucket: [
     {
       kind: "already exists",
       code: "10004",
@@ -211,6 +275,18 @@ const errors = {
       message: "The storage class specified is not valid.",
       callMayHaveApplied: false,
     },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   updateBucket: [
     {
@@ -225,6 +301,18 @@ const errors = {
       status: 400,
       message: "The storage class specified is not valid.",
       callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   deleteBucket: [
@@ -250,6 +338,18 @@ const errors = {
         "The bucket you tried to delete ({bucket_name}) still has a notification configuration (account {account_id}).",
       callMayHaveApplied: false,
     },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   getCatalogMaintenanceConfig: [
     {
@@ -263,6 +363,13 @@ const errors = {
       code: "40402",
       status: 404,
       message: "Warehouse inactive",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   updateCatalogMaintenanceConfig: [
@@ -296,6 +403,13 @@ const errors = {
       message:
         "Failed to deserialize the JSON body into the target type: {detail}",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   createCatalogCredential: [
     {
@@ -316,6 +430,13 @@ const errors = {
       message:
         "Failed to deserialize the JSON body into the target type: {detail}",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   getCatalogCredentialStatus: [
     {
@@ -330,14 +451,36 @@ const errors = {
       status: 404,
       message: "Warehouse inactive",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  listCatalogs: [],
+  listCatalogs: [
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
+  ],
   getCatalog: [
     {
       kind: "not found",
       code: "40401",
       status: 404,
       message: "Warehouse not found",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   enableCatalog: [
@@ -365,6 +508,13 @@ const errors = {
       status: 403,
       message: "Jurisdiction fedramp is not enabled for this account",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   disableCatalog: [
     {
@@ -372,6 +522,13 @@ const errors = {
       code: "40401",
       status: 404,
       message: "Warehouse not found",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   deleteCatalog: [
@@ -387,8 +544,15 @@ const errors = {
       status: 409,
       message: "WarehouseNotEmpty: Warehouse is not empty",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  putCorsPolicy: [
+  putBucketCors: [
     {
       kind: "not found",
       code: "10006",
@@ -434,8 +598,15 @@ const errors = {
       message:
         "The number of CORS rules should not exceed allowed limit of 100 rules (received {count}).",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  getCorsPolicy: [
+  getBucketCors: [
     {
       kind: "not found",
       code: "10006",
@@ -448,13 +619,27 @@ const errors = {
       status: 404,
       message: "The CORS configuration does not exist.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  deleteCorsPolicy: [
+  deleteBucketCors: [
     {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   listCustomDomains: [
@@ -463,6 +648,18 @@ const errors = {
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   createCustomDomain: [
@@ -504,11 +701,29 @@ const errors = {
       message: "The JSON you provided was not well formed.",
     },
     {
-      kind: "unknown",
+      kind: "invalid input",
       code: "10001",
       status: 500,
       message: "We encountered an internal error. Please try again.",
       callMayHaveApplied: true,
+    },
+    {
+      kind: "invalid input",
+      code: "10074",
+      status: 400,
+      message: "Domain format is invalid.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   getCustomDomain: [
@@ -523,6 +738,18 @@ const errors = {
       code: "10053",
       status: 404,
       message: "Domain not found.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   updateCustomDomain: [
@@ -545,11 +772,23 @@ const errors = {
       message: "The JSON you provided was not well formed.",
     },
     {
-      kind: "unknown",
+      kind: "invalid input",
       code: "10001",
       status: 500,
       message: "We encountered an internal error. Please try again.",
       callMayHaveApplied: true,
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   deleteCustomDomain: [
@@ -565,8 +804,20 @@ const errors = {
       status: 409,
       message: "Domain already in use.",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  listEventNotifications: [
+  listEventNotificationRules: [
     {
       kind: "not found",
       code: "10085",
@@ -581,8 +832,15 @@ const errors = {
       message:
         "No event notification config found for bucket '{bucket_name}': no configurations found for bucket.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  getEventNotification: [
+  getEventNotificationRules: [
     {
       kind: "not found",
       code: "10085",
@@ -604,8 +862,15 @@ const errors = {
       message:
         "Event notification config not found for the bucket '{bucket_name}' and queue '{queue_id}': configuration not found for bucket and queue.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  createEventNotification: [
+  addEventNotificationRules: [
     {
       kind: "not found",
       code: "10085",
@@ -634,8 +899,15 @@ const errors = {
       message:
         "Invalid R2 event notification config for bucket '{bucket_name}': {detail}",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  deleteEventNotification: [
+  deleteEventNotificationRules: [
     {
       kind: "not found",
       code: "10085",
@@ -648,6 +920,13 @@ const errors = {
       code: "11021",
       status: 400,
       message: "Invalid R2 event notification delete body.",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   listJobs: [
@@ -663,6 +942,13 @@ const errors = {
       code: "10023",
       status: 400,
       message: "Continuation token is not valid.",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   createJob: [
@@ -706,6 +992,13 @@ const errors = {
       message:
         "Data Catalog is enabled for this bucket. This operation could leave your bucket's Data Catalog in an invalid state.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   getJob: [
     {
@@ -727,8 +1020,29 @@ const errors = {
       status: 400,
       message: "Invalid Bucket Job Configuration: Invalid job id '{job_id}'",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  putLifecycleRules: [
+  putBucketLifecycle: [
+    {
+      kind: "invalid input",
+      code: "10061",
+      status: 400,
+      message:
+        "Invalid Lifecycle Configuration: Each rule must have a transition specified.",
+    },
+    {
+      kind: "invalid input",
+      code: "10061",
+      status: 400,
+      message:
+        "Invalid Lifecycle Configuration: Rule IDs must be at most 255 characters.",
+    },
     {
       kind: "not found",
       code: "10006",
@@ -745,8 +1059,7 @@ const errors = {
       kind: "invalid input",
       code: "10061",
       status: 400,
-      message:
-        "Invalid Lifecycle Configuration: Each rule must have a transition specified.",
+      message: "Invalid Lifecycle Configuration: {reason}",
     },
     {
       kind: "already exists",
@@ -767,13 +1080,27 @@ const errors = {
       status: 500,
       message: "We encountered an internal error. Please try again.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  getLifecycleRules: [
+  getBucketLifecycle: [
     {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   putLocalUploads: [
@@ -795,6 +1122,13 @@ const errors = {
       status: 403,
       message: "Local uploads is not available for this jurisdiction.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   getLocalUploads: [
     {
@@ -803,8 +1137,15 @@ const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  putLockRules: [
+  putBucketLock: [
     {
       kind: "invalid input",
       code: "10072",
@@ -844,21 +1185,42 @@ const errors = {
       message:
         "The maximum number of bucket lock rules has been exceeded for this bucket.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  getLockRules: [
+  getBucketLock: [
     {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
-  deleteLockRules: [
+  deleteBucketLock: [
     {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   putManagedDomain: [
@@ -874,6 +1236,13 @@ const errors = {
       status: 400,
       message: "The JSON you provided was not well formed.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   getManagedDomain: [
     {
@@ -882,6 +1251,13 @@ const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   getSippy: [
     {
@@ -889,6 +1265,13 @@ const errors = {
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
   putSippy: [
@@ -905,6 +1288,13 @@ const errors = {
       message: "The JSON you provided was not well formed.",
     },
     { kind: "invalid input", code: "10063", status: 400 },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
   ],
   deleteSippy: [
     {
@@ -912,6 +1302,13 @@ const errors = {
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
   ],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
@@ -997,15 +1394,7 @@ export type ListBucketsInput = {
 
 /** What the method `listBuckets` returns. */
 export type ListBucketsOutput = {
-  result: {
-    buckets: Array<{
-      name: string;
-      creation_date: string;
-      location?: string;
-      storage_class?: string;
-      jurisdiction?: string;
-    }>;
-  };
+  result: { buckets: Array<{ name: string; creation_date: string }> };
   result_info: { total_count: number; cursor?: string; per_page?: number };
 };
 
@@ -1043,16 +1432,16 @@ export type GetBucketOutput = {
   jurisdiction: bucket.BucketJurisdiction;
 };
 
-/** The input of the method `createBucketByName`. */
-export type CreateBucketByNameInput = {
+/** The input of the method `putBucket`. */
+export type PutBucketInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   "cf-r2-storage-class"?: bucket.BucketStorageClass;
 };
 
-/** What the method `createBucketByName` returns. */
-export type CreateBucketByNameOutput = {
+/** What the method `putBucket` returns. */
+export type PutBucketOutput = {
   name: string;
   creation_date: string;
   location: string;
@@ -1238,8 +1627,8 @@ export type DeleteCatalogInput = {
 /** What the method `deleteCatalog` returns. */
 export type DeleteCatalogOutput = unknown;
 
-/** The input of the method `putCorsPolicy`. */
-export type PutCorsPolicyInput = {
+/** The input of the method `putBucketCors`. */
+export type PutBucketCorsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: corsPolicy.CorsPolicyJurisdiction;
@@ -1255,28 +1644,39 @@ export type PutCorsPolicyInput = {
   }>;
 };
 
-/** What the method `putCorsPolicy` returns. */
-export type PutCorsPolicyOutput = unknown;
+/** What the method `putBucketCors` returns. */
+export type PutBucketCorsOutput = unknown;
 
-/** The input of the method `getCorsPolicy`. */
-export type GetCorsPolicyInput = {
+/** The input of the method `getBucketCors`. */
+export type GetBucketCorsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: corsPolicy.CorsPolicyJurisdiction;
 };
 
-/** What the method `getCorsPolicy` returns. */
-export type GetCorsPolicyOutput = { rules?: Array<{}> };
+/** What the method `getBucketCors` returns. */
+export type GetBucketCorsOutput = {
+  rules?: Array<{
+    id?: string;
+    allowed: {
+      methods: Array<corsPolicy.CorsPolicyRulesAllowedMethods>;
+      origins: Array<string>;
+      headers?: Array<string>;
+    };
+    exposeHeaders?: Array<string>;
+    maxAgeSeconds?: number;
+  }>;
+};
 
-/** The input of the method `deleteCorsPolicy`. */
-export type DeleteCorsPolicyInput = {
+/** The input of the method `deleteBucketCors`. */
+export type DeleteBucketCorsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: corsPolicy.CorsPolicyJurisdiction;
 };
 
-/** What the method `deleteCorsPolicy` returns. */
-export type DeleteCorsPolicyOutput = unknown;
+/** What the method `deleteBucketCors` returns. */
+export type DeleteBucketCorsOutput = unknown;
 
 /** The input of the method `listCustomDomains`. */
 export type ListCustomDomainsInput = {
@@ -1374,21 +1774,21 @@ export type DeleteCustomDomainInput = {
 /** What the method `deleteCustomDomain` returns. */
 export type DeleteCustomDomainOutput = { domain: string };
 
-/** The input of the method `listEventNotifications`. */
-export type ListEventNotificationsInput = {
+/** The input of the method `listEventNotificationRules`. */
+export type ListEventNotificationRulesInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: eventNotification.EventNotificationJurisdiction;
 };
 
-/** What the method `listEventNotifications` returns. */
-export type ListEventNotificationsOutput = {
+/** What the method `listEventNotificationRules` returns. */
+export type ListEventNotificationRulesOutput = {
   bucketName: string;
   queues: Array<{
     queueId: string;
     queueName: string;
     rules: Array<{
-      actions: Array<string>;
+      actions: Array<eventNotification.EventNotificationRulesActions>;
       prefix: string;
       suffix: string;
       description?: string;
@@ -1398,20 +1798,20 @@ export type ListEventNotificationsOutput = {
   }>;
 };
 
-/** The input of the method `getEventNotification`. */
-export type GetEventNotificationInput = {
+/** The input of the method `getEventNotificationRules`. */
+export type GetEventNotificationRulesInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: eventNotification.EventNotificationJurisdiction;
   queue_id: string;
 };
 
-/** What the method `getEventNotification` returns. */
-export type GetEventNotificationOutput = {
+/** What the method `getEventNotificationRules` returns. */
+export type GetEventNotificationRulesOutput = {
   queueId: string;
   queueName: string;
   rules: Array<{
-    actions: Array<string>;
+    actions: Array<eventNotification.EventNotificationRulesActions>;
     prefix: string;
     suffix: string;
     description?: string;
@@ -1421,25 +1821,25 @@ export type GetEventNotificationOutput = {
   queue: string;
 };
 
-/** The input of the method `createEventNotification`. */
-export type CreateEventNotificationInput = {
+/** The input of the method `addEventNotificationRules`. */
+export type AddEventNotificationRulesInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: eventNotification.EventNotificationJurisdiction;
   queue_id: string;
   rules: Array<{
-    actions: Array<string>;
+    actions: Array<eventNotification.EventNotificationRulesActions>;
     prefix?: string;
     suffix?: string;
     description?: string;
   }>;
 };
 
-/** What the method `createEventNotification` returns. */
-export type CreateEventNotificationOutput = unknown;
+/** What the method `addEventNotificationRules` returns. */
+export type AddEventNotificationRulesOutput = unknown;
 
-/** The input of the method `deleteEventNotification`. */
-export type DeleteEventNotificationInput = {
+/** The input of the method `deleteEventNotificationRules`. */
+export type DeleteEventNotificationRulesInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: eventNotification.EventNotificationJurisdiction;
@@ -1447,8 +1847,8 @@ export type DeleteEventNotificationInput = {
   ruleIds?: Array<string>;
 };
 
-/** What the method `deleteEventNotification` returns. */
-export type DeleteEventNotificationOutput = unknown;
+/** What the method `deleteEventNotificationRules` returns. */
+export type DeleteEventNotificationRulesOutput = unknown;
 
 /** The input of the method `listJobs`. */
 export type ListJobsInput = {
@@ -1559,8 +1959,8 @@ export type GetJobOutput = {
   };
 };
 
-/** The input of the method `putLifecycleRules`. */
-export type PutLifecycleRulesInput = {
+/** The input of the method `putBucketLifecycle`. */
+export type PutBucketLifecycleInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: lifecycleConfiguration.LifecycleConfigurationJurisdiction;
@@ -1574,7 +1974,10 @@ export type PutLifecycleRulesInput = {
         | { type: "Date"; maxAge?: number; date: string };
     };
     abortMultipartUploadsTransition?: {
-      condition: { type: "Age"; maxAge: number };
+      condition: {
+        type: lifecycleConfiguration.LifecycleConfigurationRulesAbortMultipartUploadsTransitionConditionType;
+        maxAge: number;
+      };
     };
     storageClassTransitions?: Array<{
       condition:
@@ -1585,18 +1988,41 @@ export type PutLifecycleRulesInput = {
   }>;
 };
 
-/** What the method `putLifecycleRules` returns. */
-export type PutLifecycleRulesOutput = unknown;
+/** What the method `putBucketLifecycle` returns. */
+export type PutBucketLifecycleOutput = unknown;
 
-/** The input of the method `getLifecycleRules`. */
-export type GetLifecycleRulesInput = {
+/** The input of the method `getBucketLifecycle`. */
+export type GetBucketLifecycleInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: lifecycleConfiguration.LifecycleConfigurationJurisdiction;
 };
 
-/** What the method `getLifecycleRules` returns. */
-export type GetLifecycleRulesOutput = { rules: Array<{}> };
+/** What the method `getBucketLifecycle` returns. */
+export type GetBucketLifecycleOutput = {
+  rules: Array<{
+    id: string;
+    enabled: boolean;
+    conditions: { prefix?: string };
+    deleteObjectsTransition?: {
+      condition:
+        | { type: "Age"; maxAge: number; date?: string }
+        | { type: "Date"; maxAge?: number; date: string };
+    };
+    abortMultipartUploadsTransition?: {
+      condition: {
+        type: lifecycleConfiguration.LifecycleConfigurationRulesAbortMultipartUploadsTransitionConditionType;
+        maxAge: number;
+      };
+    };
+    storageClassTransitions?: Array<{
+      condition:
+        | { type: "Age"; maxAge: number; date?: string }
+        | { type: "Date"; maxAge?: number; date: string };
+      storageClass: lifecycleConfiguration.LifecycleConfigurationRulesStorageClassTransitionsStorageClass;
+    }>;
+  }>;
+};
 
 /** The input of the method `putLocalUploads`. */
 export type PutLocalUploadsInput = {
@@ -1619,8 +2045,8 @@ export type GetLocalUploadsInput = {
 /** What the method `getLocalUploads` returns. */
 export type GetLocalUploadsOutput = { enabled: boolean };
 
-/** The input of the method `putLockRules`. */
-export type PutLockRulesInput = {
+/** The input of the method `putBucketLock`. */
+export type PutBucketLockInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucketLockConfiguration.BucketLockConfigurationJurisdiction;
@@ -1635,30 +2061,40 @@ export type PutLockRulesInput = {
   }>;
 };
 
-/** What the method `putLockRules` returns. */
-export type PutLockRulesOutput = {
+/** What the method `putBucketLock` returns. */
+export type PutBucketLockOutput = {
   rules: Array<{ id: string; enabled: boolean }>;
 };
 
-/** The input of the method `getLockRules`. */
-export type GetLockRulesInput = {
+/** The input of the method `getBucketLock`. */
+export type GetBucketLockInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucketLockConfiguration.BucketLockConfigurationJurisdiction;
 };
 
-/** What the method `getLockRules` returns. */
-export type GetLockRulesOutput = { rules: Array<{}> };
+/** What the method `getBucketLock` returns. */
+export type GetBucketLockOutput = {
+  rules: Array<{
+    id: string;
+    enabled: boolean;
+    prefix?: string;
+    condition:
+      | { type: "Age"; maxAgeSeconds: number; date?: string }
+      | { type: "Date"; maxAgeSeconds?: number; date: string }
+      | { type: "Indefinite"; maxAgeSeconds?: number; date?: string };
+  }>;
+};
 
-/** The input of the method `deleteLockRules`. */
-export type DeleteLockRulesInput = {
+/** The input of the method `deleteBucketLock`. */
+export type DeleteBucketLockInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucketLockConfiguration.BucketLockConfigurationJurisdiction;
 };
 
-/** What the method `deleteLockRules` returns. */
-export type DeleteLockRulesOutput = unknown;
+/** What the method `deleteBucketLock` returns. */
+export type DeleteBucketLockOutput = unknown;
 
 /** The input of the method `putManagedDomain`. */
 export type PutManagedDomainInput = {
@@ -1918,14 +2354,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly createBucketByName = method<
-    CreateBucketByNameInput,
-    CreateBucketByNameOutput,
-    Errors<"createBucketByName">
+  readonly putBucket = method<
+    PutBucketInput,
+    PutBucketOutput,
+    Errors<"putBucket">
   >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}",
-    errors.createBucketByName,
+    errors.putBucket,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: {
@@ -2100,14 +2536,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
-  readonly putCorsPolicy = method<
-    PutCorsPolicyInput,
-    PutCorsPolicyOutput,
-    Errors<"putCorsPolicy">
+  readonly putBucketCors = method<
+    PutBucketCorsInput,
+    PutBucketCorsOutput,
+    Errors<"putBucketCors">
   >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
-    errors.putCorsPolicy,
+    errors.putBucketCors,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
@@ -2116,14 +2552,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
-  readonly getCorsPolicy = method<
-    GetCorsPolicyInput,
-    GetCorsPolicyOutput,
-    Errors<"getCorsPolicy">
+  readonly getBucketCors = method<
+    GetBucketCorsInput,
+    GetBucketCorsOutput,
+    Errors<"getBucketCors">
   >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
-    errors.getCorsPolicy,
+    errors.getBucketCors,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
@@ -2131,14 +2567,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
-  readonly deleteCorsPolicy = method<
-    DeleteCorsPolicyInput,
-    DeleteCorsPolicyOutput,
-    Errors<"deleteCorsPolicy">
+  readonly deleteBucketCors = method<
+    DeleteBucketCorsInput,
+    DeleteBucketCorsOutput,
+    Errors<"deleteBucketCors">
   >(
     this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
-    errors.deleteCorsPolicy,
+    errors.deleteBucketCors,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
@@ -2245,14 +2681,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration` */
-  readonly listEventNotifications = method<
-    ListEventNotificationsInput,
-    ListEventNotificationsOutput,
-    Errors<"listEventNotifications">
+  readonly listEventNotificationRules = method<
+    ListEventNotificationRulesInput,
+    ListEventNotificationRulesOutput,
+    Errors<"listEventNotificationRules">
   >(
     this,
     "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
-    errors.listEventNotifications,
+    errors.listEventNotificationRules,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
@@ -2260,14 +2696,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}` */
-  readonly getEventNotification = method<
-    GetEventNotificationInput,
-    GetEventNotificationOutput,
-    Errors<"getEventNotification">
+  readonly getEventNotificationRules = method<
+    GetEventNotificationRulesInput,
+    GetEventNotificationRulesOutput,
+    Errors<"getEventNotificationRules">
   >(
     this,
     "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-    errors.getEventNotification,
+    errors.getEventNotificationRules,
     (input) => ({
       path: {
         account_id: input.account_id,
@@ -2279,14 +2715,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}` */
-  readonly createEventNotification = method<
-    CreateEventNotificationInput,
-    CreateEventNotificationOutput,
-    Errors<"createEventNotification">
+  readonly addEventNotificationRules = method<
+    AddEventNotificationRulesInput,
+    AddEventNotificationRulesOutput,
+    Errors<"addEventNotificationRules">
   >(
     this,
     "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-    errors.createEventNotification,
+    errors.addEventNotificationRules,
     (input) => ({
       path: {
         account_id: input.account_id,
@@ -2299,14 +2735,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}` */
-  readonly deleteEventNotification = method<
-    DeleteEventNotificationInput,
-    DeleteEventNotificationOutput,
-    Errors<"deleteEventNotification">
+  readonly deleteEventNotificationRules = method<
+    DeleteEventNotificationRulesInput,
+    DeleteEventNotificationRulesOutput,
+    Errors<"deleteEventNotificationRules">
   >(
     this,
     "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
-    errors.deleteEventNotification,
+    errors.deleteEventNotificationRules,
     (input) => ({
       path: {
         account_id: input.account_id,
@@ -2376,14 +2812,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle` */
-  readonly putLifecycleRules = method<
-    PutLifecycleRulesInput,
-    PutLifecycleRulesOutput,
-    Errors<"putLifecycleRules">
+  readonly putBucketLifecycle = method<
+    PutBucketLifecycleInput,
+    PutBucketLifecycleOutput,
+    Errors<"putBucketLifecycle">
   >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
-    errors.putLifecycleRules,
+    errors.putBucketLifecycle,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
@@ -2392,14 +2828,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle` */
-  readonly getLifecycleRules = method<
-    GetLifecycleRulesInput,
-    GetLifecycleRulesOutput,
-    Errors<"getLifecycleRules">
+  readonly getBucketLifecycle = method<
+    GetBucketLifecycleInput,
+    GetBucketLifecycleOutput,
+    Errors<"getBucketLifecycle">
   >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
-    errors.getLifecycleRules,
+    errors.getBucketLifecycle,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
@@ -2438,14 +2874,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
-  readonly putLockRules = method<
-    PutLockRulesInput,
-    PutLockRulesOutput,
-    Errors<"putLockRules">
+  readonly putBucketLock = method<
+    PutBucketLockInput,
+    PutBucketLockOutput,
+    Errors<"putBucketLock">
   >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
-    errors.putLockRules,
+    errors.putBucketLock,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
@@ -2454,14 +2890,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
-  readonly getLockRules = method<
-    GetLockRulesInput,
-    GetLockRulesOutput,
-    Errors<"getLockRules">
+  readonly getBucketLock = method<
+    GetBucketLockInput,
+    GetBucketLockOutput,
+    Errors<"getBucketLock">
   >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
-    errors.getLockRules,
+    errors.getBucketLock,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
@@ -2469,14 +2905,14 @@ export class R2 extends CloudflareClient {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
-  readonly deleteLockRules = method<
-    DeleteLockRulesInput,
-    DeleteLockRulesOutput,
-    Errors<"deleteLockRules">
+  readonly deleteBucketLock = method<
+    DeleteBucketLockInput,
+    DeleteBucketLockOutput,
+    Errors<"deleteBucketLock">
   >(
     this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
-    errors.deleteLockRules,
+    errors.deleteBucketLock,
     (input) => ({
       path: { account_id: input.account_id, bucket_name: input.bucket_name },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },

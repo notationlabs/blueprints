@@ -210,20 +210,6 @@
               "provider": ["S13"]
             }
           }
-        },
-        {
-          "behaviour": "The root of the public domain does not list the bucket's objects.",
-          "status": "verified",
-          "claims": {
-            "documented": {
-              "statement": "Public buckets do not let you list the bucket contents at the root of the domain.",
-              "provider": ["S14"]
-            },
-            "observed": {
-              "statement": "The root of the `r2.dev` domain returned 404.",
-              "tests": ["T8"]
-            }
-          }
         }
       ]
     },
@@ -464,7 +450,27 @@
           ]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "After a PUT that changes `enabled`, reads can return the previous value for seconds, also after a read that returned the new one. One read with the new value does not show that the change has settled.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "In one run, 2 of 60 and 11 of 60 reads in the 15 seconds after a PUT returned the previous value. Some runs do not show it.",
+              "tests": ["T11"]
+            }
+          }
+        }
+      ],
+      "readLag": {
+        "seconds": 14.25,
+        "claims": {
+          "readLag": {
+            "statement": "Reads returned the previous `enabled` up to 14.25 seconds after a PUT.",
+            "tests": ["T11"]
+          }
+        }
+      }
     },
     {
       "name": "delete",
@@ -490,6 +496,31 @@
     }
   ],
   "errors": [
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T9"]
+        }
+      }
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T10"]
+        }
+      }
+    },
     {
       "code": "10006",
       "kind": "not found",
@@ -614,6 +645,21 @@
       "path": "tests/cloudflare/r2/managed-domain/custom.test.ts",
       "name": "the managed domain and a custom domain are enabled separately",
       "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/managed-domain/read-lag.slow.test.ts",
+      "name": "after a PUT that changes the r2.dev domain's enabled, the GET can give the previous enabled for seconds, also after a read that gave the new one",
+      "verifiedAt": "2026-12-10"
     }
   }
 }

@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "vitest";
 import { bucketCall, bucketName, removeBuckets, track } from "../helpers.ts";
-import { make, post, read, refusal, wait } from "./support.ts";
+import { make, post, read, refusal } from "./support.ts";
 
 afterAll(removeBuckets);
 
@@ -21,18 +21,4 @@ test("an unknown or empty location hint is refused with 400 10044 and creates no
     });
     expect((await refusal(bucketCall("GET", name))).code).toBe("10006");
   }
-});
-
-test("a deleted name created again with another location hint takes the new hint", async () => {
-  const hinted = await make("rehint", { locationHint: "apac" });
-  const unhinted = await make("rehint");
-  const automatic = (await read(unhinted)).location;
-  const other = automatic === "ENAM" ? "apac" : "enam";
-  await bucketCall("DELETE", hinted);
-  await bucketCall("DELETE", unhinted);
-  await wait(65);
-  await post({ name: hinted, locationHint: "weur" });
-  await post({ name: unhinted, locationHint: other });
-  expect((await read(hinted)).location).toBe("WEUR");
-  expect((await read(unhinted)).location).toBe(other.toUpperCase());
 });

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/r2/custom-domain",
-  "version": "1.0.0",
+  "version": "4.0.0",
   "provider": "Cloudflare",
   "service": "R2",
   "name": "CustomDomain",
@@ -19,6 +19,16 @@
             "tests": ["T6"]
           }
         }
+      },
+      {
+        "behaviour": "The same hostname can be attached to a bucket in `default` and to one in `eu`. The later attachment takes over: the earlier one stays listed, and both values of its `status` become `unknown`. Check every jurisdiction before attaching a hostname.",
+        "status": "verified",
+        "claims": {
+          "observed": {
+            "statement": "A hostname attached to an `eu` bucket could be attached to a `default` bucket. The `eu` status then became `unknown`, and the domain stayed listed there.",
+            "tests": ["T23"]
+          }
+        }
       }
     ],
     "lookups": [
@@ -28,7 +38,7 @@
         "unique": true,
         "claims": {
           "global": {
-            "statement": "A hostname is attached to at most one bucket: attaching it again, to the same or another bucket, failed with 409.",
+            "statement": "Within a jurisdiction, a hostname is attached to at most one bucket: attaching it again, to the same or another bucket, failed with 409.",
             "tests": ["T4"]
           }
         }
@@ -219,6 +229,10 @@
           "statement": "The header selects the bucket: without it, the calls on an EU bucket failed with 10006.",
           "provider": ["S2"],
           "tests": ["T1"]
+        },
+        "twins": {
+          "statement": "A `default` and an `eu` bucket of the same name each listed only their own domains.",
+          "tests": ["T24"]
         }
       },
       "setOnCreateBy": [
@@ -308,6 +322,57 @@
               }
             }
           }
+        },
+        {
+          "valueOrPattern": "an empty string or a string with a space",
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
+          ],
+          "error": {
+            "code": "10074",
+            "kind": "invalid input",
+            "message": "Domain format is invalid."
+          },
+          "claims": {
+            "refused": {
+              "statement": "Both were refused with 10074 and nothing was attached.",
+              "tests": ["T36"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a name with a trailing dot",
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
+          ],
+          "error": {
+            "code": "10051",
+            "kind": "invalid input",
+            "message": "The specified zone id is not valid."
+          },
+          "claims": {
+            "refused": {
+              "statement": "A trailing dot was refused with 10051.",
+              "tests": ["T37"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a wildcard name such as `*.example.com`",
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
+          ],
+          "error": {
+            "code": "10001",
+            "kind": "invalid input",
+            "message": "We encountered an internal error. Please try again."
+          },
+          "claims": {
+            "refused": {
+              "statement": "A wildcard failed with 500 and 10001 on each of three attempts and was not attached.",
+              "tests": ["T38"]
+            }
+          }
         }
       ],
       "notes": [
@@ -320,12 +385,6 @@
               "tests": ["T5", "T3"]
             }
           }
-        },
-        {
-          "behaviour": "The behaviour past 100 custom domains on a bucket is unknown.",
-          "status": "unverified",
-          "testBlockedBy": "needs-long-wait",
-          "testBlockReason": "Reaching the limit needs more than 100 attached hostnames and their certificates."
         }
       ]
     },
@@ -555,7 +614,12 @@
       "claims": {
         "default": {
           "statement": "A domain without `minTLS` accepts TLS 1.0 and later.",
-          "provider": ["S9"]
+          "provider": ["S9"],
+          "tests": ["T26"]
+        },
+        "zone": {
+          "statement": "With the zone's `min_tls_version` at 1.2, an active domain without `minTLS` accepted TLS 1.0 and 1.1.",
+          "tests": ["T27"]
         }
       },
       "rejectedInputs": [
@@ -580,13 +644,40 @@
       ],
       "notes": [
         {
-          "behaviour": "A PUT without `minTLS` keeps the previous value.",
+          "behaviour": "Once set, the value cannot be removed. A PUT without `minTLS` keeps it. To go back to the default, remove the domain and attach it again.",
+          "status": "verified",
+          "claims": {
+            "kept": {
+              "statement": "A PUT without `minTLS` kept the previous value.",
+              "tests": ["T13", "T25"]
+            },
+            "reset": {
+              "statement": "PUT refused null and an empty string, and a domain that was removed and attached again had no `minTLS`.",
+              "tests": ["T25"]
+            }
+          }
+        },
+        {
+          "behaviour": "The domain's own minimum replaces the zone's `min_tls_version`, also when it is lower. Raising the zone setting does not protect a custom domain, so set `minTLS` on the domain. Until a new domain is active, the zone setting applies.",
+          "status": "verified",
+          "claims": {
+            "active": {
+              "statement": "With the zone at 1.2, an active domain with `minTLS` 1.0 accepted TLS 1.0 and 1.1, and other names in the zone refused them.",
+              "tests": ["T27"]
+            },
+            "pending": {
+              "statement": "For about 145 seconds after the attach, the name used the zone's certificate and minimum.",
+              "tests": ["T27"]
+            }
+          }
+        },
+        {
+          "behaviour": "A new `minTLS` can take up to 60 seconds to apply to connections.",
           "status": "verified",
           "claims": {
             "observed": {
-              "statement": "A PUT without `minTLS` keeps the previous value.",
-              "provider": ["S10"],
-              "tests": ["T13"]
+              "statement": "Within 60 seconds of a PUT, the domain refused lower versions.",
+              "tests": ["T26"]
             }
           }
         }
@@ -632,20 +723,84 @@
       },
       "rejectedInputs": [
         {
-          "valueOrPattern": "an unknown cipher name",
+          "valueOrPattern": "an unknown name, or a TLS 1.3 name such as `TLS_AES_128_GCM_SHA256`",
           "calls": [
             "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
             "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
           ],
           "error": {
             "code": "10001",
-            "kind": "unknown",
+            "kind": "invalid input",
             "message": "We encountered an internal error. Please try again.",
             "claims": {
               "unknown": {
                 "statement": "An unknown cipher name failed with HTTP 500 and code 10001.",
                 "tests": ["T7", "T12"]
+              },
+              "tls13": {
+                "statement": "TLS 1.3 names failed the same way on every attempt.",
+                "tests": ["T31", "T32"]
               }
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a value that is not a list of strings, including `null`",
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
+          ],
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          },
+          "claims": {
+            "refused": {
+              "statement": "null, a string and a list with a number were refused with 10040.",
+              "tests": ["T29", "T30"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "any list that is not empty",
+          "when": {
+            "field": "minTLS",
+            "is": ["1.3"]
+          },
+          "calls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}"
+          ],
+          "error": {
+            "code": "10001",
+            "kind": "invalid input",
+            "message": "We encountered an internal error. Please try again."
+          },
+          "claims": {
+            "refused": {
+              "statement": "Ciphers with `minTLS` 1.3, sent or stored, failed with 500 and changed nothing. An empty list was accepted.",
+              "tests": ["T33", "T35"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "any list that is not empty",
+          "when": {
+            "field": "minTLS",
+            "is": ["1.3"]
+          },
+          "calls": [
+            "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
+          ],
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          },
+          "claims": {
+            "refused": {
+              "statement": "Ciphers with `minTLS` 1.3 were refused with 10040. An empty list was accepted.",
+              "tests": ["T34", "T35"]
             }
           }
         }
@@ -658,6 +813,16 @@
             "observed": {
               "statement": "A PUT that sends `minTLS` without `ciphers` removes the stored ciphers, even when `minTLS` doesn't change. A PUT without either keeps them.",
               "tests": ["T13"]
+            }
+          }
+        },
+        {
+          "behaviour": "Reads return the names in upper case without duplicates, in the order sent. The answer to a PUT repeats the list as sent.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "GET kept the order, dropped a duplicate and returned a lower-case name in upper case. PUT returned the list as sent.",
+              "tests": ["T28"]
             }
           }
         }
@@ -732,6 +897,10 @@
               "statement": "A new domain becomes `active` in both properties within minutes. It can be changed and removed while still pending.",
               "provider": ["S11"],
               "tests": ["T11", "T15"]
+            },
+            "bothActive": {
+              "statement": "A new domain was active within 8 minutes, `ownership` no later than `ssl`.",
+              "tests": ["T41"]
             }
           }
         }
@@ -831,8 +1000,24 @@
         "permission": {
           "statement": "Workers R2 Storage Read grants read access to R2.",
           "provider": ["S25"]
+        },
+        "tokens": {
+          "statement": "Workers R2 Storage Write, Read or Metadata Read alone allowed the call.",
+          "tests": ["T40", "T21", "T22"]
         }
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "The call returns every domain in one answer and ignores `per_page`, `page` and `cursor`.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Three domains came back in one answer, also with paging parameters.",
+              "tests": ["T39"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
@@ -934,6 +1119,10 @@
         "permission": {
           "statement": "Workers R2 Storage Write grants write access to R2.",
           "provider": ["S25"]
+        },
+        "tokens": {
+          "statement": "Workers R2 Storage Write alone allowed the call. Workers R2 Storage Read and Metadata Read did not.",
+          "tests": ["T40", "T21"]
         }
       }
     },
@@ -1029,7 +1218,13 @@
           }
         }
       },
-      "permission": "Workers R2 Storage Metadata Read, AI Search Index Engine, Auto Rag Write Run Engine, Workers R2 Storage Write or Workers R2 Storage Read on the account."
+      "permission": "Workers R2 Storage Metadata Read, AI Search Index Engine, Auto Rag Write Run Engine, Workers R2 Storage Write or Workers R2 Storage Read on the account.",
+      "claims": {
+        "tokens": {
+          "statement": "Workers R2 Storage Write, Read or Metadata Read alone allowed the call.",
+          "tests": ["T40", "T21", "T22"]
+        }
+      }
     },
     {
       "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
@@ -1201,6 +1396,56 @@
   ],
   "errors": [
     {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "callMayHaveApplied": {
+        "value": false,
+        "claims": {
+          "unchanged": {
+            "statement": "A POST, PUT or DELETE without the permission changed nothing.",
+            "tests": ["T21", "T22"]
+          }
+        }
+      },
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T18"]
+        },
+        "permission": {
+          "statement": "A valid token without the call's R2 permission failed this way with status 403.",
+          "tests": ["T20", "T21", "T22"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A token without the call's R2 permission gets this error also for a bucket or a domain that doesn't exist, so it doesn't show whether they exist.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Without an R2 permission, the calls failed the same way for an existing domain, a missing domain and a missing bucket.",
+              "tests": ["T20"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T19"]
+        }
+      }
+    },
+    {
       "code": "10006",
       "kind": "not found",
       "message": "The specified bucket does not exist.",
@@ -1329,7 +1574,7 @@
     },
     {
       "code": "10001",
-      "kind": "unknown",
+      "kind": "invalid input",
       "message": "We encountered an internal error. Please try again.",
       "status": 500,
       "calls": [
@@ -1340,6 +1585,10 @@
         "observed": {
           "statement": "An unknown cipher name failed this way.",
           "tests": ["T7"]
+        },
+        "invalid": {
+          "statement": "A wildcard hostname, a TLS 1.3 cipher name, and ciphers with `minTLS` 1.3 on a PUT failed this way.",
+          "tests": ["T38", "T31", "T32", "T33"]
         }
       },
       "callMayHaveApplied": {
@@ -1349,6 +1598,34 @@
             "statement": "A PUT with an unknown cipher and `enabled: false` disabled the domain and left `minTLS` unchanged.",
             "tests": ["T12"]
           }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The message asks the caller to try again, but these inputs fail the same way on every attempt. Do not retry.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Three attempts with each input failed the same way.",
+              "tests": ["T38", "T31", "T32", "T33"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "code": "10074",
+      "kind": "invalid input",
+      "message": "Domain format is invalid.",
+      "status": 400,
+      "missingFromApiModel": true,
+      "calls": [
+        "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
+      ],
+      "claims": {
+        "format": {
+          "statement": "An empty hostname and one with a space failed this way.",
+          "tests": ["T36"]
         }
       }
     }
@@ -1360,7 +1637,18 @@
         {
           "oneOfCalls": [
             "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom"
-          ]
+          ],
+          "poll": {
+            "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
+            "field": "status.ssl",
+            "succeedsWhen": ["active"],
+            "claims": {
+              "active": {
+                "statement": "The domain served the bucket once `status.ssl` was `active`.",
+                "tests": ["T41"]
+              }
+            }
+          }
         }
       ],
       "onCreateIfExists": {
@@ -1408,20 +1696,6 @@
           }
         },
         {
-          "behaviour": "The domain serves HTTP/1.1 and HTTP/2. The zone's HTTP/2 and HTTP/3 settings don't change this, and R2 has no setting for it.",
-          "status": "verified",
-          "claims": {
-            "documented": {
-              "statement": "R2 custom domains serve HTTP/1.1 and HTTP/2, whatever the zone's HTTP/2 and HTTP/3 settings are, and the public API has no setting for it.",
-              "provider": ["S17"]
-            },
-            "observed": {
-              "statement": "An active domain answered a request over HTTP/2.",
-              "tests": ["T17"]
-            }
-          }
-        },
-        {
           "behaviour": "The zone's Always Use HTTPS setting turns off plain HTTP on the domain.",
           "status": "verified",
           "claims": {
@@ -1446,20 +1720,6 @@
           }
         },
         {
-          "behaviour": "A request for the root of the domain doesn't list the bucket.",
-          "status": "verified",
-          "claims": {
-            "documented": {
-              "statement": "Public buckets don't let you list the bucket contents at the root of the domain.",
-              "provider": ["S20"]
-            },
-            "observed": {
-              "statement": "A request for `/` returned 404.",
-              "tests": ["T17"]
-            }
-          }
-        },
-        {
           "behaviour": "By default the cache keeps only some file types, and it also keeps 404 responses. An overwritten or deleted object can be served until its cache entry expires or is purged, and a key that was requested before its upload can keep returning 404.",
           "status": "verified",
           "claims": {
@@ -1474,12 +1734,12 @@
           }
         },
         {
-          "behaviour": "Attaching a domain creates a DNS record in the zone, so the token might also need permissions on the zone.",
-          "status": "assumed",
+          "behaviour": "Workers R2 Storage Write is enough to attach a domain. The token needs no DNS or zone permission, although the call adds a DNS record.",
+          "status": "verified",
           "claims": {
-            "r2Only": {
-              "statement": "The permissions reference doesn't say which zone permissions attaching a domain needs. The tests used one token and didn't narrow it.",
-              "provider": ["S25"]
+            "observed": {
+              "statement": "A token with only Workers R2 Storage Write attached a domain that got its DNS record and became active, and removed both.",
+              "tests": ["T40"]
             }
           }
         }
@@ -1522,12 +1782,25 @@
       ],
       "notes": [
         {
-          "behaviour": "A read straight after a PUT can return the previous `enabled`.",
-          "status": "unverified",
-          "testBlockedBy": "provider-error-not-reproducible",
-          "testBlockReason": "It happens only sometimes. A probe saw old values in 2 of 20 reads made straight after a PUT, and the new values 3 seconds later."
+          "behaviour": "After a PUT that changes `enabled`, reads can return the previous value for seconds, also after a read that returned the new one. `minTLS` did not go back.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "In one run, 3 and 2 of 32 reads in the 8 seconds after a PUT returned the previous `enabled` with the new `minTLS`. Some runs do not show it.",
+              "tests": ["T42"]
+            }
+          }
         }
-      ]
+      ],
+      "readLag": {
+        "seconds": 5.75,
+        "claims": {
+          "readLag": {
+            "statement": "Reads returned the previous `enabled` up to 5.75 seconds after a PUT.",
+            "tests": ["T42"]
+          }
+        }
+      }
     },
     {
       "name": "delete",
@@ -1742,6 +2015,131 @@
       "path": "tests/cloudflare/r2/custom-domain/serving.test.ts",
       "name": "a domain serves objects over HTTP/2 but no listing, follows the zone's HTTPS redirect, and is switched independently of the bucket's other domains",
       "verifiedAt": "2026-12-24"
+    },
+    "T18": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T19": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T20": {
+      "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
+      "name": "without an R2 permission, every call is refused with 403 and code 10000, also on a domain or a bucket that doesn't exist",
+      "verifiedAt": "2026-12-24"
+    },
+    "T21": {
+      "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
+      "name": "with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T22": {
+      "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
+      "name": "with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T23": {
+      "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
+      "name": "a domain attached to an eu bucket can also be attached to a default bucket, and the eu attachment's status becomes unknown",
+      "verifiedAt": "2026-12-24"
+    },
+    "T24": {
+      "path": "tests/cloudflare/r2/custom-domain/jurisdiction.test.ts",
+      "name": "a default bucket and an eu bucket of the same name list only their own custom domains",
+      "verifiedAt": "2026-12-24"
+    },
+    "T25": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls.test.ts",
+      "name": "a stored minTLS can't be removed with a PUT, only by detaching and attaching the domain again",
+      "verifiedAt": "2026-12-24"
+    },
+    "T26": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls-default.slow.test.ts",
+      "name": "an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of a PUT of minTLS the edge refuses lower versions with a protocol_version alert",
+      "verifiedAt": "2026-12-01"
+    },
+    "T27": {
+      "path": "tests/cloudflare/r2/custom-domain/min-tls-zone.slow.test.ts",
+      "name": "with the zone's min_tls_version at 1.2, a domain without minTLS still accepts TLS 1.0 and 1.1, whether attached before or after the change, and so does a domain with minTLS 1.0",
+      "verifiedAt": "2026-12-01"
+    },
+    "T28": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a PUT stores ciphers in the order given, and the GET drops duplicates and upper-cases names that the PUT result shows as sent",
+      "verifiedAt": "2026-12-24"
+    },
+    "T29": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a PUT with an empty ciphers list removes the list, and a null or non-array ciphers is refused with 400",
+      "verifiedAt": "2026-12-24"
+    },
+    "T30": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a POST with a null or non-array ciphers is refused with 400 and attaches nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T31": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and changes nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T32": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T33": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every attempt and changes nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T34": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400",
+      "verifiedAt": "2026-12-24"
+    },
+    "T35": {
+      "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
+      "name": "an empty ciphers list is accepted with minTLS 1.3 by POST and PUT",
+      "verifiedAt": "2026-12-24"
+    },
+    "T36": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "an empty domain and a domain with a space are refused with 400 and code 10074",
+      "verifiedAt": "2026-12-24"
+    },
+    "T37": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "a domain with a trailing dot is refused as outside the zone",
+      "verifiedAt": "2026-12-24"
+    },
+    "T38": {
+      "path": "tests/cloudflare/r2/custom-domain/zone.test.ts",
+      "name": "a wildcard domain fails with 500 and code 10001 on every attempt and is not attached",
+      "verifiedAt": "2026-12-24"
+    },
+    "T39": {
+      "path": "tests/cloudflare/r2/custom-domain/list-order.test.ts",
+      "name": "the list returns every domain in one page in the order they were attached, and ignores paging parameters",
+      "verifiedAt": "2026-12-24"
+    },
+    "T40": {
+      "path": "tests/cloudflare/r2/custom-domain/permissions.test.ts",
+      "name": "with only Workers R2 Storage Write, every call succeeds; the attach adds the DNS record, the certificate becomes active, and the DELETE removes the DNS record",
+      "verifiedAt": "2026-12-24"
+    },
+    "T41": {
+      "path": "tests/cloudflare/r2/custom-domain/activation.test.ts",
+      "name": "a custom domain becomes active within 8 minutes, with ownership active no later than ssl, serves the bucket, and answers 401 after a PUT of enabled false",
+      "verifiedAt": "2026-12-24"
+    },
+    "T42": {
+      "path": "tests/cloudflare/r2/custom-domain/update-read-lag.slow.test.ts",
+      "name": "after a PUT that changes enabled and minTLS, the GET can give the previous enabled for seconds, also after a read that gave the new one, while minTLS reads new",
+      "verifiedAt": "2026-12-10"
     }
   }
 }

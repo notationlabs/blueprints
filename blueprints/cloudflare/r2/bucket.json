@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/r2/bucket",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "provider": "Cloudflare",
   "service": "R2",
   "name": "Bucket",
@@ -324,12 +324,6 @@
       },
       "notes": [
         {
-          "behaviour": "FedRAMP buckets may behave differently from `eu` and `us` ones.",
-          "status": "unverified",
-          "testBlockedBy": "account-lacks-feature",
-          "testBlockReason": "The account has no FedRAMP access: the create was refused with 10003."
-        },
-        {
           "behaviour": "The API model lists `fedramp-high` as a jurisdiction. On an account without FedRAMP access it was refused as an invalid jurisdiction, while `fedramp` was refused with 403.",
           "status": "verified",
           "claims": {
@@ -370,16 +364,6 @@
               "tests": ["T42"]
             }
           }
-        },
-        {
-          "behaviour": "Logpush does not work with buckets in a jurisdiction. A Logpush job can write to one through its S3-compatible endpoint instead.",
-          "status": "verified",
-          "claims": {
-            "logpush": {
-              "statement": "Logpush does not interact with R2 resources that have a jurisdiction. A Logpush job with an S3-compatible endpoint can store logs in such a bucket.",
-              "provider": ["S44"]
-            }
-          }
         }
       ]
     },
@@ -399,26 +383,30 @@
           "tests": ["T9"]
         },
         "auto": {
-          "statement": "`auto` was accepted.",
-          "tests": ["T12"]
+          "statement": "With `auto`, R2 chose a region, and the create and the read returned that region. `AUTO` was refused.",
+          "tests": ["T52"]
         },
         "firstOnly": {
           "statement": "A hint is used only the first time a name is created: a recreated bucket keeps the original location.",
           "provider": ["S19"]
         },
         "again": {
-          "statement": "A deleted name, created again about a minute later with another hint, took the new hint.",
-          "tests": ["T11"]
+          "statement": "Of 16 names deleted and created again with another hint, 7 took the new hint and 9 kept the old location. With `weur` most moved, and with `wnam` none did.",
+          "tests": ["T54"]
         },
         "postOnly": {
           "statement": "PUT by name takes no location hint.",
           "provider": ["S20"]
+        },
+        "eu": {
+          "statement": "In `eu`, a hint outside the EU was accepted and ignored: `wnam` gave a bucket in an EU location.",
+          "tests": ["T53"]
         }
       },
       "conflicts": [
         {
           "between": ["firstOnly", "again"],
-          "reason": "The recreated bucket took the new hint."
+          "reason": "Some recreated buckets took the new hint."
         }
       ],
       "rejectedInputs": [
@@ -449,7 +437,18 @@
           }
         }
       },
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A name that was used before may keep its old location, whatever hint is sent. Read `location` after the create, and use a new name if the location matters.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "Buckets recreated with another hint had either the new location or the old one.",
+              "tests": ["T54"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "location",
@@ -597,7 +596,7 @@
     },
     {
       "name": "creation_date",
-      "type": "string",
+      "type": "timestamp",
       "role": "output",
       "description": "When the bucket was created.",
       "returnedBy": [
@@ -1383,21 +1382,6 @@
           "field": "creation_date"
         },
         {
-          "path": "result.buckets[].location",
-          "type": "string",
-          "omittedFromResponseWhen": "Every tested list answer left it out."
-        },
-        {
-          "path": "result.buckets[].storage_class",
-          "type": "string",
-          "omittedFromResponseWhen": "Every tested list answer left it out."
-        },
-        {
-          "path": "result.buckets[].jurisdiction",
-          "type": "string",
-          "omittedFromResponseWhen": "Every tested list answer left it out."
-        },
-        {
           "path": "result_info.total_count",
           "type": "integer",
           "text": "Active buckets in the jurisdiction, whatever the filters."
@@ -1449,7 +1433,52 @@
           "reason": "The observed entries lack three of the documented properties."
         }
       ],
-      "pageParameter": "cursor"
+      "pageParameter": "cursor",
+      "notes": [
+        {
+          "behaviour": "Send `name_contains` with every cursor. The cursor holds only the name of the last bucket, so a page requested without the filter also has buckets that do not match it. The last page has no cursor.",
+          "status": "verified",
+          "claims": {
+            "last": {
+              "statement": "The last page had no cursor.",
+              "tests": ["T48"]
+            },
+            "filter": {
+              "statement": "A cursor sent without `name_contains` returned the next bucket, which did not match the filter. Sent with it, it returned the next match.",
+              "tests": ["T49"]
+            }
+          },
+          "appliesTo": "pageParameter"
+        },
+        {
+          "behaviour": "`per_page` accepts 0 to 1000000, although the API model gives 1 to 1000. Do not send 0: the page is empty, and its cursor skips the first bucket.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "`per_page` is from 1 to 1000.",
+              "provider": ["S52"]
+            },
+            "large": {
+              "statement": "1000, 1001 and 1000000 were accepted, and 1000001 was refused.",
+              "tests": ["T50"]
+            },
+            "zero": {
+              "statement": "With 0 the page was empty, and the next page left out the first bucket.",
+              "tests": ["T51"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "large"],
+              "reason": "The API accepts far more than the documented maximum."
+            },
+            {
+              "between": ["documented", "zero"],
+              "reason": "The API accepts 0, below the documented minimum."
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "POST /accounts/{account_id}/r2/buckets",
@@ -1601,7 +1630,7 @@
     },
     {
       "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}",
-      "clientFunction": "createBucketByName",
+      "clientFunction": "putBucket",
       "sends": [
         {
           "path": "account_id",
@@ -2049,6 +2078,44 @@
   ],
   "errors": [
     {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "callMayHaveApplied": {
+        "value": false,
+        "claims": {
+          "unchanged": {
+            "statement": "A refused create made no bucket.",
+            "tests": ["T45"]
+          }
+        }
+      },
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T45"]
+        },
+        "account": {
+          "statement": "A valid token failed this way with status 403 on an account that it cannot use.",
+          "tests": ["T47"]
+        }
+      }
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T46"]
+        }
+      }
+    },
+    {
       "code": "10004",
       "kind": "already exists",
       "status": 409,
@@ -2297,12 +2364,6 @@
       "missingFromApiModel": true,
       "notes": [
         {
-          "behaviour": "A token without R2 write access may get this error on POST, PUT, PATCH and DELETE.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "No token that can create a read-only token is configured."
-        },
-        {
           "behaviour": "The REST API does not take the Object Read & Write and Object Read only R2 token permissions. A token for these calls needs an Admin permission, which covers every bucket of the account.",
           "status": "verified",
           "claims": {
@@ -2462,7 +2523,8 @@
         "S31": "create bucket, description",
         "S32": "delete bucket, description",
         "S40": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/enable, body jurisdiction",
-        "S41": "create bucket, cf-r2-jurisdiction values"
+        "S41": "create bucket, cf-r2-jurisdiction values",
+        "S52": "list buckets, per_page"
       }
     },
     {
@@ -2591,16 +2653,6 @@
     "T10": {
       "path": "tests/cloudflare/r2/bucket/location.test.ts",
       "name": "an unknown or empty location hint is refused with 400 10044 and creates nothing",
-      "verifiedAt": "2026-12-24"
-    },
-    "T11": {
-      "path": "tests/cloudflare/r2/bucket/location.test.ts",
-      "name": "a deleted name created again with another location hint takes the new hint",
-      "verifiedAt": "2026-12-24"
-    },
-    "T12": {
-      "path": "tests/cloudflare/r2/bucket/extra.test.ts",
-      "name": "the location hint auto is accepted",
       "verifiedAt": "2026-12-24"
     },
     "T13": {
@@ -2756,6 +2808,56 @@
     "T44": {
       "path": "tests/cloudflare/r2/lock/jobs.test.ts",
       "name": "disabled and unmatched rules don't stop emptying",
+      "verifiedAt": "2026-12-24"
+    },
+    "T45": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T46": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T47": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "$label on an account the token cannot access is refused with 403 and code 10000",
+      "verifiedAt": "2026-12-24"
+    },
+    "T48": {
+      "path": "tests/cloudflare/r2/bucket/list-pages.test.ts",
+      "name": "per_page=2 returns 2 buckets and a cursor; the last page has no cursor",
+      "verifiedAt": "2026-12-24"
+    },
+    "T49": {
+      "path": "tests/cloudflare/r2/bucket/list-pages.test.ts",
+      "name": "a cursor sent without name_contains lists the next buckets whether or not they match the filter",
+      "verifiedAt": "2026-12-24"
+    },
+    "T50": {
+      "path": "tests/cloudflare/r2/bucket/list-pages.test.ts",
+      "name": "per_page accepts 1000, 1001 and 1000000, and refuses 1000001",
+      "verifiedAt": "2026-12-24"
+    },
+    "T51": {
+      "path": "tests/cloudflare/r2/bucket/list-pages.test.ts",
+      "name": "per_page=0 is accepted, returns no buckets, and its cursor skips the first bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T52": {
+      "path": "tests/cloudflare/r2/bucket/location-hint.test.ts",
+      "name": "create accepts auto in lowercase only, and R2 chooses one of the regions",
+      "verifiedAt": "2026-12-24"
+    },
+    "T53": {
+      "path": "tests/cloudflare/r2/bucket/location-hint.test.ts",
+      "name": "an eu bucket ignores a location hint outside the eu",
+      "verifiedAt": "2026-12-24"
+    },
+    "T54": {
+      "path": "tests/cloudflare/r2/bucket/location-hint.test.ts",
+      "name": "a deleted name created again with another hint can take the new hint or keep the old location",
       "verifiedAt": "2026-12-24"
     }
   }
