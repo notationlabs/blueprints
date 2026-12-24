@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/r2/custom-domain",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "provider": "Cloudflare",
   "service": "R2",
   "name": "CustomDomain",
@@ -382,8 +382,18 @@
             "observed": {
               "statement": "A and AAAA answers appeared after attachment and disappeared after domain or bucket deletion within 30 seconds.",
               "tests": ["T17", "T18"]
+            },
+            "guide": {
+              "statement": "Cloudflare says to remove the domain before or after deleting its bucket, to avoid a dangling DNS record.",
+              "provider": ["S31"]
             }
-          }
+          },
+          "conflicts": [
+            {
+              "between": ["guide", "observed"],
+              "reason": "The guide says to remove the domain to avoid dangling DNS records. In the test, deleting the bucket also removed the record."
+            }
+          ]
         },
         {
           "behaviour": "The `{domain}` path parameter is matched case-sensitively. A program should lower-case the domain before every call.",
@@ -617,6 +627,30 @@
             "independent": {
               "statement": "The domain serves the bucket's objects whether or not the bucket's r2.dev domain is enabled.",
               "provider": ["S4"]
+            }
+          }
+        },
+        {
+          "behaviour": "Disabling or removing a domain doesn't purge Cloudflare's cache. Responses that are already cached are served until they expire. Purge the cache by hostname after disabling a domain, and before attaching a removed domain again.",
+          "status": "verified",
+          "claims": {
+            "disable": {
+              "statement": "Cached responses are served after the domain is disabled, until they expire.",
+              "provider": ["S28"]
+            },
+            "remove": {
+              "statement": "Cached responses stay in the cache after the domain is removed, until they expire.",
+              "provider": ["S29"]
+            }
+          }
+        },
+        {
+          "behaviour": "An Access policy or WAF rule on the domain doesn't protect the bucket's r2.dev domain. Disable the r2.dev domain too.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "The bucket stays public through r2.dev unless r2.dev is disabled.",
+              "provider": ["S30"]
             }
           }
         }
@@ -2124,7 +2158,10 @@
         "S1": "Disconnect a custom domain",
         "S2": "Connect a custom domain, DNS records",
         "S3": "Disable access to a custom domain",
-        "S4": "Public access via custom domains and r2.dev"
+        "S4": "Public access via custom domains and r2.dev",
+        "S28": "Disable access to a custom domain, caution",
+        "S29": "Remove domain, note",
+        "S30": "Caution about WAF and Cloudflare Access"
       }
     },
     {
@@ -2166,6 +2203,13 @@
       "locations": {
         "S23": "custom domains per bucket",
         "S24": "R2 REST API calls per account"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/delete-buckets/",
+      "basis": "specification",
+      "locations": {
+        "S31": "Behavior"
       }
     }
   ],

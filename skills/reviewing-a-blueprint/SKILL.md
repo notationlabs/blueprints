@@ -36,6 +36,8 @@ pok show aws/cloudfront/key-value-store @1 --details  ## include the cited sourc
 
 Compare the [schema definition](../../schema/index.d.ts) of each property with the cited source or test assertions. Could the test pass if the claim were false?
 
+Read the whole cited passage, including any notes and exceptions next to it. Does the statement leave out a condition that would change what the caller does?
+
 | Claim                                       | Required evidence                                                                                                                                                            |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An update keeps, replaces or clears a field | The test reads the resource after the update takes effect. It checks the exact value or that the field is absent. An empty string and an absent field are different results. |
@@ -50,7 +52,7 @@ Compare the [schema definition](../../schema/index.d.ts) of each property with t
 
 - [ ] **Sub-resource** — Remove duplicate call definitions from the parent. Check that its fields [refer to the calls](../writing-a-blueprint/SKILL.md#shared-calls) that read or change them.
 - [ ] **Claim** — Limit the claim to the calls and inputs the evidence supports. Flag any assumptions presented as facts.
-- [ ] **Conflict** — Do the claims disagree under the same conditions? Check that each claim cites its own evidence and that the author explains the disagreement.
+- [ ] **Conflict** — Do the claims disagree under the same conditions? If a rule and an exception have different conditions, remove the conflict and add the missing condition to each statement. Check that each claim cites its own evidence and that the author explains the disagreement.
 - [ ] **Note** — Remove notes that repeat a fact recorded elsewhere or describe behaviour that makes no difference to how callers manage the resource.
 - [ ] **Test** — Remove a test if other tests catch every failure it detects under the same conditions. Identify any citations that would need to change.
 
@@ -59,6 +61,14 @@ Compare the [schema definition](../../schema/index.d.ts) of each property with t
 - [ ] Can concurrent tests change or delete each other's resources?
 - [ ] Could a run without `--cost` incur charges, including during setup?
 - [ ] If a request unexpectedly succeeds or an assertion fails, will cleanup still run for every resource the test created?
+
+## Check the corrections
+
+If the author returns corrections, review the changed items only.
+
+1. For each finding you reported, check that the change fixes the problem and that a source or test supports the new statement.
+2. For each finding the author rejected, check the evidence they gave.
+3. Check that no other statement in the blueprint contradicts the change.
 
 ## Report the findings
 

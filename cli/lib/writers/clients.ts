@@ -245,9 +245,25 @@ function valueSource(name: string, consts: Consts) {
   return `${value}?.map((entry) => ({ ...entry, ${members} }))`;
 }
 
+// Whether a DELETE accepts body properties and requires none of them. Such a
+// call can mean something different with no body than with an empty object.
+// Cloudflare deletes every event notification rule of a queue when the request
+// has no body, and refuses `{}`.
+const hasOptionalBody = (owner: Blueprint, call: Call) =>
+  call.name.startsWith("DELETE ") &&
+  call.sends
+    .filter((send) => send.in === undefined && send.path !== "$")
+    .every((send) =>
+      "field" in send
+        ? !owner.fields
+            .find(({ name }) => name === send.field)
+            ?.requiredBy?.some((required) => required.call === call.name)
+        : !send.required,
+    );
+
 // Generates the `CallRequest` literal expression from `input`. Calls with body
 // properties always emit a `body` object (defaulting to `{}` when all inputs
-// are omitted). Non-body `json` fields use `JSON.stringify`, which returns
+// are omitted), except a DELETE that `omitsEmptyBody`. Non-body `json` fields use `JSON.stringify`, which returns
 // `undefined` for `undefined` so omitted inputs are still skipped.
 function requestSource(
   places: Map<string, RequestPlace[]>,
@@ -255,6 +271,7 @@ function requestSource(
   whole: "raw" | "json" | undefined,
   encoded: Set<string>,
   commaSeparated: Set<string>,
+  omitsEmptyBody: boolean,
 ) {
   const parts = PLACES.flatMap((place) => {
     const names = [...places]
@@ -270,7 +287,12 @@ function requestSource(
       ...names.map((n) => `${key(n)}: ${valueOf(n)},`),
       ...fixed.map(([n, v]) => `${key(n)}: ${v},`),
     ];
-    return [`${place}: { ${members.join(" ")} },`];
+    const object = `{ ${members.join(" ")} }`;
+    if (place === "body" && omitsEmptyBody && fixed.length === 0) {
+      const unset = names.map((n) => `${member("input", n)} === undefined`);
+      return [`body: ${unset.join(" && ")} ? undefined : ${object},`];
+    }
+    return [`${place}: ${object},`];
   });
   if (commaSeparated.size > 0) {
     parts.push(`commaSeparated: ${JSON.stringify([...commaSeparated])},`);
@@ -347,6 +369,7 @@ function methodSource(provider: Provider, method: Method) {
       whole,
       encoded,
       commaSeparated,
+      hasOptionalBody(owner, call),
     );
     const tail = answer
       ? `, { headers: ${JSON.stringify(answer.headers)}${answer.jsonResult ? ", jsonResult: true" : ""} }`

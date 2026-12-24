@@ -305,6 +305,13 @@ export const otherResources: Resource[] = [
     },
   },
   cloudflare(
+    "queues/queue",
+    "POST /accounts/{account_id}/queues",
+    "DELETE /accounts/{account_id}/queues/{queue_id}",
+    "queue_id",
+    "out:result.queue_id",
+  ),
+  cloudflare(
     "pages/project",
     "POST /accounts/{account_id}/pages/projects",
     "DELETE /accounts/{account_id}/pages/projects/{name}",

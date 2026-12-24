@@ -300,6 +300,11 @@ const preparations: Record<string, Partial<Resource>> = {
   "aws/cloudfront/connection-group": {
     remove: ({ Id }, api) => removeDisabled("ConnectionGroup", Id!, api),
   },
+  "cloudflare/r2/event-notification": {
+    // The rules can't outlive their bucket or their queue. Cloudflare answers
+    // 400, not 404, when the bucket is missing.
+    missing: ["10085", "11000", "11011", "11015"],
+  },
   "cloudflare/r2/bucket": {
     remove: async ({ account_id, name, jurisdiction }, api) => {
       const bucket = {

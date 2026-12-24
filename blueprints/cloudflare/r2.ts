@@ -4,6 +4,7 @@ import type { ErrorEntry } from "@notation/blueprints-core";
 import { CloudflareClient, method, pagedMethod } from "./client.ts";
 import type * as bucket from "./r2/bucket.ts";
 import type * as customDomain from "./r2/custom-domain.ts";
+import type * as eventNotification from "./r2/event-notification.ts";
 
 // The errors that the blueprints list for each call. A method looks up
 // the error that its call throws in them.
@@ -175,6 +176,14 @@ const errors = {
       status: 409,
       message:
         "The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "refused",
+      code: "10034",
+      status: 409,
+      message:
+        "The bucket you tried to delete ({bucket_name}) still has a notification configuration (account {account_id}).",
       callMayHaveApplied: false,
     },
     {
@@ -870,6 +879,100 @@ const errors = {
       callMayHaveApplied: false,
     },
   ],
+  addEventNotificationRules: [
+    {
+      kind: "not found",
+      code: "11000",
+      status: 404,
+      message:
+        "Queue '{queue_id}' not found. Please verify it exists and try again.",
+    },
+    {
+      kind: "invalid input",
+      code: "11014",
+      status: 400,
+      message:
+        "Invalid R2 event notification config for bucket '{bucket_name}': {reason}",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "refused",
+      code: "11020",
+      status: 400,
+      message:
+        "Event notification R2 rule conflict on bucket '{bucket_name}': {reason}",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "not found",
+      code: "10085",
+      status: 400,
+      message:
+        "R2 bucket '{bucket_name}' not found. Verify the bucket exists in your account and that the bucket_name in your configuration is correct.",
+    },
+  ],
+  getEventNotificationRules: [
+    {
+      kind: "not found",
+      code: "11011",
+      status: 404,
+      message:
+        "Event notification config not found for the bucket '{bucket_name}' and queue '{queue_id}': configuration not found for bucket and queue.",
+    },
+    {
+      kind: "not found",
+      code: "11015",
+      status: 404,
+      message:
+        "No event notification config found for bucket '{bucket_name}': no configurations found for bucket.",
+    },
+    {
+      kind: "not found",
+      code: "10085",
+      status: 400,
+      message:
+        "R2 bucket '{bucket_name}' not found. Verify the bucket exists in your account and that the bucket_name in your configuration is correct.",
+    },
+  ],
+  listEventNotificationRules: [
+    {
+      kind: "not found",
+      code: "11015",
+      status: 404,
+      message:
+        "No event notification config found for bucket '{bucket_name}': no configurations found for bucket.",
+    },
+    {
+      kind: "not found",
+      code: "10085",
+      status: 400,
+      message:
+        "R2 bucket '{bucket_name}' not found. Verify the bucket exists in your account and that the bucket_name in your configuration is correct.",
+    },
+  ],
+  deleteEventNotificationRules: [
+    {
+      kind: "not found",
+      code: "11000",
+      status: 404,
+      message:
+        "Queue '{queue_id}' not found. Please verify it exists and try again.",
+    },
+    {
+      kind: "invalid input",
+      code: "11021",
+      status: 400,
+      message: "Invalid R2 event notification delete body.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "not found",
+      code: "10085",
+      status: 400,
+      message:
+        "R2 bucket '{bucket_name}' not found. Verify the bucket exists in your account and that the bucket_name in your configuration is correct.",
+    },
+  ],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
@@ -1401,6 +1504,82 @@ export type DeleteCustomDomainInput = {
 /** What the method `deleteCustomDomain` returns. */
 export type DeleteCustomDomainOutput = { domain: string };
 
+/** The input of the method `addEventNotificationRules`. */
+export type AddEventNotificationRulesInput = {
+  account_id: string;
+  bucket_name: string;
+  "cf-r2-jurisdiction"?: eventNotification.EventNotificationJurisdiction;
+  queue_id: string;
+  rules: Array<{
+    actions: Array<eventNotification.EventNotificationRulesActions>;
+    prefix?: string;
+    suffix?: string;
+    description?: string;
+  }>;
+};
+
+/** What the method `addEventNotificationRules` returns. */
+export type AddEventNotificationRulesOutput = Record<string, unknown> | null;
+
+/** The input of the method `getEventNotificationRules`. */
+export type GetEventNotificationRulesInput = {
+  account_id: string;
+  bucket_name: string;
+  "cf-r2-jurisdiction"?: eventNotification.EventNotificationJurisdiction;
+  queue_id: string;
+};
+
+/** What the method `getEventNotificationRules` returns. */
+export type GetEventNotificationRulesOutput = {
+  queue: string;
+  queueId: string;
+  queueName: string;
+  rules: Array<{
+    ruleId: string;
+    createdAt: string;
+    actions: Array<eventNotification.EventNotificationRulesActions>;
+    prefix: string;
+    suffix: string;
+    description?: string;
+  }>;
+};
+
+/** The input of the method `listEventNotificationRules`. */
+export type ListEventNotificationRulesInput = {
+  account_id: string;
+  bucket_name: string;
+  "cf-r2-jurisdiction"?: eventNotification.EventNotificationJurisdiction;
+};
+
+/** What the method `listEventNotificationRules` returns. */
+export type ListEventNotificationRulesOutput = {
+  bucketName: string;
+  queues: Array<{
+    queueId: string;
+    queueName: string;
+    rules: Array<{
+      ruleId: string;
+      createdAt: string;
+      actions: Array<eventNotification.EventNotificationRulesActions>;
+      prefix: string;
+      suffix: string;
+      description?: string;
+    }>;
+  }>;
+};
+
+/** The input of the method `deleteEventNotificationRules`. */
+export type DeleteEventNotificationRulesInput = {
+  account_id: string;
+  bucket_name: string;
+  "cf-r2-jurisdiction"?: eventNotification.EventNotificationJurisdiction;
+  queue_id: string;
+  ruleIds?: Array<string>;
+};
+
+/** What the method `deleteEventNotificationRules` returns. */
+export type DeleteEventNotificationRulesOutput = Record<string, unknown> | null;
+
 /**
  * A client of Cloudflare R2. Each method makes one call, as `call` from the
  * package's `transport` module does, and returns the `result` of
@@ -1841,6 +2020,81 @@ export class R2 extends CloudflareClient {
         domain: input.domain,
       },
       header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
+    }),
+  );
+
+  /** `PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}` */
+  readonly addEventNotificationRules = method<
+    AddEventNotificationRulesInput,
+    AddEventNotificationRulesOutput,
+    Errors<"addEventNotificationRules">
+  >(
+    this,
+    "PUT /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+    errors.addEventNotificationRules,
+    (input) => ({
+      path: {
+        account_id: input.account_id,
+        bucket_name: input.bucket_name,
+        queue_id: input.queue_id,
+      },
+      header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
+      body: { rules: input.rules },
+    }),
+  );
+
+  /** `GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}` */
+  readonly getEventNotificationRules = method<
+    GetEventNotificationRulesInput,
+    GetEventNotificationRulesOutput,
+    Errors<"getEventNotificationRules">
+  >(
+    this,
+    "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+    errors.getEventNotificationRules,
+    (input) => ({
+      path: {
+        account_id: input.account_id,
+        bucket_name: input.bucket_name,
+        queue_id: input.queue_id,
+      },
+      header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
+    }),
+  );
+
+  /** `GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration` */
+  readonly listEventNotificationRules = method<
+    ListEventNotificationRulesInput,
+    ListEventNotificationRulesOutput,
+    Errors<"listEventNotificationRules">
+  >(
+    this,
+    "GET /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration",
+    errors.listEventNotificationRules,
+    (input) => ({
+      path: { account_id: input.account_id, bucket_name: input.bucket_name },
+      header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
+    }),
+  );
+
+  /** `DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}` */
+  readonly deleteEventNotificationRules = method<
+    DeleteEventNotificationRulesInput,
+    DeleteEventNotificationRulesOutput,
+    Errors<"deleteEventNotificationRules">
+  >(
+    this,
+    "DELETE /accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}",
+    errors.deleteEventNotificationRules,
+    (input) => ({
+      path: {
+        account_id: input.account_id,
+        bucket_name: input.bucket_name,
+        queue_id: input.queue_id,
+      },
+      header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
+      body:
+        input.ruleIds === undefined ? undefined : { ruleIds: input.ruleIds },
     }),
   );
 }

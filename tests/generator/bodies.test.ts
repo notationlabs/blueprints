@@ -514,3 +514,21 @@ test("commaSeparated is refused on a name that isn't a list in the query, and in
     `call PUT ${VALUE} returns result.tags with commaSeparated, which only a name in the sends has.`,
   ]);
 });
+
+test("a DELETE has no body when the input leaves out every optional body property", async () => {
+  const remove = (required?: true) =>
+    call(`DELETE ${BULK}`, {
+      clientFunction: "deleteValues",
+      sends: [
+        ...nsPath,
+        { path: "ids", type: "list<string>", required },
+        { path: "force", type: "boolean" },
+      ],
+    });
+  expect(await source([remove()])).toContain(
+    "body: input.ids === undefined && input.force === undefined ? undefined : { ids: input.ids, force: input.force },",
+  );
+  expect(await source([remove(true)])).toContain(
+    "body: { ids: input.ids, force: input.force },",
+  );
+});
