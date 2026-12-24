@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/connection-function",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "ConnectionFunction",
@@ -14,97 +14,75 @@
         "fields": ["Name"],
         "via": "read",
         "unique": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-              "name": "CreateConnectionFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an Id starting cf_, the ARN built from the Id and an ETag, and DescribeConnectionFunction and GetConnectionFunction find it by its Id, Name or ARN",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-              "name": "CreateConnectionFunction with the Name of another connection function is refused with EntityAlreadyExists 409, and the Name of a deleted one is accepted at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "readByName": {
+            "statement": "A new function was read by its Name, and a create with the Name of another function was refused.",
+            "tests": ["T1", "T2"]
+          }
         }
       },
       {
         "fields": ["Arn"],
         "via": "read",
         "unique": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-              "name": "CreateConnectionFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an Id starting cf_, the ARN built from the Id and an ETag, and DescribeConnectionFunction and GetConnectionFunction find it by its Id, Name or ARN",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "readByArn": {
+            "statement": "DescribeConnectionFunction and GetConnectionFunction found a new function by its ARN, which is built from its Id.",
+            "tests": ["T1"]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction with the Name of another connection function is refused with EntityAlreadyExists 409, and the Name of a deleted one is accepted at once",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "reused": {
+          "statement": "A create with the Name of a deleted function was accepted at once and got another Id.",
+          "tests": ["T2"]
+        }
       }
     },
     "notes": [
       {
         "behaviour": "A connection function has two copies, DEVELOPMENT and LIVE. CreateConnectionFunction and UpdateConnectionFunction change only the DEVELOPMENT copy, and PublishConnectionFunction copies it to LIVE, which is the copy that distributions run. The LIVE copy doesn't exist until the first publish: reads of it are refused with EntityNotFound. The fields of this blueprint describe the DEVELOPMENT copy, which the reads answer when they're sent no Stage.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-              "name": "DescribeConnectionFunction, GetConnectionFunction and TestConnectionFunction of the LIVE stage of a function that was never published are refused with EntityNotFound 404",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-              "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-              "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "liveAbsent": {
+            "statement": "Describe, Get and Test of the LIVE stage of a function that was never published failed with EntityNotFound 404.",
+            "tests": ["T3"]
+          },
+          "publish": {
+            "statement": "PublishConnectionFunction copied the DEVELOPMENT copy's config, code and ETag to LIVE.",
+            "tests": ["T4"]
+          },
+          "updateDevelopment": {
+            "statement": "An update of a published function changed only the DEVELOPMENT copy, and the next publish copied the change to LIVE.",
+            "tests": ["T5"]
+          }
         }
       },
       {
         "behaviour": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction take the Id and refuse the Name with InvalidArgument `Invalid parameter received. identifier`.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-              "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction refuse the function's Name in Id with InvalidArgument",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "nameRefused": {
+            "statement": "Update, Delete, Publish and Test with the function's Name in Id failed with InvalidArgument `Invalid parameter received. identifier`.",
+            "tests": ["T6"]
+          }
         }
       },
       {
         "behaviour": "CloudFront connection functions are global. A client configured for eu-west-2 reads the same connection function and ETag as the client configured for us-east-1 that created it.",
         "status": "verified",
-        "proof": {
-          "source": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/global.test.ts",
-              "name": "DescribeConnectionFunction from eu-west-2 reads the connection function created from us-east-1",
-              "verifiedAt": "2026-12-15"
-            }
-          ]
+        "claims": {
+          "documented": {
+            "statement": "CloudFront has a global endpoint, cloudfront.amazonaws.com.",
+            "provider": ["S1"]
+          },
+          "observed": {
+            "statement": "A client in eu-west-2 read the function created from us-east-1, with the same ETag.",
+            "tests": ["T7"]
+          }
         }
       }
     ]
@@ -125,51 +103,66 @@
       "requiredBy": [
         {
           "call": "DescribeConnectionFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "DescribeConnectionFunction requires the identifier that takes the Id, Name or ARN.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "GetConnectionFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "GetConnectionFunction requires the identifier that takes the Id, Name or ARN.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "UpdateConnectionFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "UpdateConnectionFunction requires Id.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "DeleteConnectionFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "DeleteConnectionFunction requires Id.",
+              "provider": ["S5"]
+            }
           }
         },
         {
           "call": "PublishConnectionFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "PublishConnectionFunction requires Id.",
+              "provider": ["S6"]
+            }
           }
         },
         {
           "call": "TestConnectionFunction",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "TestConnectionFunction requires Id.",
+              "provider": ["S7"]
+            }
           }
         }
       ],
       "immutable": {
         "note": "The test reads the function, updates it with UpdateConnectionFunction, and finds it again by the same Id.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/update.test.ts",
-              "name": "UpdateConnectionFunction changes the Comment and code, answers a new ETag and LastModifiedTime, and keeps the Id, Name, ARN and CreatedTime, by which DescribeConnectionFunction still finds the function",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "Id stayed the same after UpdateConnectionFunction changed the Comment and code.",
+            "tests": ["T8"]
+          }
         }
       },
       "returnedBy": [
@@ -195,14 +188,11 @@
             "kind": "invalid input",
             "message": "Name format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                "name": "CreateConnectionFunction accepts a Name of 64 characters of a-z, A-Z, 0-9, - and _, and refuses no Name, a longer one or one with other characters with InvalidArgument 'Name format is invalid'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "CreateConnectionFunction without Name failed with InvalidArgument `Name format is invalid`.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -215,14 +205,15 @@
             "kind": "invalid input",
             "message": "Name format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                "name": "CreateConnectionFunction accepts a Name of 64 characters of a-z, A-Z, 0-9, - and _, and refuses no Name, a longer one or one with other characters with InvalidArgument 'Name format is invalid'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "An empty name, a longer one than 64 characters and names with `.`, a space, `/` or `@` failed with this error.",
+              "tests": ["T9"]
+            },
+            "accepted": {
+              "statement": "A 64-character name of letters, digits, `-` and `_` was accepted.",
+              "tests": ["T9"]
+            }
           }
         },
         {
@@ -233,14 +224,11 @@
             "kind": "already exists",
             "message": "A connection function with the same name already exists in this AWS account."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                "name": "CreateConnectionFunction with the Name of another connection function is refused with EntityAlreadyExists 409, and the Name of a deleted one is accepted at once",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A create with the Name of another function failed with EntityAlreadyExists 409.",
+              "tests": ["T2"]
+            }
           }
         }
       ],
@@ -258,15 +246,15 @@
           "behaviour": "UpdateConnectionFunction has no Name in its request, and keeps the Name.",
           "appliesTo": "createOnly",
           "status": "verified",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/update.test.ts",
-                "name": "UpdateConnectionFunction changes the Comment and code, answers a new ETag and LastModifiedTime, and keeps the Id, Name, ARN and CreatedTime, by which DescribeConnectionFunction still finds the function",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "noMember": {
+              "statement": "UpdateConnectionFunction has no Name member.",
+              "provider": ["S8"]
+            },
+            "kept": {
+              "statement": "Name stayed the same after an update.",
+              "tests": ["T8"]
+            }
           }
         }
       ]
@@ -278,14 +266,11 @@
       "role": "output",
       "immutable": {
         "note": "The test reads the function, updates it with UpdateConnectionFunction, and reads the same ARN. The ARN is built from the account and the Id.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/update.test.ts",
-              "name": "UpdateConnectionFunction changes the Comment and code, answers a new ETag and LastModifiedTime, and keeps the Id, Name, ARN and CreatedTime, by which DescribeConnectionFunction still finds the function",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "The ARN stayed the same after an update.",
+            "tests": ["T8"]
+          }
         }
       },
       "returnedBy": [
@@ -316,14 +301,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'connectionFunctionConfig.comment' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                    "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "missing": {
+                  "statement": "CreateConnectionFunction without the Comment failed with this MalformedXML error.",
+                  "tests": ["T10"]
+                }
               }
             },
             {
@@ -333,14 +315,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'connectionFunctionConfig.comment' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                    "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "missing": {
+                  "statement": "UpdateConnectionFunction without the Comment failed with this MalformedXML error.",
+                  "tests": ["T10"]
+                }
               }
             }
           ],
@@ -348,14 +327,11 @@
             {
               "valueOrPattern": "more than 128 characters",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                      "name": "CreateConnectionFunction and UpdateConnectionFunction accept an empty Comment or one of 128 characters, and refuse 129 with InvalidArgument",
-                      "verifiedAt": "2026-12-13"
-                    }
-                  ]
+                "claims": {
+                  "bothSetters": {
+                    "statement": "CreateConnectionFunction and UpdateConnectionFunction both refused a Comment of 129 characters.",
+                    "tests": ["T11"]
+                  }
                 }
               },
               "error": {
@@ -363,14 +339,15 @@
                 "kind": "invalid input",
                 "message": "Invalid parameter received. Comment"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                    "name": "CreateConnectionFunction and UpdateConnectionFunction accept an empty Comment or one of 128 characters, and refuse 129 with InvalidArgument",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "Create and Update with a Comment of 129 characters failed with this error.",
+                  "tests": ["T11"]
+                },
+                "accepted": {
+                  "statement": "An empty Comment and one of 128 characters were accepted.",
+                  "tests": ["T11"]
+                }
               }
             }
           ],
@@ -378,14 +355,11 @@
             {
               "behaviour": "ListConnectionFunctions leaves the Comment out of each function's ConnectionFunctionConfig.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/list.test.ts",
-                    "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, key value store, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "omitted": {
+                  "statement": "The ListConnectionFunctions entries had no Comment in ConnectionFunctionConfig.",
+                  "tests": ["T12"]
+                }
               }
             }
           ],
@@ -412,14 +386,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'connectionFunctionConfig.runtime' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                    "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "missing": {
+                  "statement": "CreateConnectionFunction without the Runtime failed with this MalformedXML error.",
+                  "tests": ["T10"]
+                }
               }
             },
             {
@@ -429,14 +400,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value null at 'connectionFunctionConfig.runtime' failed to satisfy constraint: Member must not be null"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                    "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "missing": {
+                  "statement": "UpdateConnectionFunction without the Runtime failed with this MalformedXML error.",
+                  "tests": ["T10"]
+                }
               }
             }
           ],
@@ -444,14 +412,11 @@
             {
               "valueOrPattern": "cloudfront-js-1.0",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                      "name": "CreateConnectionFunction and UpdateConnectionFunction refuse Runtime cloudfront-js-1.0 with InvalidArgument, and a value outside the enum with MalformedXML",
-                      "verifiedAt": "2026-12-13"
-                    }
-                  ]
+                "claims": {
+                  "bothSetters": {
+                    "statement": "CreateConnectionFunction and UpdateConnectionFunction both refused cloudfront-js-1.0.",
+                    "tests": ["T13"]
+                  }
                 }
               },
               "error": {
@@ -459,28 +424,25 @@
                 "kind": "invalid input",
                 "message": "Invalid parameter received. runtime "
               },
-              "proof": {
-                "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/create-connection-functions.html",
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                    "name": "CreateConnectionFunction and UpdateConnectionFunction refuse Runtime cloudfront-js-1.0 with InvalidArgument, and a value outside the enum with MalformedXML",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "documented": {
+                  "statement": "Connection functions only support JavaScript runtime 2.0.",
+                  "provider": ["S9"]
+                },
+                "refused": {
+                  "statement": "Create and Update with cloudfront-js-1.0 failed with this InvalidArgument error.",
+                  "tests": ["T13"]
+                }
               }
             },
             {
               "valueOrPattern": "a value that isn't in `values`",
               "everySetter": {
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                      "name": "CreateConnectionFunction and UpdateConnectionFunction refuse Runtime cloudfront-js-1.0 with InvalidArgument, and a value outside the enum with MalformedXML",
-                      "verifiedAt": "2026-12-13"
-                    }
-                  ]
+                "claims": {
+                  "bothSetters": {
+                    "statement": "CreateConnectionFunction and UpdateConnectionFunction both refused a runtime outside the enum.",
+                    "tests": ["T13"]
+                  }
                 }
               },
               "error": {
@@ -488,14 +450,11 @@
                 "kind": "invalid input",
                 "message": "1 validation error detected: Value '{value}' at 'connectionFunctionConfig.runtime' failed to satisfy constraint: Member must satisfy enum value set: [cloudfront-js-1.0, cloudfront-js-2.0]"
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                    "name": "CreateConnectionFunction and UpdateConnectionFunction refuse Runtime cloudfront-js-1.0 with InvalidArgument, and a value outside the enum with MalformedXML",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "A Runtime of cloudfront-js-3.0 failed with this MalformedXML error.",
+                  "tests": ["T13"]
+                }
               }
             }
           ],
@@ -540,15 +499,15 @@
               "requiredBy": [
                 {
                   "call": "CreateConnectionFunction",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/connection-function/required.test.ts",
-                        "name": "CreateConnectionFunction and UpdateConnectionFunction require Quantity and each association's KeyValueStoreARN",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "KeyValueStoreAssociations.Quantity is a required member.",
+                      "provider": ["S10"]
+                    },
+                    "observed": {
+                      "statement": "CreateConnectionFunction with KeyValueStoreAssociations without Quantity failed with MalformedXML.",
+                      "tests": ["T14"]
+                    }
                   },
                   "error": {
                     "code": "MalformedXML",
@@ -557,15 +516,15 @@
                 },
                 {
                   "call": "UpdateConnectionFunction",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/connection-function/required.test.ts",
-                        "name": "CreateConnectionFunction and UpdateConnectionFunction require Quantity and each association's KeyValueStoreARN",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "KeyValueStoreAssociations.Quantity is a required member.",
+                      "provider": ["S10"]
+                    },
+                    "observed": {
+                      "statement": "UpdateConnectionFunction with KeyValueStoreAssociations without Quantity failed with MalformedXML.",
+                      "tests": ["T14"]
+                    }
                   },
                   "error": {
                     "code": "MalformedXML",
@@ -590,14 +549,11 @@
                     "whenMissing": {
                       "result": "refused",
                       "everySetter": {
-                        "proof": {
-                          "tests": [
-                            {
-                              "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-                              "name": "CreateConnectionFunction and UpdateConnectionFunction refuse two key value stores, and one that doesn't exist, with InvalidArgument",
-                              "verifiedAt": "2026-12-13"
-                            }
-                          ]
+                        "claims": {
+                          "bothSetters": {
+                            "statement": "CreateConnectionFunction and UpdateConnectionFunction both refused a store that doesn't exist.",
+                            "tests": ["T15"]
+                          }
                         }
                       },
                       "error": {
@@ -605,14 +561,11 @@
                         "kind": "invalid input",
                         "message": "Invalid parameter received. KeyValueStoreAssociationArn"
                       },
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-                            "name": "CreateConnectionFunction and UpdateConnectionFunction refuse two key value stores, and one that doesn't exist, with InvalidArgument",
-                            "verifiedAt": "2026-12-13"
-                          }
-                        ]
+                      "claims": {
+                        "refused": {
+                          "statement": "A create and an update that named a store that doesn't exist failed with this InvalidArgument error.",
+                          "tests": ["T15"]
+                        }
                       }
                     }
                   },
@@ -621,14 +574,11 @@
                     {
                       "behaviour": "DeleteKeyValueStore of a store that a connection function names is refused with CannotDeleteEntityWhileInUse 409 `Cannot delete KeyValueStore {Name} because it is associated with a function`, and succeeds as soon as UpdateConnectionFunction leaves the store out.",
                       "status": "verified",
-                      "proof": {
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-                            "name": "DeleteKeyValueStore of a store that a connection function is associated with is refused with CannotDeleteEntityWhileInUse 409, and succeeds once the function leaves it out",
-                            "verifiedAt": "2026-12-13"
-                          }
-                        ]
+                      "claims": {
+                        "protected": {
+                          "statement": "DeleteKeyValueStore of a store that a connection function named failed with CannotDeleteEntityWhileInUse 409, and succeeded once UpdateConnectionFunction had left the store out.",
+                          "tests": ["T16"]
+                        }
                       }
                     }
                   ],
@@ -644,15 +594,15 @@
                   "requiredBy": [
                     {
                       "call": "CreateConnectionFunction",
-                      "proof": {
-                        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/connection-function/required.test.ts",
-                            "name": "CreateConnectionFunction and UpdateConnectionFunction require Quantity and each association's KeyValueStoreARN",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "documented": {
+                          "statement": "KeyValueStoreARN is a required member of each association.",
+                          "provider": ["S11"]
+                        },
+                        "observed": {
+                          "statement": "CreateConnectionFunction with an association without KeyValueStoreARN failed with MalformedXML.",
+                          "tests": ["T14"]
+                        }
                       },
                       "error": {
                         "code": "MalformedXML",
@@ -661,15 +611,15 @@
                     },
                     {
                       "call": "UpdateConnectionFunction",
-                      "proof": {
-                        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                        "tests": [
-                          {
-                            "path": "tests/aws/cloudfront/connection-function/required.test.ts",
-                            "name": "CreateConnectionFunction and UpdateConnectionFunction require Quantity and each association's KeyValueStoreARN",
-                            "verifiedAt": "2026-12-14"
-                          }
-                        ]
+                      "claims": {
+                        "documented": {
+                          "statement": "KeyValueStoreARN is a required member of each association.",
+                          "provider": ["S11"]
+                        },
+                        "observed": {
+                          "statement": "UpdateConnectionFunction with an association without KeyValueStoreARN failed with MalformedXML.",
+                          "tests": ["T14"]
+                        }
                       },
                       "error": {
                         "code": "MalformedXML",
@@ -683,14 +633,11 @@
                 {
                   "valueOrPattern": "more than one item",
                   "everySetter": {
-                    "proof": {
-                      "tests": [
-                        {
-                          "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-                          "name": "CreateConnectionFunction and UpdateConnectionFunction refuse two key value stores, and one that doesn't exist, with InvalidArgument",
-                          "verifiedAt": "2026-12-13"
-                        }
-                      ]
+                    "claims": {
+                      "bothSetters": {
+                        "statement": "CreateConnectionFunction and UpdateConnectionFunction both refused two stores.",
+                        "tests": ["T15"]
+                      }
                     }
                   },
                   "error": {
@@ -698,15 +645,15 @@
                     "kind": "invalid input",
                     "message": "Invalid parameter received. KeyValueStoreAssociations"
                   },
-                  "proof": {
-                    "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/create-connection-functions.html",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-                        "name": "CreateConnectionFunction and UpdateConnectionFunction refuse two key value stores, and one that doesn't exist, with InvalidArgument",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "Each connection function can have only one KeyValueStore associated with it.",
+                      "provider": ["S12"]
+                    },
+                    "refused": {
+                      "statement": "Create and Update with two stores failed with this InvalidArgument error.",
+                      "tests": ["T15"]
+                    }
                   }
                 }
               ],
@@ -727,26 +674,20 @@
           "clearedBy": ["UpdateConnectionFunction"],
           "clearRequest": {
             "omit": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-                  "name": "UpdateConnectionFunction without KeyValueStoreAssociations, or with Quantity 0 and no Items, removes the key value store",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "omitted": {
+                "statement": "An update without KeyValueStoreAssociations removed the key value store.",
+                "tests": ["T17"]
+              }
             }
           },
           "readWhenNeverSet": {
             "omitted": true,
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-                  "name": "CreateConnectionFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an Id starting cf_, the ARN built from the Id and an ETag, and DescribeConnectionFunction and GetConnectionFunction find it by its Id, Name or ARN",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "absent": {
+                "statement": "A function created without a key value store had no KeyValueStoreAssociations.",
+                "tests": ["T1"]
+              }
             }
           },
           "notes": [
@@ -754,14 +695,11 @@
               "behaviour": "UpdateConnectionFunction with Quantity 0 and no Items also removes the key value store, and reads then leave KeyValueStoreAssociations out.",
               "appliesTo": "clearRequest",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-                    "name": "UpdateConnectionFunction without KeyValueStoreAssociations, or with Quantity 0 and no Items, removes the key value store",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
+              "claims": {
+                "zeroQuantity": {
+                  "statement": "An update with Quantity 0 and no Items removed the key value store, and reads then left KeyValueStoreAssociations out.",
+                  "tests": ["T17"]
+                }
               }
             }
           ],
@@ -785,14 +723,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'connectionFunctionConfig' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "CreateConnectionFunction without ConnectionFunctionConfig failed with this MalformedXML error.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -802,14 +737,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'connectionFunctionConfig' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "UpdateConnectionFunction without ConnectionFunctionConfig failed with this MalformedXML error.",
+              "tests": ["T10"]
+            }
           }
         }
       ],
@@ -837,14 +769,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value at 'connectionFunctionCode' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "CreateConnectionFunction without ConnectionFunctionCode failed with this MalformedXML error.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -854,14 +783,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value at 'connectionFunctionCode' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "UpdateConnectionFunction without ConnectionFunctionCode failed with this MalformedXML error.",
+              "tests": ["T10"]
+            }
           }
         }
       ],
@@ -869,14 +795,11 @@
         {
           "valueOrPattern": "more than 10,240 bytes",
           "everySetter": {
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                  "name": "CreateConnectionFunction and UpdateConnectionFunction accept code of 10,240 bytes and refuse 10,241 with EntitySizeLimitExceeded 413",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "bothSetters": {
+                "statement": "CreateConnectionFunction and UpdateConnectionFunction both refused code of 10,241 bytes.",
+                "tests": ["T18"]
+              }
             }
           },
           "error": {
@@ -884,16 +807,22 @@
             "kind": "invalid input",
             "message": "Processing your request will cause you to exceed the maximum size allowed for connection function code."
           },
-          "proof": {
-            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                "name": "CreateConnectionFunction and UpdateConnectionFunction accept code of 10,240 bytes and refuse 10,241 with EntitySizeLimitExceeded 413",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
+          "claims": {
+            "documented": {
+              "statement": "The API model allows connection function code of up to 40,960 bytes.",
+              "provider": ["S13"]
+            },
+            "refused": {
+              "statement": "Code of 10,240 bytes was accepted, and 10,241 bytes failed with EntitySizeLimitExceeded.",
+              "tests": ["T18"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documented", "refused"],
+              "reason": "The model allows 40,960 bytes, but CloudFront refused code above 10,240 bytes."
+            }
+          ]
         }
       ],
       "setOnCreateBy": ["CreateConnectionFunction"],
@@ -903,14 +832,15 @@
         {
           "behaviour": "CreateConnectionFunction and UpdateConnectionFunction accept code that doesn't compile. PublishConnectionFunction refuses it with InvalidArgument `The connection function can't be published because compilation failed. Fix the errors in your code and try again.`, and TestConnectionFunction answers the failure in ConnectionFunctionErrorMessage.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "PublishConnectionFunction refuses code that doesn't compile with InvalidArgument, although CreateConnectionFunction accepted it, and TestConnectionFunction answers the failure in ConnectionFunctionErrorMessage",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "accepted": {
+              "statement": "Create and Update accepted code that doesn't compile.",
+              "tests": ["T19"]
+            },
+            "publishRefused": {
+              "statement": "PublishConnectionFunction refused it with InvalidArgument, and TestConnectionFunction answered the failure in ConnectionFunctionErrorMessage.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -940,14 +870,11 @@
                     "kind": "invalid input",
                     "message": "1 validation error detected: Value '{value}' at 'tags.items.{n}.member.key' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-                        "name": "CreateConnectionFunction refuses a tag key with characters outside the allowed set with MalformedXML",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
+                  "claims": {
+                    "refused": {
+                      "statement": "A create with the tag keys `bp!test` and `bp#test` failed with this MalformedXML error.",
+                      "tests": ["T20"]
+                    }
                   }
                 }
               ],
@@ -972,15 +899,15 @@
               "requiredBy": [
                 {
                   "call": "CreateConnectionFunction",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/connection-function/required.test.ts",
-                        "name": "CreateConnectionFunction without a tag Key returns InternalFailure 500 and creates no resource",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "Key is a required member of Tag.",
+                      "provider": ["S14"]
+                    },
+                    "observed": {
+                      "statement": "A create with a tag without Key failed with InternalFailure 500 and created no function.",
+                      "tests": ["T21"]
+                    }
                   },
                   "error": {
                     "code": "InternalFailure",
@@ -1038,19 +965,19 @@
         {
           "behaviour": "CreateConnectionFunction sets the tags, ListTagsForResource reads them by the function's ARN, TagResource adds or changes tags, and UntagResource removes them. No answer of the function's own calls has them.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-                "name": "CreateConnectionFunction with Tags tags the function, as ListTagsForResource answers",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-function/tags.test.ts",
-                "name": "TagResource adds or changes and UntagResource removes the tags of a connection function by its ARN, as ListTagsForResource answers, and no answer of the function's own calls has them",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "set": {
+              "statement": "Tags sent to CreateConnectionFunction were returned by ListTagsForResource for the function's ARN.",
+              "tests": ["T22"]
+            },
+            "changed": {
+              "statement": "TagResource added and changed tags and UntagResource removed them.",
+              "tests": ["T23"]
+            },
+            "notReturned": {
+              "statement": "No answer of the function's own calls had the tags.",
+              "tests": ["T23"]
+            }
           }
         }
       ],
@@ -1085,50 +1012,43 @@
         {
           "behaviour": "PublishConnectionFunction returns the LIVE copy with status PUBLISHING. When no distribution uses the function, both copies become UNASSOCIATED. The test first observed this after about a second. UpdateConnectionFunction then keeps the DEVELOPMENT copy UNASSOCIATED.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "published": {
+              "statement": "Publish answered the LIVE copy with Status PUBLISHING. Without a distribution, both copies then became UNASSOCIATED.",
+              "tests": ["T4"]
+            },
+            "afterUpdate": {
+              "statement": "An update of the published function kept the DEVELOPMENT copy UNASSOCIATED.",
+              "tests": ["T5"]
+            }
           }
         },
         {
           "behaviour": "When CreateDistribution or UpdateDistribution associates a published function, both copies are `IN_PROGRESS` at once, and `DEPLOYED` once the distribution is deployed. UpdateConnectionFunction of an associated function answers `IN_PROGRESS`. When the distribution is deleted, or UpdateDistribution removes the association, both copies are `UNASSOCIATED` at once.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
-                "name": "a published function associated by CreateDistribution is IN_PROGRESS and then DEPLOYED, listed by ID, name and ARN, can't be deleted but can be updated and published, and can be deleted with the distribution",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
-                "name": "UpdateDistribution adds the association of a published function, not of an unpublished one, and removes it",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "associated": {
+              "statement": "After CreateDistribution associated a published function, both copies were IN_PROGRESS, and DEPLOYED once the distribution was deployed. An update in that time answered IN_PROGRESS, and both were UNASSOCIATED after the distribution was deleted.",
+              "tests": ["T24"]
+            },
+            "updateDistribution": {
+              "statement": "UpdateDistribution adding the association made both copies IN_PROGRESS, and removing it made both UNASSOCIATED.",
+              "tests": ["T25"]
+            }
           }
         },
         {
           "behaviour": "ListConnectionFunctions leaves Status out of each function, although the API model requires it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/list.test.ts",
-                "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, key value store, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "required": {
+              "statement": "The API model marks Status as a required member of ConnectionFunctionSummary.",
+              "provider": ["S15"]
+            },
+            "omitted": {
+              "statement": "The ListConnectionFunctions entries had no Status.",
+              "tests": ["T12"]
+            }
           }
         }
       ]
@@ -1140,19 +1060,15 @@
       "role": "output",
       "immutable": {
         "note": "The test reads the function, updates it with UpdateConnectionFunction, and reads the same CreatedTime. PublishConnectionFunction keeps it too.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/update.test.ts",
-              "name": "UpdateConnectionFunction changes the Comment and code, answers a new ETag and LastModifiedTime, and keeps the Id, Name, ARN and CreatedTime, by which DescribeConnectionFunction still finds the function",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-              "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "update": {
+            "statement": "CreatedTime stayed the same after an update.",
+            "tests": ["T8"]
+          },
+          "publish": {
+            "statement": "Publish left the DEVELOPMENT copy's CreatedTime unchanged.",
+            "tests": ["T4"]
+          }
         }
       },
       "returnedBy": [
@@ -1179,19 +1095,15 @@
         {
           "behaviour": "The LastModifiedTime that CreateConnectionFunction and UpdateConnectionFunction answer can be some milliseconds earlier than the one that the next read answers, without another call. PublishConnectionFunction keeps the DEVELOPMENT copy's LastModifiedTime.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/update.test.ts",
-                "name": "UpdateConnectionFunction changes the Comment and code, answers a new ETag and LastModifiedTime, and keeps the Id, Name, ARN and CreatedTime, by which DescribeConnectionFunction still finds the function",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "later": {
+              "statement": "A read answered a later LastModifiedTime than the create or update before it, with no call in between.",
+              "tests": ["T8"]
+            },
+            "publish": {
+              "statement": "Publish left the DEVELOPMENT copy's LastModifiedTime unchanged.",
+              "tests": ["T4"]
+            }
           }
         }
       ]
@@ -1209,14 +1121,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-                "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "UpdateConnectionFunction without IfMatch failed with this MalformedXML error.",
+              "tests": ["T26"]
+            }
           }
         },
         {
@@ -1226,14 +1135,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-                "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "DeleteConnectionFunction without IfMatch failed with this MalformedXML error.",
+              "tests": ["T26"]
+            }
           }
         },
         {
@@ -1243,14 +1149,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-                "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "PublishConnectionFunction without IfMatch failed with this MalformedXML error.",
+              "tests": ["T26"]
+            }
           }
         },
         {
@@ -1260,14 +1163,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-                "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "TestConnectionFunction without IfMatch failed with this MalformedXML error.",
+              "tests": ["T26"]
+            }
           }
         }
       ],
@@ -1285,14 +1185,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-                "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Update, Delete, Publish and Test with the IfMatch `EWRONG` failed with InvalidIfMatchVersion.",
+              "tests": ["T26"]
+            }
           }
         }
       ],
@@ -1308,14 +1205,11 @@
           "kind": "refused",
           "message": "Your request is missing requirements for this operation. Update your request and try again."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-              "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "stale": {
+            "statement": "Update, Delete, Publish and Test with an earlier ETag failed with this PreconditionFailed error, and the function was unchanged.",
+            "tests": ["T26"]
+          }
         }
       },
       "changedBy": ["UpdateConnectionFunction"],
@@ -1329,40 +1223,35 @@
         {
           "behaviour": "ETags count versions and aren't unique to a function: every new connection function has the same ETag, `ETVPDKIKX0DER`, and each update gives the next ETag of the sequence, even when it restores earlier content.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-                "name": "Every new connection function has the same ETag, and each update gives a new one, even when it restores the earlier content",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "sameWhenNew": {
+              "statement": "Two new functions had the same ETag.",
+              "tests": ["T27"]
+            },
+            "sequence": {
+              "statement": "Each update gave a new ETag, also when it restored the earlier content, and a second function's update took the same ETag as the first's.",
+              "tests": ["T27"]
+            }
           }
         },
         {
           "behaviour": "PublishConnectionFunction keeps the DEVELOPMENT copy's ETag, and gives the LIVE copy the same ETag.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "publish": {
+              "statement": "Publish left the DEVELOPMENT copy's ETag unchanged and gave the LIVE copy the same one.",
+              "tests": ["T4"]
+            }
           }
         },
         {
           "behaviour": "TestConnectionFunction with Stage `LIVE` takes the LIVE copy's ETag, which DescribeConnectionFunction with Stage `LIVE` answers. After an update, the DEVELOPMENT copy's ETag is refused with PreconditionFailed.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "liveETag": {
+              "statement": "Test with Stage LIVE accepted the LIVE copy's ETag and refused the DEVELOPMENT copy's newer one with PreconditionFailed.",
+              "tests": ["T5"]
+            }
           }
         }
       ]
@@ -1435,20 +1324,19 @@
         }
       ],
       "permission": "cloudfront:CreateConnectionFunction; cloudfront:TagResource with Tags",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-            "name": "CreateConnectionFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an Id starting cf_, the ARN built from the Id and an ETag, and DescribeConnectionFunction and GetConnectionFunction find it by its Id, Name or ARN",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-            "name": "CreateConnectionFunction with Tags tags the function, as ListTagsForResource answers",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "CreateConnectionFunction creates a connection function.",
+          "provider": ["S16"]
+        },
+        "observed": {
+          "statement": "A create answered the DEVELOPMENT copy with Status UNPUBLISHED, an Id starting cf_, an ARN, an ETag and a Location.",
+          "tests": ["T1"]
+        },
+        "tags": {
+          "statement": "A create with Tags tagged the function.",
+          "tests": ["T22"]
+        }
       }
     },
     {
@@ -1512,26 +1400,23 @@
           "kind": "not found",
           "message": "The specified connection function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-              "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "DescribeConnectionFunction of a deleted function failed with EntityNotFound 404.",
+            "tests": ["T28"]
+          }
         }
       },
       "permission": "cloudfront:DescribeConnectionFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-            "name": "CreateConnectionFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an Id starting cf_, the ARN built from the Id and an ETag, and DescribeConnectionFunction and GetConnectionFunction find it by its Id, Name or ARN",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "DescribeConnectionFunction reads a function's summary.",
+          "provider": ["S17"]
+        },
+        "observed": {
+          "statement": "Describe found a new function by its Id, Name and ARN.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1570,26 +1455,23 @@
           "kind": "not found",
           "message": "The specified connection function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-              "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "GetConnectionFunction of a deleted function failed with EntityNotFound 404.",
+            "tests": ["T28"]
+          }
         }
       },
       "permission": "cloudfront:GetConnectionFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-            "name": "CreateConnectionFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an Id starting cf_, the ARN built from the Id and an ETag, and DescribeConnectionFunction and GetConnectionFunction find it by its Id, Name or ARN",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "GetConnectionFunction reads a function's code.",
+          "provider": ["S18"]
+        },
+        "observed": {
+          "statement": "Get returned the code and ETag of a new function by its Id, Name and ARN.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1659,44 +1541,37 @@
           "kind": "not found",
           "message": "The specified connection function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-              "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "UpdateConnectionFunction of a deleted function failed with EntityNotFound 404.",
+            "tests": ["T28"]
+          }
         }
       },
       "permission": "cloudfront:UpdateConnectionFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/update.test.ts",
-            "name": "UpdateConnectionFunction changes the Comment and code, answers a new ETag and LastModifiedTime, and keeps the Id, Name, ARN and CreatedTime, by which DescribeConnectionFunction still finds the function",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-            "name": "UpdateConnectionFunction without KeyValueStoreAssociations, or with Quantity 0 and no Items, removes the key value store",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "UpdateConnectionFunction updates the DEVELOPMENT copy.",
+          "provider": ["S19"]
+        },
+        "observed": {
+          "statement": "An update changed the Comment and code and answered a new ETag and LastModifiedTime.",
+          "tests": ["T8"]
+        },
+        "removal": {
+          "statement": "An update without KeyValueStoreAssociations removed the store.",
+          "tests": ["T17"]
+        }
       },
       "notes": [
         {
           "behaviour": "UpdateConnectionFunction changes only the DEVELOPMENT copy. Distributions run the LIVE copy until PublishConnectionFunction.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "developmentOnly": {
+              "statement": "After an update of a published function, the LIVE copy kept the published config, code and ETag until the next publish.",
+              "tests": ["T5"]
+            }
           }
         }
       ]
@@ -1720,57 +1595,47 @@
           "kind": "not found",
           "message": "The specified connection function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-              "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "DeleteConnectionFunction of a deleted function failed with EntityNotFound 404.",
+            "tests": ["T28"]
+          }
         }
       },
       "permission": "cloudfront:DeleteConnectionFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-            "name": "DeleteConnectionFunction of a published function deletes both copies",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "DeleteConnectionFunction deletes a function.",
+          "provider": ["S20"]
+        },
+        "observed": {
+          "statement": "The delete of a published function answered an empty result.",
+          "tests": ["T29"]
+        }
       },
       "notes": [
         {
           "behaviour": "DeleteConnectionFunction deletes both copies of a published function.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "DeleteConnectionFunction of a published function deletes both copies",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "bothCopies": {
+              "statement": "After the delete of a published function, neither the DEVELOPMENT nor the LIVE copy could be read.",
+              "tests": ["T29"]
+            }
           }
         },
         {
           "behaviour": "A function that a distribution's ConnectionFunctionAssociation names can't be deleted. It can be deleted as soon as UpdateDistribution removes the association or the distribution is deleted, without waiting for the distribution to deploy. ListDistributionsByConnectionFunction lists the distributions that name it, by its Id, Name or ARN.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
-                "name": "a published function associated by CreateDistribution is IN_PROGRESS and then DEPLOYED, listed by ID, name and ARN, can't be deleted but can be updated and published, and can be deleted with the distribution",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
-                "name": "UpdateDistribution adds the association of a published function, not of an unpublished one, and removes it",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A delete failed with CannotDeleteEntityWhileInUse while a distribution named the function. It succeeded right after the distribution was deleted. ListDistributionsByConnectionFunction listed the distribution by the function's Id, Name and ARN.",
+              "tests": ["T24"]
+            },
+            "removed": {
+              "statement": "A delete succeeded right after UpdateDistribution removed the association, without waiting for the deployment.",
+              "tests": ["T25"]
+            }
           }
         }
       ]
@@ -1832,39 +1697,33 @@
           "kind": "not found",
           "message": "The specified connection function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-              "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "PublishConnectionFunction of a deleted function failed with EntityNotFound 404.",
+            "tests": ["T28"]
+          }
         }
       },
       "permission": "cloudfront:PublishConnectionFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-            "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "PublishConnectionFunction copies the DEVELOPMENT copy to LIVE.",
+          "provider": ["S21"]
+        },
+        "observed": {
+          "statement": "Publish answered the LIVE copy with Status PUBLISHING.",
+          "tests": ["T4"]
+        }
       },
       "notes": [
         {
           "behaviour": "PublishConnectionFunction answers no ETag. The LIVE copy's ETag is the DEVELOPMENT copy's, which DescribeConnectionFunction answers.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "noETag": {
+              "statement": "The publish answer had no ETag, and the LIVE copy read afterwards had the DEVELOPMENT copy's ETag.",
+              "tests": ["T4"]
+            }
           }
         }
       ]
@@ -1986,36 +1845,31 @@
           "kind": "not found",
           "message": "The specified connection function does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-              "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "deleted": {
+            "statement": "TestConnectionFunction of a deleted function failed with EntityNotFound 404.",
+            "tests": ["T28"]
+          }
         }
       },
       "permission": "cloudfront:TestConnectionFunction",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/test-function.test.ts",
-            "name": "TestConnectionFunction runs the DEVELOPMENT copy on the connection object and answers its output, logs, compute utilization and the copy's summary",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/test-function.test.ts",
-            "name": "TestConnectionFunction answers a function that throws with ConnectionFunctionErrorMessage, and refuses a connection object that isn't JSON with InvalidArgument",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-            "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "TestConnectionFunction runs a function on a connection object.",
+          "provider": ["S22"]
+        },
+        "observed": {
+          "statement": "Test ran the DEVELOPMENT copy and answered its output, logs, compute utilization and summary.",
+          "tests": ["T30"]
+        },
+        "failures": {
+          "statement": "A function that throws was answered with ConnectionFunctionErrorMessage, and a connection object that isn't JSON was refused.",
+          "tests": ["T31"]
+        },
+        "live": {
+          "statement": "Test with Stage LIVE ran the LIVE copy.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -2082,20 +1936,19 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListConnectionFunctions",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/list.test.ts",
-            "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, key value store, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-            "name": "ListConnectionFunctions without Stage lists both copies of a published function, and with Stage only that stage's copy",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "ListConnectionFunctions lists connection functions.",
+          "provider": ["S23"]
+        },
+        "observed": {
+          "statement": "The list paged with MaxItems and NextMarker.",
+          "tests": ["T12"]
+        },
+        "stages": {
+          "statement": "Without Stage it listed both copies of a published function, and with Stage only that copy.",
+          "tests": ["T32"]
+        }
       }
     }
   ],
@@ -2111,34 +1964,30 @@
           "when": "the function is to run on distributions",
           "dependsOn": {
             "calls": ["CreateConnectionFunction"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                  "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-                  "verifiedAt": "2026-12-13"
-                },
-                {
-                  "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-                  "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "published": {
+                "statement": "PublishConnectionFunction succeeded on a function that CreateConnectionFunction had made.",
+                "tests": ["T4"]
+              },
+              "needsExisting": {
+                "statement": "Publish of a deleted function failed with EntityNotFound.",
+                "tests": ["T28"]
+              }
             }
           },
           "poll": {
             "call": "DescribeConnectionFunction",
             "field": "Status",
             "succeedsWhen": ["UNASSOCIATED"],
-            "proof": {
-              "source": "https://github.com/hashicorp/terraform-provider-aws/blob/main/internal/service/cloudfront/connection_function.go",
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                  "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "terraform": {
+                "statement": "The Terraform AWS provider waits after a publish until Status leaves PUBLISHING and is UNASSOCIATED.",
+                "thirdParty": ["S24"]
+              },
+              "observed": {
+                "statement": "The LIVE copy went from PUBLISHING to UNASSOCIATED within a minute.",
+                "tests": ["T4"]
+              }
             }
           }
         }
@@ -2149,34 +1998,30 @@
           "code": "EntityAlreadyExists",
           "kind": "already exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-              "name": "CreateConnectionFunction with the Name of another connection function is refused with EntityAlreadyExists 409, and the Name of a deleted one is accepted at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "duplicate": {
+            "statement": "A repeated create with the same Name failed with EntityAlreadyExists and left the first function as it was.",
+            "tests": ["T2"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Only a published function can run on a distribution: CreateDistribution and UpdateDistribution refuse a ConnectionFunctionAssociation of an unpublished function with InvalidArgument `The parameter ConnectionFunctionAssociation Id is invalid; {Arn} was not found or is not published.`. A new function is unpublished.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/connection-functions.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
-                "name": "CreateDistribution refuses a ConnectionFunctionAssociation of an unpublished function, without ViewerMtlsConfig, with HTTP/3, or by the function's name or ARN",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
-                "name": "UpdateDistribution adds the association of a published function, not of an unpublished one, and removes it",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Only LIVE stage (published) functions can be associated with distributions.",
+              "provider": ["S25"]
+            },
+            "createRefused": {
+              "statement": "CreateDistribution refused an unpublished function with this InvalidArgument error.",
+              "tests": ["T33"]
+            },
+            "updateRefused": {
+              "statement": "UpdateDistribution refused it too.",
+              "tests": ["T25"]
+            }
           }
         }
       ]
@@ -2193,14 +2038,11 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/update.test.ts",
-              "name": "UpdateConnectionFunction changes the Comment and code, answers a new ETag and LastModifiedTime, and keeps the Id, Name, ARN and CreatedTime, by which DescribeConnectionFunction still finds the function",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "The first read after an update showed the change.",
+            "tests": ["T8"]
+          }
         }
       },
       "notes": []
@@ -2216,14 +2058,11 @@
           "when": "the change is to run on distributions",
           "dependsOn": {
             "calls": ["UpdateConnectionFunction"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                  "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
-                  "verifiedAt": "2026-12-13"
-                }
-              ]
+            "claims": {
+              "updateFirst": {
+                "statement": "A publish after an update copied that update to LIVE. Until then, LIVE kept the earlier content.",
+                "tests": ["T5"]
+              }
             }
           }
         }
@@ -2261,37 +2100,32 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/permission.test.ts",
-              "name": "each connection function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "everyCall": {
+            "statement": "All eight connection function calls were refused with AccessDenied without permission.",
+            "tests": ["T34"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/permission.test.ts",
-            "name": "each connection function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Each call with credentials that CloudFront didn't allow was refused with AccessDenied 403.",
+          "tests": ["T34"]
+        }
       },
       "notes": [
         {
           "behaviour": "The API model leaves AccessDenied out of TestConnectionFunction's errors, but the call answers it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/permission.test.ts",
-                "name": "each connection function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "model": {
+              "statement": "The API model doesn't list AccessDenied for TestConnectionFunction.",
+              "provider": ["S26"]
+            },
+            "observed": {
+              "statement": "TestConnectionFunction answered AccessDenied to a caller without permission.",
+              "tests": ["T34"]
+            }
           }
         }
       ]
@@ -2304,24 +2138,18 @@
       "calls": ["CreateConnectionFunction"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-              "name": "CreateConnectionFunction with the Name of another connection function is refused with EntityAlreadyExists 409, and the Name of a deleted one is accepted at once",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "After the refused create, the first function was unchanged.",
+            "tests": ["T2"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction with the Name of another connection function is refused with EntityAlreadyExists 409, and the Name of a deleted one is accepted at once",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "A create with the Name of another function failed with EntityAlreadyExists 409.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -2329,8 +2157,11 @@
       "kind": "quota",
       "status": 400,
       "calls": ["CreateConnectionFunction"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists EntityLimitExceeded for CreateConnectionFunction.",
+          "provider": ["S27"]
+        }
       }
     },
     {
@@ -2341,24 +2172,18 @@
       "calls": ["CreateConnectionFunction", "UpdateConnectionFunction"],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-              "name": "CreateConnectionFunction and UpdateConnectionFunction accept code of 10,240 bytes and refuse 10,241 with EntitySizeLimitExceeded 413",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "After the refusal, the create had made no function and the update had changed nothing.",
+            "tests": ["T18"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction and UpdateConnectionFunction accept code of 10,240 bytes and refuse 10,241 with EntitySizeLimitExceeded 413",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Create and Update with code of 10,241 bytes failed with EntitySizeLimitExceeded 413.",
+          "tests": ["T18"]
+        }
       }
     },
     {
@@ -2376,65 +2201,38 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-              "name": "CreateConnectionFunction and UpdateConnectionFunction accept an empty Comment or one of 128 characters, and refuse 129 with InvalidArgument",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-              "name": "CreateConnectionFunction and UpdateConnectionFunction refuse two key value stores, and one that doesn't exist, with InvalidArgument",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-              "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction refuse the function's Name in Id with InvalidArgument",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "comment": {
+            "statement": "A refused Comment left the function unchanged and created none.",
+            "tests": ["T11"]
+          },
+          "store": {
+            "statement": "A refused store association left the function unchanged and created none.",
+            "tests": ["T15"]
+          },
+          "name": {
+            "statement": "A refused identifier left the function unchanged.",
+            "tests": ["T6"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction accepts a Name of 64 characters of a-z, A-Z, 0-9, - and _, and refuses no Name, a longer one or one with other characters with InvalidArgument 'Name format is invalid'",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction and UpdateConnectionFunction refuse Runtime cloudfront-js-1.0 with InvalidArgument, and a value outside the enum with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction and UpdateConnectionFunction accept an empty Comment or one of 128 characters, and refuse 129 with InvalidArgument",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
-            "name": "CreateConnectionFunction and UpdateConnectionFunction refuse two key value stores, and one that doesn't exist, with InvalidArgument",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-            "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction refuse the function's Name in Id with InvalidArgument",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-            "name": "PublishConnectionFunction refuses code that doesn't compile with InvalidArgument, although CreateConnectionFunction accepted it, and TestConnectionFunction answers the failure in ConnectionFunctionErrorMessage",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/test-function.test.ts",
-            "name": "TestConnectionFunction answers a function that throws with ConnectionFunctionErrorMessage, and refuses a connection object that isn't JSON with InvalidArgument",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists InvalidArgument for every connection function call except GetConnectionFunction.",
+          "provider": ["S27", "S28", "S29", "S30", "S31", "S26", "S32"]
+        },
+        "input": {
+          "statement": "Bad names, runtimes, comments and key value store associations returned it.",
+          "tests": ["T9", "T13", "T11", "T15"]
+        },
+        "identifier": {
+          "statement": "A Name sent as Id returned it.",
+          "tests": ["T6"]
+        },
+        "runtime": {
+          "statement": "Publish of code that doesn't compile, and a Test with a connection object that isn't JSON, returned it.",
+          "tests": ["T19", "T31"]
+        }
       }
     },
     {
@@ -2451,49 +2249,30 @@
       "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-              "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-              "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A request without a required member created no function and changed nothing.",
+            "tests": ["T10"]
+          },
+          "ifMatch": {
+            "statement": "A call without IfMatch left the function unchanged.",
+            "tests": ["T26"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction and UpdateConnectionFunction refuse Runtime cloudfront-js-1.0 with InvalidArgument, and a value outside the enum with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
-            "name": "CreateConnectionFunction refuses a tag key with characters outside the allowed set with MalformedXML",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-            "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/required.test.ts",
-            "name": "CreateConnectionFunction and UpdateConnectionFunction require Quantity and each association's KeyValueStoreARN",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "omitted": {
+          "statement": "Requests without a required member returned MalformedXML.",
+          "tests": ["T10", "T14"]
+        },
+        "enum": {
+          "statement": "A runtime outside the enum and a tag key outside its pattern returned it.",
+          "tests": ["T13", "T20"]
+        },
+        "ifMatch": {
+          "statement": "Update, Delete, Publish and Test without IfMatch returned it.",
+          "tests": ["T26"]
+        }
       }
     },
     {
@@ -2501,8 +2280,11 @@
       "kind": "invalid input",
       "status": 400,
       "calls": ["CreateConnectionFunction"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists InvalidTagging for CreateConnectionFunction.",
+          "provider": ["S27"]
+        }
       }
     },
     {
@@ -2518,19 +2300,15 @@
         "PublishConnectionFunction",
         "TestConnectionFunction"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
-            "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
-            "name": "DescribeConnectionFunction, GetConnectionFunction and TestConnectionFunction of the LIVE stage of a function that was never published are refused with EntityNotFound 404",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Each call on a deleted function returned this error.",
+          "tests": ["T28"]
+        },
+        "live": {
+          "statement": "Reads and tests of the LIVE stage of an unpublished function returned EntityNotFound.",
+          "tests": ["T3"]
+        }
       }
     },
     {
@@ -2546,24 +2324,18 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-              "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "After InvalidIfMatchVersion, the function was unchanged.",
+            "tests": ["T26"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-            "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "An IfMatch that was never the function's ETag returned this error.",
+          "tests": ["T26"]
+        }
       }
     },
     {
@@ -2580,24 +2352,18 @@
       ],
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-              "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "After PreconditionFailed, the function was unchanged.",
+            "tests": ["T26"]
+          }
         }
       },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
-            "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "An earlier ETag returned this error.",
+          "tests": ["T26"]
+        }
       }
     },
     {
@@ -2605,15 +2371,15 @@
       "kind": "refused",
       "status": 409,
       "calls": ["DeleteConnectionFunction"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
-            "name": "a published function associated by CreateDistribution is IN_PROGRESS and then DEPLOYED, listed by ID, name and ARN, can't be deleted but can be updated and published, and can be deleted with the distribution",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists CannotDeleteEntityWhileInUse for DeleteConnectionFunction.",
+          "provider": ["S30"]
+        },
+        "observed": {
+          "statement": "A delete of a function that a distribution named failed with this error.",
+          "tests": ["T24"]
+        }
       },
       "reason": "A distribution's ConnectionFunctionAssociation names the function.",
       "message": "The specified connection function is currently associated with a distribution. You must disassociate the connection function before you can delete it."
@@ -2623,26 +2389,25 @@
       "kind": "unknown",
       "status": 500,
       "calls": ["TestConnectionFunction"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists TestFunctionFailed for TestConnectionFunction.",
+          "provider": ["S26"]
+        }
       },
       "notes": [
         {
           "behaviour": "TestConnectionFunction answers a function that throws, or code that doesn't compile, with ConnectionFunctionErrorMessage in a successful answer, not with TestFunctionFailed.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/connection-function/test-function.test.ts",
-                "name": "TestConnectionFunction answers a function that throws with ConnectionFunctionErrorMessage, and refuses a connection object that isn't JSON with InvalidArgument",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "PublishConnectionFunction refuses code that doesn't compile with InvalidArgument, although CreateConnectionFunction accepted it, and TestConnectionFunction answers the failure in ConnectionFunctionErrorMessage",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "throws": {
+              "statement": "A function that throws was answered with ConnectionFunctionErrorMessage in a successful answer.",
+              "tests": ["T31"]
+            },
+            "compile": {
+              "statement": "Code that doesn't compile was answered the same way.",
+              "tests": ["T19"]
+            }
           }
         }
       ]
@@ -2652,12 +2417,18 @@
       "kind": "refused",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists UnsupportedOperation for all eight connection function calls.",
+            "provider": ["S27", "S28", "S33", "S29", "S30", "S31", "S26", "S32"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists UnsupportedOperation for the connection function calls.",
+          "provider": ["S27", "S28", "S33", "S29", "S30", "S31", "S26", "S32"]
+        }
       }
     },
     {
@@ -2667,25 +2438,19 @@
       "status": 500,
       "calls": ["CreateConnectionFunction"],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/required.test.ts",
-            "name": "CreateConnectionFunction without a tag Key returns InternalFailure 500 and creates no resource",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "CreateConnectionFunction with a tag without Key failed with InternalFailure 500 `UnknownError`.",
+          "tests": ["T21"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/connection-function/required.test.ts",
-              "name": "CreateConnectionFunction without a tag Key returns InternalFailure 500 and creates no resource",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "notApplied": {
+            "statement": "No function with the Name of that create existed afterwards.",
+            "tests": ["T21"]
+          }
         }
       }
     }
@@ -2696,15 +2461,254 @@
       "measure": "connection functions per account",
       "max": "100",
       "adjustable": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/connection-function/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limit for connection functions",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "reported": {
+          "statement": "AWS Service Quotas reported a default of 100 connection functions per account, adjustable.",
+          "tests": ["T35"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/general/latest/gr/cf_region.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Service endpoints, CloudFront"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S2": "DescribeConnectionFunctionRequest, Identifier, required",
+        "S3": "GetConnectionFunctionRequest, Identifier, required",
+        "S4": "UpdateConnectionFunctionRequest, Id, required",
+        "S5": "DeleteConnectionFunctionRequest, Id, required",
+        "S6": "PublishConnectionFunctionRequest, Id, required",
+        "S7": "TestConnectionFunctionRequest, Id, required",
+        "S8": "UpdateConnectionFunctionRequest, members",
+        "S10": "KeyValueStoreAssociations, Quantity, required",
+        "S11": "KeyValueStoreAssociation, KeyValueStoreARN, required",
+        "S13": "FunctionBlob, length",
+        "S14": "Tag, Key, required",
+        "S15": "ConnectionFunctionSummary, Status, required",
+        "S16": "CreateConnectionFunction, HTTP binding and input",
+        "S17": "DescribeConnectionFunction, HTTP binding and input",
+        "S18": "GetConnectionFunction, HTTP binding and input",
+        "S19": "UpdateConnectionFunction, HTTP binding and input",
+        "S20": "DeleteConnectionFunction, HTTP binding and input",
+        "S21": "PublishConnectionFunction, HTTP binding and input",
+        "S22": "TestConnectionFunction, HTTP binding and input",
+        "S23": "ListConnectionFunctions, HTTP binding and input",
+        "S26": "TestConnectionFunction, errors",
+        "S27": "CreateConnectionFunction, errors",
+        "S28": "DescribeConnectionFunction, errors",
+        "S29": "UpdateConnectionFunction, errors",
+        "S30": "DeleteConnectionFunction, errors",
+        "S31": "PublishConnectionFunction, errors",
+        "S32": "ListConnectionFunctions, errors",
+        "S33": "GetConnectionFunction, errors"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/create-connection-functions.html",
+      "basis": "specification",
+      "locations": {
+        "S9": "CloudFront console, Note, and AWS CLI, Note",
+        "S12": "AWS CLI, Note, KeyValueStoreAssociations"
+      }
+    },
+    {
+      "url": "https://github.com/hashicorp/terraform-provider-aws/blob/main/internal/service/cloudfront/connection_function.go",
+      "basis": "implementation",
+      "locations": {
+        "S24": "waitConnectionFunctionPublished, Pending and Target statuses"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/connection-functions.html",
+      "basis": "specification",
+      "locations": {
+        "S25": "Use cases for Connection Functions, Note"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
+      "name": "CreateConnectionFunction answers the DEVELOPMENT copy with Status UNPUBLISHED, an Id starting cf_, the ARN built from the Id and an ETag, and DescribeConnectionFunction and GetConnectionFunction find it by its Id, Name or ARN",
+      "verifiedAt": "2026-12-13"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
+      "name": "CreateConnectionFunction with the Name of another connection function is refused with EntityAlreadyExists 409, and the Name of a deleted one is accepted at once",
+      "verifiedAt": "2026-12-13"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
+      "name": "DescribeConnectionFunction, GetConnectionFunction and TestConnectionFunction of the LIVE stage of a function that was never published are refused with EntityNotFound 404",
+      "verifiedAt": "2026-12-13"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
+      "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
+      "verifiedAt": "2026-12-13"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
+      "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
+      "verifiedAt": "2026-12-13"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
+      "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction refuse the function's Name in Id with InvalidArgument",
+      "verifiedAt": "2026-12-13"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/connection-function/global.test.ts",
+      "name": "DescribeConnectionFunction from eu-west-2 reads the connection function created from us-east-1",
+      "verifiedAt": "2026-12-15"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/connection-function/update.test.ts",
+      "name": "UpdateConnectionFunction changes the Comment and code, answers a new ETag and LastModifiedTime, and keeps the Id, Name, ARN and CreatedTime, by which DescribeConnectionFunction still finds the function",
+      "verifiedAt": "2026-12-13"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
+      "name": "CreateConnectionFunction accepts a Name of 64 characters of a-z, A-Z, 0-9, - and _, and refuses no Name, a longer one or one with other characters with InvalidArgument 'Name format is invalid'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
+      "name": "CreateConnectionFunction and UpdateConnectionFunction without ConnectionFunctionConfig, its Comment or Runtime, or ConnectionFunctionCode are refused with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
+      "name": "CreateConnectionFunction and UpdateConnectionFunction accept an empty Comment or one of 128 characters, and refuse 129 with InvalidArgument",
+      "verifiedAt": "2026-12-13"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/connection-function/list.test.ts",
+      "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, key value store, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
+      "verifiedAt": "2026-12-13"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
+      "name": "CreateConnectionFunction and UpdateConnectionFunction refuse Runtime cloudfront-js-1.0 with InvalidArgument, and a value outside the enum with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/connection-function/required.test.ts",
+      "name": "CreateConnectionFunction and UpdateConnectionFunction require Quantity and each association's KeyValueStoreARN",
+      "verifiedAt": "2026-12-14"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
+      "name": "CreateConnectionFunction and UpdateConnectionFunction refuse two key value stores, and one that doesn't exist, with InvalidArgument",
+      "verifiedAt": "2026-12-13"
+    },
+    "T16": {
+      "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
+      "name": "DeleteKeyValueStore of a store that a connection function is associated with is refused with CannotDeleteEntityWhileInUse 409, and succeeds once the function leaves it out",
+      "verifiedAt": "2026-12-13"
+    },
+    "T17": {
+      "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
+      "name": "UpdateConnectionFunction without KeyValueStoreAssociations, or with Quantity 0 and no Items, removes the key value store",
+      "verifiedAt": "2026-12-13"
+    },
+    "T18": {
+      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
+      "name": "CreateConnectionFunction and UpdateConnectionFunction accept code of 10,240 bytes and refuse 10,241 with EntitySizeLimitExceeded 413",
+      "verifiedAt": "2026-12-13"
+    },
+    "T19": {
+      "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
+      "name": "PublishConnectionFunction refuses code that doesn't compile with InvalidArgument, although CreateConnectionFunction accepted it, and TestConnectionFunction answers the failure in ConnectionFunctionErrorMessage",
+      "verifiedAt": "2026-12-13"
+    },
+    "T20": {
+      "path": "tests/aws/cloudfront/connection-function/validation.test.ts",
+      "name": "CreateConnectionFunction refuses a tag key with characters outside the allowed set with MalformedXML",
+      "verifiedAt": "2026-12-13"
+    },
+    "T21": {
+      "path": "tests/aws/cloudfront/connection-function/required.test.ts",
+      "name": "CreateConnectionFunction without a tag Key returns InternalFailure 500 and creates no resource",
+      "verifiedAt": "2026-12-14"
+    },
+    "T22": {
+      "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
+      "name": "CreateConnectionFunction with Tags tags the function, as ListTagsForResource answers",
+      "verifiedAt": "2026-12-13"
+    },
+    "T23": {
+      "path": "tests/aws/cloudfront/connection-function/tags.test.ts",
+      "name": "TagResource adds or changes and UntagResource removes the tags of a connection function by its ARN, as ListTagsForResource answers, and no answer of the function's own calls has them",
+      "verifiedAt": "2026-12-13"
+    },
+    "T24": {
+      "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+      "name": "a published function associated by CreateDistribution is IN_PROGRESS and then DEPLOYED, listed by ID, name and ARN, can't be deleted but can be updated and published, and can be deleted with the distribution",
+      "verifiedAt": "2026-12-13"
+    },
+    "T25": {
+      "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+      "name": "UpdateDistribution adds the association of a published function, not of an unpublished one, and removes it",
+      "verifiedAt": "2026-12-13"
+    },
+    "T26": {
+      "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
+      "name": "UpdateConnectionFunction, DeleteConnectionFunction, PublishConnectionFunction and TestConnectionFunction with an earlier ETag are refused with PreconditionFailed 412, with an ETag that was never the function's with InvalidIfMatchVersion, and without IfMatch with MalformedXML, and the function is unchanged",
+      "verifiedAt": "2026-12-13"
+    },
+    "T27": {
+      "path": "tests/aws/cloudfront/connection-function/etag.test.ts",
+      "name": "Every new connection function has the same ETag, and each update gives a new one, even when it restores the earlier content",
+      "verifiedAt": "2026-12-13"
+    },
+    "T28": {
+      "path": "tests/aws/cloudfront/connection-function/not-found.test.ts",
+      "name": "Each call of a deleted connection function is refused with EntityNotFound 404",
+      "verifiedAt": "2026-12-13"
+    },
+    "T29": {
+      "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
+      "name": "DeleteConnectionFunction of a published function deletes both copies",
+      "verifiedAt": "2026-12-13"
+    },
+    "T30": {
+      "path": "tests/aws/cloudfront/connection-function/test-function.test.ts",
+      "name": "TestConnectionFunction runs the DEVELOPMENT copy on the connection object and answers its output, logs, compute utilization and the copy's summary",
+      "verifiedAt": "2026-12-13"
+    },
+    "T31": {
+      "path": "tests/aws/cloudfront/connection-function/test-function.test.ts",
+      "name": "TestConnectionFunction answers a function that throws with ConnectionFunctionErrorMessage, and refuses a connection object that isn't JSON with InvalidArgument",
+      "verifiedAt": "2026-12-13"
+    },
+    "T32": {
+      "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
+      "name": "ListConnectionFunctions without Stage lists both copies of a published function, and with Stage only that stage's copy",
+      "verifiedAt": "2026-12-13"
+    },
+    "T33": {
+      "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+      "name": "CreateDistribution refuses a ConnectionFunctionAssociation of an unpublished function, without ViewerMtlsConfig, with HTTP/3, or by the function's name or ARN",
+      "verifiedAt": "2026-12-13"
+    },
+    "T34": {
+      "path": "tests/aws/cloudfront/connection-function/permission.test.ts",
+      "name": "each connection function call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
+      "verifiedAt": "2026-12-13"
+    },
+    "T35": {
+      "path": "tests/aws/cloudfront/connection-function/account-quota.test.ts",
+      "name": "AWS Service Quotas reports the default limit for connection functions",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }

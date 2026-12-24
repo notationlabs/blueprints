@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/anycast-ip-list",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "AnycastIpList",
@@ -13,22 +13,22 @@
       {
         "behaviour": "The ID is unique within the account. CloudFront is global, so the account comes from the credentials and the list has no Region.",
         "status": "assumed",
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "claims": {
+          "uniqueId": {
+            "statement": "The API model identifies an Anycast IP list by its Id alone, with no Region or parent in the request.",
+            "provider": ["S2"]
+          }
         }
       },
       {
         "behaviour": "The list's ARN is `arn:aws:cloudfront::{account}:anycast-ip-list/{Id}`: AccessDenied names it as the resource of GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList, and `arn:aws:cloudfront::{account}:anycast-ip-list/*` as the resource of CreateAnycastIpList and ListAnycastIpLists.",
         "appliesTo": "fields",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
-              "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "arn": {
+            "statement": "AccessDenied named `arn:aws:cloudfront::{account}:anycast-ip-list/{Id}` as the resource of Get, Update and Delete, and `anycast-ip-list/*` as the resource of Create and List.",
+            "tests": ["T1"]
+          }
         }
       }
     ]
@@ -54,20 +54,29 @@
       "requiredBy": [
         {
           "call": "GetAnycastIpList",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "GetAnycastIpList requires Id.",
+              "provider": ["S3"]
+            }
           }
         },
         {
           "call": "UpdateAnycastIpList",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "UpdateAnycastIpList requires Id.",
+              "provider": ["S4"]
+            }
           }
         },
         {
           "call": "DeleteAnycastIpList",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "DeleteAnycastIpList requires Id.",
+              "provider": ["S5"]
+            }
           }
         }
       ],
@@ -85,14 +94,11 @@
             "kind": "invalid input",
             "message": "Id format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-                "name": "GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList of an Id that isn't in the form of a CloudFront ID are InvalidArgument 400 'Id format is invalid'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "badFormat": {
+              "statement": "Get, Update and Delete of an Id that isn't in the form of a CloudFront ID failed with InvalidArgument 400 `Id format is invalid`.",
+              "tests": ["T2"]
+            }
           }
         }
       ]
@@ -124,14 +130,11 @@
             "kind": "invalid input",
             "message": "Name format is invalid"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with a Name that is empty, longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, or without a Name, is InvalidArgument 400 'Name format is invalid' and creates no list",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "CreateAnycastIpList without Name failed with InvalidArgument 400 `Name format is invalid`.",
+              "tests": ["T3"]
+            }
           }
         }
       ],
@@ -144,20 +147,19 @@
             "kind": "invalid input",
             "message": "Name format is invalid"
           },
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with a Name that is empty, longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, or without a Name, is InvalidArgument 400 'Name format is invalid' and creates no list",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/quota.test.ts",
-                "name": "in an account whose quota of Anycast static IP lists is 0, CreateAnycastIpList with valid input is EntityLimitExceeded 400 'To request a limit increase for your Anycast static IP list, contact AWS Support: {url}' and creates no list",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "pattern": {
+              "statement": "A Name matches `^[a-zA-Z0-9-_]{1,64}$`.",
+              "provider": ["S6"]
+            },
+            "refused": {
+              "statement": "An empty Name, one of 65 characters and names with a space, `.` or `/` failed with this error.",
+              "tests": ["T3"]
+            },
+            "longestAccepted": {
+              "statement": "A 64-character Name passed validation: with a list quota of 0, the create got as far as EntityLimitExceeded.",
+              "tests": ["T4"]
+            }
           }
         }
       ],
@@ -174,16 +176,22 @@
           "behaviour": "UpdateAnycastIpList has no Name parameter.",
           "appliesTo": "createOnly",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateAnycastIpList.html"
+          "claims": {
+            "noMember": {
+              "statement": "UpdateAnycastIpList has no Name parameter.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "behaviour": "CloudFormation requires replacement when Name changes.",
           "appliesTo": "createOnly",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-anycastiplist.html"
+          "claims": {
+            "replaces": {
+              "statement": "CloudFormation requires replacement when Name changes.",
+              "provider": ["S7"]
+            }
           }
         }
       ]
@@ -202,14 +210,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ipCount' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList without IpCount is MalformedXML 400 'Value null at 'ipCount' failed to satisfy constraint: Member must not be null'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "CreateAnycastIpList without IpCount failed with this MalformedXML error.",
+              "tests": ["T5"]
+            }
           }
         }
       ],
@@ -222,15 +227,15 @@
             "kind": "invalid input",
             "message": "The parameter Quantity Invalid quantity provided. The quantity of IPs in an AnycastIpList should be either 3 or 21."
           },
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with an IpCount other than 3 or 21, such as 0, 5 or 20, is InvalidArgument 400 'The parameter Quantity Invalid quantity provided. The quantity of IPs in an AnycastIpList should be either 3 or 21.' and creates no list",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "IpCount is a required integer of CreateAnycastIpList.",
+              "provider": ["S8"]
+            },
+            "refused": {
+              "statement": "An IpCount of 0, 5 or 20 failed with this InvalidArgument error.",
+              "tests": ["T6"]
+            }
           }
         }
       ],
@@ -247,16 +252,22 @@
           "behaviour": "UpdateAnycastIpList has no IpCount parameter.",
           "appliesTo": "createOnly",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateAnycastIpList.html"
+          "claims": {
+            "noMember": {
+              "statement": "UpdateAnycastIpList has no IpCount parameter.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "behaviour": "CloudFormation requires replacement when IpCount changes.",
           "appliesTo": "createOnly",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-anycastiplist.html"
+          "claims": {
+            "replaces": {
+              "statement": "CloudFormation requires replacement when IpCount changes.",
+              "provider": ["S9"]
+            }
           }
         }
       ]
@@ -276,14 +287,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{IpAddressType}' at 'ipAddressType' failed to satisfy constraint: Member must satisfy enum value set: [ipv4, ipv6, dualstack]"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with an IpAddressType other than ipv4, ipv6 and dualstack is MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateAnycastIpList with IpAddressType `bogus`, `IPV4` or `dual-stack` failed with MalformedXML 400.",
+              "tests": ["T7"]
+            }
           }
         },
         {
@@ -298,14 +306,11 @@
             "kind": "invalid input",
             "message": "The parameter ipAddressType invalid IPAddressType."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with IpAddressType ipv6 and no IpamCidrConfigs is InvalidArgument 400 'The parameter ipAddressType invalid IPAddressType.', with IpCount 3 and 21",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateAnycastIpList with IpAddressType ipv6 and no IpamCidrConfigs failed with this error, with IpCount 3 and 21.",
+              "tests": ["T8"]
+            }
           }
         }
       ],
@@ -346,14 +351,11 @@
             "kind": "invalid input",
             "message": "The parameter IpamCidrConfigs Invalid CIDR(s): {cidr}."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with an IpamCidrConfigs entry whose IpamPoolArn names another account's pool is InvalidArgument 400 'The parameter IpamCidrConfigs Invalid CIDR(s): {cidr}.'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A pool ARN of another account failed with this InvalidArgument error.",
+              "tests": ["T9"]
+            }
           }
         }
       ],
@@ -374,14 +376,20 @@
           "requiredBy": [
             {
               "call": "CreateAnycastIpList",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+              "claims": {
+                "required": {
+                  "statement": "Each IpamCidrConfigs entry of CreateAnycastIpList requires Cidr.",
+                  "provider": ["S10"]
+                }
               }
             },
             {
               "call": "UpdateAnycastIpList",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+              "claims": {
+                "required": {
+                  "statement": "Each IpamCidrConfigs entry of UpdateAnycastIpList requires Cidr.",
+                  "provider": ["S10"]
+                }
               }
             }
           ],
@@ -407,14 +415,20 @@
           "requiredBy": [
             {
               "call": "CreateAnycastIpList",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+              "claims": {
+                "required": {
+                  "statement": "Each IpamCidrConfigs entry of CreateAnycastIpList requires IpamPoolArn.",
+                  "provider": ["S11"]
+                }
               }
             },
             {
               "call": "UpdateAnycastIpList",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+              "claims": {
+                "required": {
+                  "statement": "Each IpamCidrConfigs entry of UpdateAnycastIpList requires IpamPoolArn.",
+                  "provider": ["S11"]
+                }
               }
             }
           ],
@@ -492,14 +506,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value '{key}' at 'tags.items.{n}.member.key' failed to satisfy constraint: Member must satisfy regular expression pattern: ([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with a tag key outside the tag pattern is MalformedXML 400, not InvalidTagging",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A tag key `a<b` failed with this MalformedXML error, not InvalidTagging.",
+              "tests": ["T10"]
+            }
           }
         }
       ],
@@ -535,8 +546,11 @@
               "requiredBy": [
                 {
                   "call": "CreateAnycastIpList",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+                  "claims": {
+                    "required": {
+                      "statement": "CreateAnycastIpList requires Key.",
+                      "provider": ["S12"]
+                    }
                   }
                 }
               ]
@@ -665,14 +679,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-                "name": "UpdateAnycastIpList and DeleteAnycastIpList without IfMatch are MalformedXML 400 'Value null at 'ifMatch' failed to satisfy constraint: Member must not be null'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "UpdateAnycastIpList without IfMatch failed with this error.",
+              "tests": ["T11"]
+            }
           }
         },
         {
@@ -682,14 +693,11 @@
             "kind": "invalid input",
             "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-                "name": "UpdateAnycastIpList and DeleteAnycastIpList without IfMatch are MalformedXML 400 'Value null at 'ifMatch' failed to satisfy constraint: Member must not be null'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missing": {
+              "statement": "DeleteAnycastIpList without IfMatch failed with this error.",
+              "tests": ["T11"]
+            }
           }
         }
       ],
@@ -702,14 +710,11 @@
             "kind": "invalid input",
             "message": "The If-Match version is missing or not valid for the resource."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-                "name": "UpdateAnycastIpList and DeleteAnycastIpList with an IfMatch that isn't in the form of an ETag, such as E123 or an empty string, are InvalidIfMatchVersion 400 'The If-Match version is missing or not valid for the resource.', even for an ID that no list has",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Update and Delete with an IfMatch of `E123` or an empty string failed with InvalidIfMatchVersion 400, even for an ID that no list has.",
+              "tests": ["T12"]
+            }
           }
         }
       ],
@@ -719,8 +724,11 @@
           "code": "PreconditionFailed",
           "kind": "refused"
         },
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists PreconditionFailed for UpdateAnycastIpList and DeleteAnycastIpList.",
+            "provider": ["S13", "S14"]
+          }
         }
       },
       "notes": []
@@ -805,15 +813,15 @@
         }
       ],
       "permission": "cloudfront:CreateAnycastIpList, cloudfront:TagResource when sending tags",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
-            "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "actions": {
+          "statement": "The IAM reference lists cloudfront:CreateAnycastIpList and cloudfront:TagResource for CreateAnycastIpList.",
+          "provider": ["S15"]
+        },
+        "denied": {
+          "statement": "A caller whose policies don't allow cloudfront:CreateAnycastIpList got AccessDenied 403.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -884,25 +892,22 @@
           "kind": "not found",
           "message": "The specified Anycast IP list does not exist"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-              "name": "GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList of an ID that no list has are EntityNotFound 404 'The specified Anycast IP list does not exist'",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetAnycastIpList of a well-formed ID that no list has failed with EntityNotFound 404.",
+            "tests": ["T13"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
-            "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "GetAnycastIpList reads one Anycast IP list by Id.",
+          "provider": ["S16"]
+        },
+        "denied": {
+          "statement": "A caller whose policies don't allow cloudfront:GetAnycastIpList got AccessDenied 403.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -985,25 +990,22 @@
           "kind": "not found",
           "message": "The specified Anycast IP list does not exist"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-              "name": "GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList of an ID that no list has are EntityNotFound 404 'The specified Anycast IP list does not exist'",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "UpdateAnycastIpList of a well-formed ID that no list has failed with EntityNotFound 404.",
+            "tests": ["T13"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
-            "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "UpdateAnycastIpList updates an Anycast IP list.",
+          "provider": ["S17"]
+        },
+        "denied": {
+          "statement": "A caller whose policies don't allow cloudfront:UpdateAnycastIpList got AccessDenied 403.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1026,25 +1028,22 @@
           "kind": "not found",
           "message": "The specified Anycast IP list does not exist"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-              "name": "GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList of an ID that no list has are EntityNotFound 404 'The specified Anycast IP list does not exist'",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "DeleteAnycastIpList of a well-formed ID that no list has failed with EntityNotFound 404.",
+            "tests": ["T13"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
-            "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "DeleteAnycastIpList deletes an Anycast IP list.",
+          "provider": ["S18"]
+        },
+        "denied": {
+          "statement": "A caller whose policies don't allow cloudfront:DeleteAnycastIpList got AccessDenied 403.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1139,20 +1138,19 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListAnycastIpLists",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/list.test.ts",
-            "name": "ListAnycastIpLists answers AnycastIpLists with MaxItems, IsTruncated, Quantity and Items, and with Marker only when the request sent one",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
-            "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "operation": {
+          "statement": "ListAnycastIpLists lists the account's Anycast IP lists.",
+          "provider": ["S19"]
+        },
+        "denied": {
+          "statement": "A caller whose policies don't allow cloudfront:ListAnycastIpLists got AccessDenied 403.",
+          "tests": ["T1"]
+        },
+        "shape": {
+          "statement": "The response had AnycastIpLists with MaxItems, IsTruncated, Quantity and Items. MaxItems was 100 by default, and Marker was returned only when the request sent one.",
+          "tests": ["T14"]
+        }
       }
     }
   ],
@@ -1167,8 +1165,11 @@
             "field": "Status",
             "succeedsWhen": ["Deployed"],
             "failsWhen": ["Failed"],
-            "proof": {
-              "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_AnycastIpList.html"
+            "claims": {
+              "values": {
+                "statement": "Status is Deployed, Deploying or Failed.",
+                "provider": ["S20"]
+              }
             }
           }
         }
@@ -1177,8 +1178,11 @@
         {
           "behaviour": "CreateAnycastIpList returns HTTP 202 on success. The response includes the list's deployment status.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CreateAnycastIpList.html"
+          "claims": {
+            "accepted": {
+              "statement": "CreateAnycastIpList returns HTTP 202 on success, with the list and its deployment status.",
+              "provider": ["S21"]
+            }
           }
         },
         {
@@ -1252,26 +1256,23 @@
       "kind": "permission",
       "status": 403,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
-              "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "model": {
+            "statement": "The API model lists AccessDenied for all five Anycast IP list calls.",
+            "provider": ["S22", "S23", "S13", "S14", "S24"]
+          },
+          "observed": {
+            "statement": "All five calls were refused for a caller without permission.",
+            "tests": ["T1"]
+          }
         }
       },
       "message": "User: {principal} is not authorized to perform: cloudfront:{action} on resource: {resource} because no identity-based policy allows the cloudfront:{action} action",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
-            "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "observed": {
+          "statement": "Each of the five calls failed with this AccessDenied error for a caller whose policies don't allow it.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -1279,29 +1280,30 @@
       "kind": "invalid input",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists InvalidArgument for all five Anycast IP list calls.",
+            "provider": ["S22", "S23", "S13", "S14", "S24"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-            "name": "CreateAnycastIpList with an IpCount other than 3 or 21, such as 0, 5 or 20, is InvalidArgument 400 'The parameter Quantity Invalid quantity provided. The quantity of IPs in an AnycastIpList should be either 3 or 21.' and creates no list",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-            "name": "CreateAnycastIpList with a Name that is empty, longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, or without a Name, is InvalidArgument 400 'Name format is invalid' and creates no list",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-            "name": "GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList of an Id that isn't in the form of a CloudFront ID are InvalidArgument 400 'Id format is invalid'",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists InvalidArgument for the Anycast IP list calls.",
+          "provider": ["S22", "S23", "S13", "S14", "S24"]
+        },
+        "count": {
+          "statement": "An IpCount other than 3 or 21 returned it.",
+          "tests": ["T6"]
+        },
+        "name": {
+          "statement": "An invalid Name returned it.",
+          "tests": ["T3"]
+        },
+        "id": {
+          "statement": "A badly formed Id returned it.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -1315,57 +1317,37 @@
         "DeleteAnycastIpList"
       ],
       "message": "1 validation error detected: {details}",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-            "name": "CreateAnycastIpList without IpCount is MalformedXML 400 'Value null at 'ipCount' failed to satisfy constraint: Member must not be null'",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-            "name": "CreateAnycastIpList with an IpAddressType other than ipv4, ipv6 and dualstack is MalformedXML 400",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-            "name": "CreateAnycastIpList with a tag key outside the tag pattern is MalformedXML 400, not InvalidTagging",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-            "name": "UpdateAnycastIpList and DeleteAnycastIpList without IfMatch are MalformedXML 400 'Value null at 'ifMatch' failed to satisfy constraint: Member must not be null'",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "missingCount": {
+          "statement": "A create without IpCount returned MalformedXML 400.",
+          "tests": ["T5"]
+        },
+        "type": {
+          "statement": "An unknown IpAddressType returned it.",
+          "tests": ["T7"]
+        },
+        "tag": {
+          "statement": "A tag key outside the pattern returned it.",
+          "tests": ["T10"]
+        },
+        "ifMatch": {
+          "statement": "Update and Delete without IfMatch returned it.",
+          "tests": ["T11"]
+        }
       },
       "notes": [
         {
           "behaviour": "CloudFront answers a request that breaks a constraint of the API model, such as a missing required member, an enum value outside its set or a tag key outside its pattern, with MalformedXML, although the API model doesn't list it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList without IpCount is MalformedXML 400 'Value null at 'ipCount' failed to satisfy constraint: Member must not be null'",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with an IpAddressType other than ipv4, ipv6 and dualstack is MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with a tag key outside the tag pattern is MalformedXML 400, not InvalidTagging",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-                "name": "UpdateAnycastIpList and DeleteAnycastIpList without IfMatch are MalformedXML 400 'Value null at 'ifMatch' failed to satisfy constraint: Member must not be null'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "missingMember": {
+              "statement": "A request without the required IpCount or IfMatch was answered with MalformedXML.",
+              "tests": ["T5", "T11"]
+            },
+            "outsidePattern": {
+              "statement": "An enum value outside its set and a tag key outside its pattern were answered with MalformedXML.",
+              "tests": ["T7", "T10"]
+            }
           }
         }
       ]
@@ -1376,60 +1358,46 @@
       "status": 400,
       "calls": ["CreateAnycastIpList"],
       "message": "To request a limit increase for your Anycast static IP list, contact AWS Support: {url}",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/quota.test.ts",
-            "name": "in an account whose quota of Anycast static IP lists is 0, CreateAnycastIpList with valid input is EntityLimitExceeded 400 'To request a limit increase for your Anycast static IP list, contact AWS Support: {url}' and creates no list",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists EntityLimitExceeded for CreateAnycastIpList.",
+          "provider": ["S22"]
+        },
+        "observed": {
+          "statement": "With a quota of 0, a create with valid input failed with EntityLimitExceeded 400.",
+          "tests": ["T4"]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/anycast-ip-list/quota.test.ts",
-              "name": "in an account whose quota of Anycast static IP lists is 0, CreateAnycastIpList with valid input is EntityLimitExceeded 400 'To request a limit increase for your Anycast static IP list, contact AWS Support: {url}' and creates no list",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "A create refused with EntityLimitExceeded left no list behind.",
+            "tests": ["T4"]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "CreateAnycastIpList checks its input before the quota: in an account at its quota, a request with an invalid IpCount, Name, IpAddressType or IpamCidrConfigs gets InvalidArgument or MalformedXML, not EntityLimitExceeded.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with an IpCount other than 3 or 21, such as 0, 5 or 20, is InvalidArgument 400 'The parameter Quantity Invalid quantity provided. The quantity of IPs in an AnycastIpList should be either 3 or 21.' and creates no list",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with a Name that is empty, longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, or without a Name, is InvalidArgument 400 'Name format is invalid' and creates no list",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with an IpAddressType other than ipv4, ipv6 and dualstack is MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with IpAddressType ipv6 and no IpamCidrConfigs is InvalidArgument 400 'The parameter ipAddressType invalid IPAddressType.', with IpCount 3 and 21",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
-                "name": "CreateAnycastIpList with an IpamCidrConfigs entry whose IpamPoolArn names another account's pool is InvalidArgument 400 'The parameter IpamCidrConfigs Invalid CIDR(s): {cidr}.'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
+          "claims": {
+            "count": {
+              "statement": "An IpCount other than 3 or 21 got InvalidArgument.",
+              "tests": ["T6"]
+            },
+            "name": {
+              "statement": "An invalid Name got InvalidArgument.",
+              "tests": ["T3"]
+            },
+            "type": {
+              "statement": "An unknown IpAddressType got MalformedXML, and ipv6 without IpamCidrConfigs got InvalidArgument.",
+              "tests": ["T7", "T8"]
+            },
+            "cidr": {
+              "statement": "A pool of another account got InvalidArgument.",
+              "tests": ["T9"]
+            }
           }
         }
       ]
@@ -1454,8 +1422,11 @@
       "kind": "already exists",
       "status": 409,
       "calls": ["CreateAnycastIpList"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists EntityAlreadyExists for CreateAnycastIpList.",
+          "provider": ["S22"]
+        }
       }
     },
     {
@@ -1463,8 +1434,11 @@
       "kind": "invalid input",
       "status": 400,
       "calls": ["CreateAnycastIpList"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists InvalidTagging for CreateAnycastIpList.",
+          "provider": ["S22"]
+        }
       }
     },
     {
@@ -1472,12 +1446,18 @@
       "kind": "refused",
       "status": 400,
       "everyCall": {
-        "proof": {
-          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "claims": {
+          "model": {
+            "statement": "The API model lists UnsupportedOperation for all five Anycast IP list calls.",
+            "provider": ["S22", "S23", "S13", "S14", "S24"]
+          }
         }
       },
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists UnsupportedOperation for the Anycast IP list calls.",
+          "provider": ["S22", "S23", "S13", "S14", "S24"]
+        }
       }
     },
     {
@@ -1490,15 +1470,15 @@
         "DeleteAnycastIpList",
         "ListAnycastIpLists"
       ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-            "name": "GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList of an ID that no list has are EntityNotFound 404 'The specified Anycast IP list does not exist'",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists EntityNotFound for Get, Update, Delete and List.",
+          "provider": ["S23", "S13", "S14", "S24"]
+        },
+        "observed": {
+          "statement": "Get, Update and Delete of an ID that no list has returned EntityNotFound 404.",
+          "tests": ["T13"]
+        }
       }
     },
     {
@@ -1507,15 +1487,15 @@
       "status": 400,
       "calls": ["UpdateAnycastIpList", "DeleteAnycastIpList"],
       "message": "The If-Match version is missing or not valid for the resource.",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
-            "name": "UpdateAnycastIpList and DeleteAnycastIpList with an IfMatch that isn't in the form of an ETag, such as E123 or an empty string, are InvalidIfMatchVersion 400 'The If-Match version is missing or not valid for the resource.', even for an ID that no list has",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists InvalidIfMatchVersion for Update and Delete.",
+          "provider": ["S13", "S14"]
+        },
+        "observed": {
+          "statement": "A badly formed IfMatch returned it with status 400.",
+          "tests": ["T12"]
+        }
       }
     },
     {
@@ -1523,8 +1503,11 @@
       "kind": "refused",
       "status": 412,
       "calls": ["UpdateAnycastIpList", "DeleteAnycastIpList"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists PreconditionFailed for Update and Delete.",
+          "provider": ["S13", "S14"]
+        }
       }
     },
     {
@@ -1532,8 +1515,11 @@
       "kind": "refused",
       "status": 409,
       "calls": ["DeleteAnycastIpList"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists CannotDeleteEntityWhileInUse for DeleteAnycastIpList.",
+          "provider": ["S14"]
+        }
       }
     },
     {
@@ -1541,8 +1527,11 @@
       "kind": "refused",
       "status": 400,
       "calls": ["DeleteAnycastIpList"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists IllegalDelete for DeleteAnycastIpList.",
+          "provider": ["S14"]
+        }
       }
     }
   ],
@@ -1557,19 +1546,15 @@
         "message": "To request a limit increase for your Anycast static IP list, contact AWS Support: {url}"
       },
       "adjustable": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for Anycast static IP lists",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/quota.test.ts",
-            "name": "in an account whose quota of Anycast static IP lists is 0, CreateAnycastIpList with valid input is EntityLimitExceeded 400 'To request a limit increase for your Anycast static IP list, contact AWS Support: {url}' and creates no list",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+      "claims": {
+        "default": {
+          "statement": "AWS Service Quotas reported a default of 0 Anycast static IP lists per account, adjustable.",
+          "tests": ["T15"]
+        },
+        "refused": {
+          "statement": "In an account whose applied quota was 0, a create failed with EntityLimitExceeded.",
+          "tests": ["T4"]
+        }
       }
     },
     {
@@ -1577,8 +1562,11 @@
       "measure": "distributions associated with one list",
       "max": "100",
       "adjustable": true,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+      "claims": {
+        "documented": {
+          "statement": "The default quota is 100 distributions per Anycast static IP list.",
+          "provider": ["S25"]
+        }
       }
     },
     {
@@ -1586,15 +1574,158 @@
       "measure": "connection groups associated with one list",
       "max": "5",
       "adjustable": false,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/anycast-ip-list/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limits for Anycast static IP lists",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "reported": {
+          "statement": "AWS Service Quotas reported a default of 5 connection groups per Anycast static IP list, not adjustable.",
+          "tests": ["T15"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateAnycastIpList.html",
+      "basis": "specification",
+      "locations": {
+        "S1": "Request Body"
+      }
+    },
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S2": "GetAnycastIpListRequest, members",
+        "S3": "GetAnycastIpListRequest, Id, required",
+        "S4": "UpdateAnycastIpListRequest, Id, required",
+        "S5": "DeleteAnycastIpListRequest, Id, required",
+        "S6": "AnycastIpListName, pattern and length",
+        "S8": "CreateAnycastIpListRequest, IpCount",
+        "S10": "IpamCidrConfig, Cidr, required",
+        "S11": "IpamCidrConfig, IpamPoolArn, required",
+        "S12": "Tag, Key, required",
+        "S13": "UpdateAnycastIpList, errors",
+        "S14": "DeleteAnycastIpList, errors",
+        "S16": "GetAnycastIpList, HTTP binding and input",
+        "S17": "UpdateAnycastIpList, HTTP binding and input",
+        "S18": "DeleteAnycastIpList, HTTP binding and input",
+        "S19": "ListAnycastIpLists, HTTP binding and input",
+        "S22": "CreateAnycastIpList, errors",
+        "S23": "GetAnycastIpList, errors",
+        "S24": "ListAnycastIpLists, errors"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-anycastiplist.html",
+      "basis": "specification",
+      "locations": {
+        "S7": "Properties, Name, Update requires",
+        "S9": "Properties, IpCount, Update requires"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
+      "basis": "specification",
+      "locations": {
+        "S15": "API operations defined by Amazon CloudFront, CreateAnycastIpList"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_AnycastIpList.html",
+      "basis": "specification",
+      "locations": {
+        "S20": "Contents, Status"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CreateAnycastIpList.html",
+      "basis": "specification",
+      "locations": {
+        "S21": "Response Syntax and Response Elements"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+      "basis": "specification",
+      "locations": {
+        "S25": "Quotas, maximum number of distributions that can be associated with a single Anycast static IP list"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/permission.test.ts",
+      "name": "a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*",
+      "verifiedAt": "2026-12-13"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
+      "name": "GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList of an Id that isn't in the form of a CloudFront ID are InvalidArgument 400 'Id format is invalid'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
+      "name": "CreateAnycastIpList with a Name that is empty, longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, or without a Name, is InvalidArgument 400 'Name format is invalid' and creates no list",
+      "verifiedAt": "2026-12-13"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/quota.test.ts",
+      "name": "in an account whose quota of Anycast static IP lists is 0, CreateAnycastIpList with valid input is EntityLimitExceeded 400 'To request a limit increase for your Anycast static IP list, contact AWS Support: {url}' and creates no list",
+      "verifiedAt": "2026-12-13"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
+      "name": "CreateAnycastIpList without IpCount is MalformedXML 400 'Value null at 'ipCount' failed to satisfy constraint: Member must not be null'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
+      "name": "CreateAnycastIpList with an IpCount other than 3 or 21, such as 0, 5 or 20, is InvalidArgument 400 'The parameter Quantity Invalid quantity provided. The quantity of IPs in an AnycastIpList should be either 3 or 21.' and creates no list",
+      "verifiedAt": "2026-12-13"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
+      "name": "CreateAnycastIpList with an IpAddressType other than ipv4, ipv6 and dualstack is MalformedXML 400",
+      "verifiedAt": "2026-12-13"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
+      "name": "CreateAnycastIpList with IpAddressType ipv6 and no IpamCidrConfigs is InvalidArgument 400 'The parameter ipAddressType invalid IPAddressType.', with IpCount 3 and 21",
+      "verifiedAt": "2026-12-13"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
+      "name": "CreateAnycastIpList with an IpamCidrConfigs entry whose IpamPoolArn names another account's pool is InvalidArgument 400 'The parameter IpamCidrConfigs Invalid CIDR(s): {cidr}.'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/create-refusals.test.ts",
+      "name": "CreateAnycastIpList with a tag key outside the tag pattern is MalformedXML 400, not InvalidTagging",
+      "verifiedAt": "2026-12-13"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
+      "name": "UpdateAnycastIpList and DeleteAnycastIpList without IfMatch are MalformedXML 400 'Value null at 'ifMatch' failed to satisfy constraint: Member must not be null'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
+      "name": "UpdateAnycastIpList and DeleteAnycastIpList with an IfMatch that isn't in the form of an ETag, such as E123 or an empty string, are InvalidIfMatchVersion 400 'The If-Match version is missing or not valid for the resource.', even for an ID that no list has",
+      "verifiedAt": "2026-12-13"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/not-found.test.ts",
+      "name": "GetAnycastIpList, UpdateAnycastIpList and DeleteAnycastIpList of an ID that no list has are EntityNotFound 404 'The specified Anycast IP list does not exist'",
+      "verifiedAt": "2026-12-13"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/list.test.ts",
+      "name": "ListAnycastIpLists answers AnycastIpLists with MaxItems, IsTruncated, Quantity and Items, and with Marker only when the request sent one",
+      "verifiedAt": "2026-12-13"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/anycast-ip-list/account-quota.test.ts",
+      "name": "AWS Service Quotas reports the default limits for Anycast static IP lists",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/invalidation",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "Invalidation",
@@ -33,52 +33,50 @@
             "code": "NoSuchDistribution",
             "kind": "not found"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "each call answers NoSuchDistribution 404 'DistributionId format is invalid' for a malformed distribution ID",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
-                "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "CreateInvalidation for a distribution that doesn't exist failed with NoSuchDistribution 404. A malformed ID and the ID of a deleted distribution were both tried.",
+              "tests": ["T1", "T2"]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "Once the distribution is deleted, its invalidations can't be read or listed: CreateInvalidation, GetInvalidation and ListInvalidations answer `NoSuchDistribution` 404 `The specified distribution does not exist.`",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
-                "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "gone": {
+              "statement": "After DeleteDistribution, CreateInvalidation, GetInvalidation and ListInvalidations answered NoSuchDistribution 404 `The specified distribution does not exist.`",
+              "tests": ["T2"]
+            }
           }
         }
       },
       "requiredBy": [
         {
           "call": "CreateInvalidation",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "CreateInvalidation requires DistributionId.",
+              "provider": ["S1"]
+            }
           }
         },
         {
           "call": "GetInvalidation",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "GetInvalidation requires DistributionId.",
+              "provider": ["S2"]
+            }
           }
         },
         {
           "call": "ListInvalidations",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "ListInvalidations requires DistributionId.",
+              "provider": ["S3"]
+            }
           }
         }
       ],
@@ -87,27 +85,21 @@
         {
           "behaviour": "A distribution takes invalidations whether it is enabled or disabled, and while it is InProgress or Deployed.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
-                "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "anyState": {
+              "statement": "Invalidations were accepted and Completed on an enabled and on a disabled distribution, both while it was InProgress and once it was Deployed.",
+              "tests": ["T2"]
+            }
           }
         },
         {
           "behaviour": "A multi-tenant distribution (`ConnectionMode` `tenant-only`) takes no invalidations of its own: CreateInvalidation answers `NoSuchDistribution` 404 `The specified distribution does not exist.`, and ListInvalidations `InvalidArgument` 400 `You can't use the ListInvalidations operation for a multi-tenant distribution.` Its tenants are invalidated with the calls of aws/cloudfront/distribution-tenant-invalidation.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
-                "name": "a tenant's invalidation is the tenant's alone: GetInvalidation of the multi-tenant distribution answers NoSuchInvalidation 404 for it, another tenant answers EntityNotFound 404, and the distribution itself takes no invalidation (CreateInvalidation answers NoSuchDistribution 404) and no ListInvalidations (InvalidArgument 400)",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "multiTenant": {
+              "statement": "On a multi-tenant distribution, CreateInvalidation answered NoSuchDistribution 404 `The specified distribution does not exist.` and ListInvalidations answered InvalidArgument 400 `You can't use the ListInvalidations operation for a multi-tenant distribution.`",
+              "tests": ["T3"]
+            }
           }
         }
       ]
@@ -120,8 +112,11 @@
       "requiredBy": [
         {
           "call": "GetInvalidation",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "GetInvalidation requires Id.",
+              "provider": ["S2"]
+            }
           }
         }
       ],
@@ -134,14 +129,11 @@
         {
           "behaviour": "CloudFront returned IDs starting with I followed by uppercase letters and digits.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "CreateInvalidation answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch with its paths, and a Location; GetInvalidation answers the same until the Status is Completed, within a minute on a disabled distribution",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "format": {
+              "statement": "The Id that CreateInvalidation returned matched `^I[A-Z0-9]+$`.",
+              "tests": ["T4"]
+            }
           }
         }
       ]
@@ -160,19 +152,15 @@
         {
           "behaviour": "A new invalidation is `InProgress` and becomes `Completed` in about 20 seconds. No other value was seen.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "CreateInvalidation answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch with its paths, and a Location; GetInvalidation answers the same until the Status is Completed, within a minute on a disabled distribution",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
-                "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "transition": {
+              "statement": "A new invalidation was InProgress and became Completed within a minute on a disabled distribution.",
+              "tests": ["T4"]
+            },
+            "allStates": {
+              "statement": "Invalidations on enabled and disabled distributions Completed. No Status other than InProgress and Completed was seen.",
+              "tests": ["T2"]
+            }
           }
         }
       ]
@@ -202,8 +190,11 @@
           "requiredBy": [
             {
               "call": "CreateInvalidation",
-              "proof": {
-                "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+              "claims": {
+                "required": {
+                  "statement": "CreateInvalidation requires Paths.Quantity.",
+                  "provider": ["S4"]
+                }
               }
             }
           ],
@@ -220,14 +211,11 @@
                 "kind": "invalid input",
                 "message": "The specified quantity of Paths ({Quantity}) does not match the actual quantity supplied ({count})."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "CreateInvalidation refuses a Quantity that doesn't match the Items with InconsistentQuantities 400",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "mismatch": {
+                  "statement": "CreateInvalidation with a Quantity of 1 or 3 for two paths failed with InconsistentQuantities 400.",
+                  "tests": ["T5"]
+                }
               }
             }
           ]
@@ -243,91 +231,86 @@
             {
               "behaviour": "Reads give the paths neither in the order sent nor sorted, so compare them as a set.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "the paths of an invalidation come back neither in the order sent nor sorted",
-                    "verifiedAt": "2026-12-14"
-                  },
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "CreateInvalidation answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch with its paths, and a Location; GetInvalidation answers the same until the Status is Completed, within a minute on a disabled distribution",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "order": {
+                  "statement": "A create returned four paths in an order that was neither the order sent nor sorted.",
+                  "tests": ["T6"]
+                },
+                "compareAsSet": {
+                  "statement": "The returned paths contained the paths sent, in any order.",
+                  "tests": ["T4"]
+                }
               }
             },
             {
               "behaviour": "Duplicate paths are kept once: two equal paths are answered as one, with `Quantity` 1.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "CreateInvalidation removes a duplicate path and answers Quantity 1 for two equal paths",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "deduplicated": {
+                  "statement": "Two equal paths were stored as one, and the create and the read answered `Quantity` 1.",
+                  "tests": ["T7"]
+                }
               }
             },
             {
               "behaviour": "A `*` anywhere in a path is accepted, as are `%7E`, query strings, `..`, `//` and mixed case. Each path is answered as sent. The docs say a `*` acts as a wildcard only as the last character.",
               "status": "verified",
-              "proof": {
-                "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/invalidation-specifying-objects.html",
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "CreateInvalidation accepts a * anywhere in a path, and a path with a percent-encoded character, a query string, `..`, `//`, or a mix of cases, and answers each path as sent",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "documentedWildcard": {
+                  "statement": "A `*` acts as a wildcard only as the last character of a path. Anywhere else it is matched literally.",
+                  "provider": ["S13"]
+                },
+                "accepted": {
+                  "statement": "A `*` anywhere in a path was accepted, as were `%7E`, a query string, `..`, `//` and mixed case. Each path was answered as sent.",
+                  "tests": ["T8"]
+                }
               }
             },
             {
               "behaviour": "The docs say the longest path is 4,000 characters. A path of 3,999 characters is accepted, and one of 4,000 is refused.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "CreateInvalidation accepts a path of 3,999 characters",
-                    "verifiedAt": "2026-12-14"
-                  },
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "CreateInvalidation refuses with InvalidArgument 400 a path without a leading /, an empty path, a path of 4,000 characters, a character that must be percent-encoded, a ~, a #, and a malformed percent-encoding",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
-              }
+              "claims": {
+                "documentedMax": {
+                  "statement": "The longest invalidation path is 4,000 characters.",
+                  "provider": ["S14"]
+                },
+                "longestAccepted": {
+                  "statement": "A path of 3,999 characters was accepted.",
+                  "tests": ["T9"]
+                },
+                "refused": {
+                  "statement": "A path of 4,000 characters was refused.",
+                  "tests": ["T10"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["documentedMax", "refused"],
+                  "reason": "The guide allows a path of 4,000 characters, but a path of that length was refused."
+                }
+              ]
             }
           ],
           "createOnly": true,
           "constraints": "Each path starts with `/` and has at most 3,999 characters. Characters outside RFC 1738's safe set, and non-ASCII characters, are percent-encoded. A `*` at the end is a wildcard.",
           "rejectedInputs": [
             {
-              "valueOrPattern": "a path without a leading `/`, an empty path, a path of 4,000 characters or more, an unencoded character that must be percent-encoded (such as a space, `\u00fc`, `<`, `'`, `\"`, `|`, `{`, `\\`, `^`, `` ` `` or `[`), `~`, `#`, or a malformed percent-encoding such as `%` or `%zz`",
+              "valueOrPattern": "a path without a leading `/`, an empty path, a path of 4,000 characters or more, an unencoded character that must be percent-encoded (such as a space, `ü`, `<`, `'`, `\"`, `|`, `{`, `\\`, `^`, `` ` `` or `[`), `~`, `#`, or a malformed percent-encoding such as `%` or `%zz`",
               "calls": ["CreateInvalidation"],
               "error": {
                 "code": "InvalidArgument",
                 "kind": "invalid input",
                 "message": "Your request contains one or more invalid invalidation paths."
               },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "CreateInvalidation refuses with InvalidArgument 400 a path without a leading /, an empty path, a path of 4,000 characters, a character that must be percent-encoded, a ~, a #, and a malformed percent-encoding",
-                    "verifiedAt": "2026-12-14"
-                  },
-                  {
-                    "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                    "name": "CreateInvalidation accepts a path of 3,999 characters",
-                    "verifiedAt": "2026-12-14"
-                  }
-                ]
+              "claims": {
+                "refused": {
+                  "statement": "CreateInvalidation refused with InvalidArgument 400 a path without a leading `/`, an empty path, a path of 4,000 characters, unencoded unsafe characters, `~`, `#` and malformed percent-encodings.",
+                  "tests": ["T10"]
+                },
+                "longestAccepted": {
+                  "statement": "A path of 3,999 characters was accepted.",
+                  "tests": ["T9"]
+                }
               }
             }
           ]
@@ -337,8 +320,11 @@
       "requiredBy": [
         {
           "call": "CreateInvalidation",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "CreateInvalidation requires Paths.",
+              "provider": ["S5"]
+            }
           }
         }
       ],
@@ -355,14 +341,11 @@
             "kind": "invalid input",
             "message": "Your request contains one or more invalid invalidation paths."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "CreateInvalidation refuses an empty Paths list, with or without Items, with InvalidArgument 400",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "CreateInvalidation with an empty Paths list, with or without `Items`, failed with InvalidArgument 400.",
+              "tests": ["T11"]
+            }
           }
         }
       ]
@@ -375,8 +358,11 @@
       "requiredBy": [
         {
           "call": "CreateInvalidation",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          "claims": {
+            "required": {
+              "statement": "CreateInvalidation requires CallerReference.",
+              "provider": ["S6"]
+            }
           }
         }
       ],
@@ -386,16 +372,30 @@
         {
           "behaviour": "A CallerReference is unique within its distribution: CreateInvalidation with one used before answers the earlier invalidation when the paths are the same, in any order, and is refused with `InvalidArgument` 400 `Your request contains a caller reference that was used for a previous invalidation batch for the same distribution.` when they differ.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_InvalidationBatch.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "CreateInvalidation with a CallerReference used before for the distribution answers the earlier invalidation when the paths are the same in any order, and InvalidArgument 400 when they differ",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
-          }
+          "claims": {
+            "documentedRepeat": {
+              "statement": "A second request with the same CallerReference and the same content returns the earlier invalidation instead of creating another.",
+              "provider": ["S15"]
+            },
+            "documentedChanged": {
+              "statement": "A reused CallerReference with different Path content returns InvalidationBatchAlreadyExists.",
+              "provider": ["S16"]
+            },
+            "repeat": {
+              "statement": "A reused CallerReference with the same paths, in either order, answered the earlier invalidation.",
+              "tests": ["T12"]
+            },
+            "changed": {
+              "statement": "A reused CallerReference with different paths failed with InvalidArgument 400 `Your request contains a caller reference that was used for a previous invalidation batch for the same distribution.`",
+              "tests": ["T12"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["documentedChanged", "changed"],
+              "reason": "The API reference names InvalidationBatchAlreadyExists for a reused CallerReference with other paths, but the call returned InvalidArgument."
+            }
+          ]
         }
       ],
       "createOnly": true,
@@ -408,14 +408,11 @@
             "kind": "invalid input",
             "message": "The parameter CallerReference is too small or empty."
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "CreateInvalidation refuses an empty CallerReference with InvalidArgument 400",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "empty": {
+              "statement": "CreateInvalidation with an empty CallerReference failed with InvalidArgument 400.",
+              "tests": ["T13"]
+            }
           }
         }
       ]
@@ -466,8 +463,11 @@
         }
       ],
       "permission": "cloudfront:CreateInvalidation",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "operation": {
+          "statement": "CreateInvalidation creates an invalidation for a distribution.",
+          "provider": ["S7"]
+        }
       }
     },
     {
@@ -505,8 +505,11 @@
         }
       ],
       "permission": "cloudfront:GetInvalidation",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "operation": {
+          "statement": "GetInvalidation reads one invalidation of a distribution.",
+          "provider": ["S8"]
+        }
       },
       "notFound": {
         "error": {
@@ -514,14 +517,11 @@
           "kind": "not found",
           "message": "The specified invalidation does not exist."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-              "name": "GetInvalidation answers NoSuchInvalidation 404 for an invalidation ID that doesn't exist, well-formed or not",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "missing": {
+            "statement": "GetInvalidation of a well-formed or malformed invalidation ID that doesn't exist failed with NoSuchInvalidation 404.",
+            "tests": ["T14"]
+          }
         }
       }
     },
@@ -591,34 +591,31 @@
       ],
       "pageParameter": "Marker",
       "permission": "cloudfront:ListInvalidations",
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "operation": {
+          "statement": "ListInvalidations lists the invalidations of a distribution.",
+          "provider": ["S9"]
+        }
       },
       "notes": [
         {
           "behaviour": "The list is ordered by CreateTime, newest first. A page has at most 100 items: a larger `MaxItems` is answered as 100. `NextMarker` is the ID of the page's last invalidation.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "ListInvalidations lists the newest invalidation first, pages with MaxItems and NextMarker, answers MaxItems 100 for a larger MaxItems, leaves Items out for MaxItems 0, and refuses a Marker that isn't an invalidation ID with InvalidArgument 400",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "pages": {
+              "statement": "ListInvalidations listed the newest invalidation first. A `MaxItems` of 101 was answered as 100, and `NextMarker` was the ID of the last invalidation on the page.",
+              "tests": ["T15"]
+            }
           }
         },
         {
           "behaviour": "A `Marker` that isn't an invalidation's ID is refused with `InvalidArgument` 400 `Marker must be a valid Invalidation Id`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "ListInvalidations lists the newest invalidation first, pages with MaxItems and NextMarker, answers MaxItems 100 for a larger MaxItems, leaves Items out for MaxItems 0, and refuses a Marker that isn't an invalidation ID with InvalidArgument 400",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "badMarker": {
+              "statement": "ListInvalidations with a `Marker` that isn't an invalidation ID failed with InvalidArgument 400 `Marker must be a valid Invalidation Id`.",
+              "tests": ["T15"]
+            }
           }
         }
       ]
@@ -634,19 +631,15 @@
             "call": "GetInvalidation",
             "field": "Status",
             "succeedsWhen": ["Completed"],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                  "name": "CreateInvalidation answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch with its paths, and a Location; GetInvalidation answers the same until the Status is Completed, within a minute on a disabled distribution",
-                  "verifiedAt": "2026-12-14"
-                },
-                {
-                  "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
-                  "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
-                  "verifiedAt": "2026-12-14"
-                }
-              ]
+            "claims": {
+              "disabled": {
+                "statement": "GetInvalidation reported Status Completed within a minute on a disabled distribution.",
+                "tests": ["T4"]
+              },
+              "allStates": {
+                "statement": "Status reached Completed on enabled and disabled distributions.",
+                "tests": ["T2"]
+              }
             }
           }
         }
@@ -655,41 +648,35 @@
         {
           "behaviour": "CloudFront has no call to cancel or delete an invalidation. DELETE, PUT and POST to the invalidation URL returned InvalidAction 404 and the invalidation was still listed.",
           "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation_Requests.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
-                "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "noCancel": {
+              "statement": "You can't cancel an invalidation after you submit it.",
+              "provider": ["S17"]
+            },
+            "methodsRefused": {
+              "statement": "DELETE, PUT and POST on the invalidation URL returned InvalidAction 404, and the invalidation was still listed.",
+              "tests": ["T2"]
+            }
           }
         },
         {
           "behaviour": "`CallerReference` is the key that onCreateIfExists is about, not the invalidation's identity.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "CreateInvalidation with a CallerReference used before for the distribution answers the earlier invalidation when the paths are the same in any order, and InvalidArgument 400 when they differ",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "callerReference": {
+              "statement": "A repeated create with the same CallerReference and paths answered the earlier invalidation with its Id.",
+              "tests": ["T12"]
+            }
           }
         }
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-              "name": "CreateInvalidation answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch with its paths, and a Location; GetInvalidation answers the same until the Status is Completed, within a minute on a disabled distribution",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GetInvalidation directly after the create returned the new invalidation.",
+            "tests": ["T4"]
+          }
         }
       },
       "onCreateIfExists": {
@@ -700,14 +687,11 @@
           "kind": "invalid input",
           "message": "Your request contains a caller reference that was used for a previous invalidation batch for the same distribution."
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-              "name": "CreateInvalidation with a CallerReference used before for the distribution answers the earlier invalidation when the paths are the same in any order, and InvalidArgument 400 when they differ",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+        "claims": {
+          "changedPaths": {
+            "statement": "A create that reused a CallerReference with different paths failed with this error.",
+            "tests": ["T12"]
+          }
         }
       }
     },
@@ -736,8 +720,11 @@
       "code": "AccessDenied",
       "status": 403,
       "calls": ["CreateInvalidation", "GetInvalidation", "ListInvalidations"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists AccessDenied for CreateInvalidation, GetInvalidation and ListInvalidations.",
+          "provider": ["S10", "S11", "S12"]
+        }
       }
     },
     {
@@ -745,8 +732,11 @@
       "code": "BatchTooLarge",
       "status": 413,
       "calls": ["CreateInvalidation"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists BatchTooLarge for CreateInvalidation.",
+          "provider": ["S10"]
+        }
       }
     },
     {
@@ -754,15 +744,15 @@
       "code": "InconsistentQuantities",
       "status": 400,
       "calls": ["CreateInvalidation"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-            "name": "CreateInvalidation refuses a Quantity that doesn't match the Items with InconsistentQuantities 400",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists InconsistentQuantities for CreateInvalidation.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "A Quantity that didn't match the number of paths failed with InconsistentQuantities 400.",
+          "tests": ["T5"]
+        }
       },
       "message": "The specified quantity of Paths ({Quantity}) does not match the actual quantity supplied ({count})."
     },
@@ -771,25 +761,23 @@
       "code": "InvalidArgument",
       "status": 400,
       "calls": ["CreateInvalidation", "ListInvalidations"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-            "name": "CreateInvalidation refuses with InvalidArgument 400 a path without a leading /, an empty path, a path of 4,000 characters, a character that must be percent-encoded, a ~, a #, and a malformed percent-encoding",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-            "name": "CreateInvalidation with a CallerReference used before for the distribution answers the earlier invalidation when the paths are the same in any order, and InvalidArgument 400 when they differ",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-            "name": "ListInvalidations lists the newest invalidation first, pages with MaxItems and NextMarker, answers MaxItems 100 for a larger MaxItems, leaves Items out for MaxItems 0, and refuses a Marker that isn't an invalidation ID with InvalidArgument 400",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists InvalidArgument for CreateInvalidation and ListInvalidations.",
+          "provider": ["S10", "S12"]
+        },
+        "paths": {
+          "statement": "Invalid paths failed with InvalidArgument 400.",
+          "tests": ["T10"]
+        },
+        "reference": {
+          "statement": "A reused CallerReference with different paths failed with InvalidArgument 400.",
+          "tests": ["T12"]
+        },
+        "marker": {
+          "statement": "A `Marker` that isn't an invalidation ID failed with InvalidArgument 400.",
+          "tests": ["T15"]
+        }
       }
     },
     {
@@ -797,8 +785,11 @@
       "code": "MissingBody",
       "status": 400,
       "calls": ["CreateInvalidation"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists MissingBody for CreateInvalidation.",
+          "provider": ["S10"]
+        }
       }
     },
     {
@@ -806,38 +797,33 @@
       "code": "NoSuchDistribution",
       "status": 404,
       "calls": ["CreateInvalidation", "GetInvalidation", "ListInvalidations"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-            "name": "each call answers NoSuchDistribution 404 'DistributionId format is invalid' for a malformed distribution ID",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
-            "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists NoSuchDistribution for CreateInvalidation, GetInvalidation and ListInvalidations.",
+          "provider": ["S10", "S11", "S12"]
+        },
+        "malformed": {
+          "statement": "Each call answered NoSuchDistribution 404 for a malformed distribution ID.",
+          "tests": ["T1"]
+        },
+        "deleted": {
+          "statement": "Each call answered NoSuchDistribution 404 after the distribution was deleted.",
+          "tests": ["T2"]
+        }
       },
       "notes": [
         {
           "behaviour": "The message is `The specified distribution does not exist.` for a well-formed ID that no distribution has, and `DistributionId format is invalid` for a malformed one.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-                "name": "each call answers NoSuchDistribution 404 'DistributionId format is invalid' for a malformed distribution ID",
-                "verifiedAt": "2026-12-14"
-              },
-              {
-                "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
-                "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
-                "verifiedAt": "2026-12-14"
-              }
-            ]
+          "claims": {
+            "malformed": {
+              "statement": "A malformed distribution ID gave the message `DistributionId format is invalid`.",
+              "tests": ["T1"]
+            },
+            "missing": {
+              "statement": "A deleted distribution gave the message `The specified distribution does not exist.`",
+              "tests": ["T2"]
+            }
           }
         }
       ]
@@ -847,15 +833,15 @@
       "code": "NoSuchInvalidation",
       "status": 404,
       "calls": ["GetInvalidation"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
-            "name": "GetInvalidation answers NoSuchInvalidation 404 for an invalidation ID that doesn't exist, well-formed or not",
-            "verifiedAt": "2026-12-14"
-          }
-        ]
+      "claims": {
+        "model": {
+          "statement": "The API model lists NoSuchInvalidation for GetInvalidation.",
+          "provider": ["S11"]
+        },
+        "observed": {
+          "statement": "An invalidation ID that doesn't exist failed with NoSuchInvalidation 404.",
+          "tests": ["T14"]
+        }
       },
       "message": "The specified invalidation does not exist."
     },
@@ -864,8 +850,11 @@
       "code": "TooManyInvalidationsInProgress",
       "status": 400,
       "calls": ["CreateInvalidation"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "claims": {
+        "model": {
+          "statement": "The API model lists TooManyInvalidationsInProgress for CreateInvalidation.",
+          "provider": ["S10"]
+        }
       }
     }
   ],
@@ -875,8 +864,11 @@
       "measure": "paths sent per second",
       "max": "150",
       "adjustable": false,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-invalidations"
+      "claims": {
+        "documented": {
+          "statement": "The default quota is 150 paths or tags per second.",
+          "provider": ["S18"]
+        }
       }
     },
     {
@@ -884,9 +876,140 @@
       "measure": "wildcard invalidations per second",
       "max": "1",
       "adjustable": false,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-invalidations"
+      "claims": {
+        "documented": {
+          "statement": "The default quota is 1 wildcard invalidation per second.",
+          "provider": ["S19"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "CreateInvalidationRequest, DistributionId, required",
+        "S2": "GetInvalidationRequest, DistributionId and Id, required",
+        "S3": "ListInvalidationsRequest, DistributionId, required",
+        "S4": "Paths, Quantity, required",
+        "S5": "InvalidationBatch, Paths, required",
+        "S6": "InvalidationBatch, CallerReference, required",
+        "S7": "CreateInvalidation, HTTP binding and input",
+        "S8": "GetInvalidation, HTTP binding and input",
+        "S9": "ListInvalidations, HTTP binding and input",
+        "S10": "CreateInvalidation, errors",
+        "S11": "GetInvalidation, errors",
+        "S12": "ListInvalidations, errors"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/invalidation-specifying-objects.html",
+      "basis": "specification",
+      "locations": {
+        "S13": "Invalidation paths, wildcard Important note",
+        "S14": "Invalidation paths, maximum length of a path"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_InvalidationBatch.html",
+      "basis": "specification",
+      "locations": {
+        "S15": "Contents, CallerReference, same value and same request",
+        "S16": "Contents, CallerReference, different Path content"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation_Requests.html",
+      "basis": "specification",
+      "locations": {
+        "S17": "Cancel invalidations"
+      }
+    },
+    {
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-invalidations",
+      "basis": "specification",
+      "locations": {
+        "S18": "Quotas on invalidations, Number of paths or tags",
+        "S19": "Quotas on invalidations, Number of wildcard invalidations"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "each call answers NoSuchDistribution 404 'DistributionId format is invalid' for a malformed distribution ID",
+      "verifiedAt": "2026-12-14"
+    },
+    "T2": {
+      "path": "tests/aws/cloudfront/invalidation/distribution-states.slow.test.ts",
+      "name": "an invalidation is accepted and Completes on an enabled distribution while it is InProgress and once Deployed, and on a disabled one while it is InProgress and once Deployed; it can't be deleted; after DeleteDistribution each call answers NoSuchDistribution 404",
+      "verifiedAt": "2026-12-14"
+    },
+    "T3": {
+      "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+      "name": "a tenant's invalidation is the tenant's alone: GetInvalidation of the multi-tenant distribution answers NoSuchInvalidation 404 for it, another tenant answers EntityNotFound 404, and the distribution itself takes no invalidation (CreateInvalidation answers NoSuchDistribution 404) and no ListInvalidations (InvalidArgument 400)",
+      "verifiedAt": "2026-12-14"
+    },
+    "T4": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch with its paths, and a Location; GetInvalidation answers the same until the Status is Completed, within a minute on a disabled distribution",
+      "verifiedAt": "2026-12-14"
+    },
+    "T5": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation refuses a Quantity that doesn't match the Items with InconsistentQuantities 400",
+      "verifiedAt": "2026-12-14"
+    },
+    "T6": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "the paths of an invalidation come back neither in the order sent nor sorted",
+      "verifiedAt": "2026-12-14"
+    },
+    "T7": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation removes a duplicate path and answers Quantity 1 for two equal paths",
+      "verifiedAt": "2026-12-14"
+    },
+    "T8": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation accepts a * anywhere in a path, and a path with a percent-encoded character, a query string, `..`, `//`, or a mix of cases, and answers each path as sent",
+      "verifiedAt": "2026-12-14"
+    },
+    "T9": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation accepts a path of 3,999 characters",
+      "verifiedAt": "2026-12-14"
+    },
+    "T10": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation refuses with InvalidArgument 400 a path without a leading /, an empty path, a path of 4,000 characters, a character that must be percent-encoded, a ~, a #, and a malformed percent-encoding",
+      "verifiedAt": "2026-12-14"
+    },
+    "T11": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation refuses an empty Paths list, with or without Items, with InvalidArgument 400",
+      "verifiedAt": "2026-12-14"
+    },
+    "T12": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation with a CallerReference used before for the distribution answers the earlier invalidation when the paths are the same in any order, and InvalidArgument 400 when they differ",
+      "verifiedAt": "2026-12-14"
+    },
+    "T13": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "CreateInvalidation refuses an empty CallerReference with InvalidArgument 400",
+      "verifiedAt": "2026-12-14"
+    },
+    "T14": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "GetInvalidation answers NoSuchInvalidation 404 for an invalidation ID that doesn't exist, well-formed or not",
+      "verifiedAt": "2026-12-14"
+    },
+    "T15": {
+      "path": "tests/aws/cloudfront/invalidation/requests.test.ts",
+      "name": "ListInvalidations lists the newest invalidation first, pages with MaxItems and NextMarker, answers MaxItems 100 for a larger MaxItems, leaves Items out for MaxItems 0, and refuses a Marker that isn't an invalidation ID with InvalidArgument 400",
+      "verifiedAt": "2026-12-14"
+    }
+  }
 }
