@@ -1,33 +1,39 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/access/policy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "Cloudflare",
   "service": "Access",
   "name": "Policy",
   "title": "Reusable Access policy",
   "summary": "Rules that decide who gets into the Access applications that use the policy.",
   "identity": {
-    "fields": ["account_id", "id"],
+    "fields": [
+      "account_id",
+      "id"
+    ],
     "lookups": [
       {
-        "fields": ["account_id", "name"],
+        "fields": [
+          "account_id",
+          "name"
+        ],
         "via": "list",
         "unique": false,
         "mutable": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "two policies can have the same name",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/policy/list.test.ts",
-              "name": "the list has the reusable policies, newest first, and not the applications' own policies",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "duplicates": {
+            "statement": "Two policies were created with the same name.",
+            "tests": [
+              "T1"
+            ]
+          },
+          "listed": {
+            "statement": "The list gave the reusable policies.",
+            "tests": [
+              "T2"
+            ]
+          }
         }
       }
     ],
@@ -35,32 +41,31 @@
       {
         "behaviour": "A retried create makes a second policy, because names are not unique.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "two policies can have the same name",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "duplicates": {
+            "statement": "A second create with the same name made a second policy with its own `id`.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       {
         "behaviour": "An application's own policy shares this ID space. `make_reusable` turns it into a reusable policy with the same ID.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "GET returns an application's own policy with its app_id, and PUT and DELETE refuse it",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-              "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "ownReadable": {
+            "statement": "GET returned an application's own policy by its ID, with `app_id`.",
+            "tests": [
+              "T3"
+            ]
+          },
+          "sameId": {
+            "statement": "`make_reusable` turned an application's policy into a reusable one with the same `id`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       }
     ]
@@ -72,55 +77,86 @@
       "description": "The account that owns the policy.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/access/policies",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S1"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S2"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/policies",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S3"
+              ]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/access/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S4"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/access/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S5"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/policies/{policy_id}/usage",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D~1usage/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S6"
+              ]
+            }
           }
         }
       ],
       "createOnly": true,
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The create, GET and list returned the policy without `account_id`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "notes": []
@@ -138,39 +174,58 @@
         "DELETE /accounts/{account_id}/access/policies/{policy_id}"
       ],
       "immutable": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "A PUT kept the `id`.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/access/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S2"
+              ]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/access/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S4"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/access/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S5"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/policies/{policy_id}/usage",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D~1usage/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S6"
+              ]
+            }
           }
         }
       ],
@@ -181,8 +236,12 @@
       "description": "The name of the policy.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
@@ -198,14 +257,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: policy name must be less than 151 characters"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the name can be left out, and one of more than 150 characters is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "The POST and PUT accepted 150 characters and refused 151 with this error.",
+              "tests": [
+                "T7"
+              ]
+            }
           }
         }
       ],
@@ -213,19 +271,19 @@
         {
           "behaviour": "A policy without a name, or with an empty one, is created and returned without `name`. Names are not unique.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the name can be left out, and one of more than 150 characters is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "two policies can have the same name",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "omittable": {
+              "statement": "A policy created without a name, or with an empty one, was returned without `name`.",
+              "tests": [
+                "T7"
+              ]
+            },
+            "notUnique": {
+              "statement": "Two policies had the same name.",
+              "tests": [
+                "T1"
+              ]
+            }
           }
         }
       ]
@@ -235,15 +293,24 @@
       "description": "What Access does when a visitor matches the policy. The dashboard calls them Allow, Block, Service Auth and Bypass.",
       "type": "enum",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
         "GET /accounts/{account_id}/access/policies",
         "PUT /accounts/{account_id}/access/policies/{policy_id}"
       ],
-      "values": ["allow", "deny", "non_identity", "bypass"],
+      "values": [
+        "allow",
+        "deny",
+        "non_identity",
+        "bypass"
+      ],
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/access/policies",
@@ -252,24 +319,25 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: unrecognized policy decision"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "a PUT without a decision or include is refused and changes nothing",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "each decision is stored, and another one or none is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "create": {
+              "statement": "A create without `decision` failed with this error.",
+              "tests": [
+                "T9"
+              ]
+            },
+            "put": {
+              "statement": "A PUT without `decision` failed with this error and changed nothing.",
+              "tests": [
+                "T8"
+              ]
+            },
+            "sameCode": {
+              "statement": "Other invalid input, such as a bad rule, was refused with the same code, 12130.",
+              "tests": [
+                "T10"
+              ]
+            }
           }
         },
         {
@@ -279,24 +347,25 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: unrecognized policy decision"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "a PUT without a decision or include is refused and changes nothing",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "each decision is stored, and another one or none is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "put": {
+              "statement": "A PUT without `decision` failed with this error and changed nothing.",
+              "tests": [
+                "T8"
+              ]
+            },
+            "both": {
+              "statement": "The POST and PUT refused a missing decision.",
+              "tests": [
+                "T9"
+              ]
+            },
+            "sameCode": {
+              "statement": "Other invalid input, such as a bad rule, was refused with the same code, 12130.",
+              "tests": [
+                "T10"
+              ]
+            }
           }
         }
       ],
@@ -308,14 +377,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: unrecognized policy decision"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "each decision is stored, and another one or none is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "The POST and PUT refused the decision `block`.",
+              "tests": [
+                "T9"
+              ]
+            }
           }
         }
       ],
@@ -323,33 +391,37 @@
         {
           "behaviour": "`non_identity` lets in requests with a service token or another credential that needs no login. `bypass` turns Access off for the request.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a service token that a non_identity policy includes reaches the origin, with a JWT whose aud is the application's aud",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a change to a reusable policy reaches each application that uses it within seconds, and bypass opens the hostname",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "serviceToken": {
+              "statement": "A request with a service token that a `non_identity` policy includes reached the origin.",
+              "tests": [
+                "T11"
+              ]
+            },
+            "bypass": {
+              "statement": "A `bypass` policy opened the hostname.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         },
         {
           "behaviour": "`bypass` and `non_identity` policies are evaluated first, in the order of `precedence`, and then `allow` and `deny` policies. A `non_identity` policy lets a request in although a `deny` policy for everyone has a lower precedence.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/cloudflare-one/access-controls/policies/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a non_identity policy is applied before a deny policy that has a lower precedence",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Cloudflare evaluates Service Auth and Bypass policies first, in their order, and then Block and Allow policies.",
+              "provider": [
+                "S7"
+              ]
+            },
+            "observed": {
+              "statement": "A `non_identity` policy let a request in although a `deny` policy had a lower precedence.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         }
       ]
@@ -359,8 +431,12 @@
       "description": "The rules of which a visitor must match at least one.",
       "type": "list<object>",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
@@ -373,7 +449,9 @@
           "description": "An Access group.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -389,7 +467,9 @@
               "description": "The ID of the Access group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -409,7 +489,9 @@
           "description": "Any valid service token of the account. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -427,7 +509,9 @@
           "description": "An authentication context of Microsoft Entra ID.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -443,7 +527,9 @@
               "description": "The ID of the authentication context.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -460,7 +546,9 @@
               "description": "The ACID of the authentication context.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -477,7 +565,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -497,7 +587,9 @@
           "description": "An authentication method that the identity provider reports.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -513,7 +605,9 @@
               "description": "A method of RFC 8176, such as `mfa`.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -533,7 +627,9 @@
           "description": "A group of Microsoft Entra ID.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -549,7 +645,9 @@
               "description": "The ID of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -566,7 +664,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -586,7 +686,9 @@
           "description": "Any valid client certificate. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -604,7 +706,9 @@
           "description": "The common name of a client certificate.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -620,7 +724,9 @@
               "description": "The common name.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -640,7 +746,9 @@
           "description": "The country of the request.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -656,7 +764,9 @@
               "description": "The two letters of the country.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -676,7 +786,9 @@
           "description": "A device posture check that passes.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -692,7 +804,9 @@
               "description": "The ID of the posture check.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -709,7 +823,9 @@
               "description": "The account that owns the posture check. Another account must be one that the organization trusts.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -729,7 +845,9 @@
           "description": "The domain of the email address.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -745,7 +863,9 @@
               "description": "The domain.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -765,7 +885,9 @@
           "description": "A Gateway list of email addresses.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -781,7 +903,9 @@
               "description": "The ID of the list.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -801,7 +925,9 @@
           "description": "One email address.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -817,7 +943,9 @@
               "description": "The address.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -837,7 +965,9 @@
           "description": "Everyone. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -855,7 +985,9 @@
           "description": "An API that decides for each login.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -871,7 +1003,9 @@
               "description": "The URL that gets the identity and answers.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -888,7 +1022,9 @@
               "description": "The URL of the keys that verify the answer.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -908,7 +1044,9 @@
           "description": "An organization, and optionally a team, of GitHub.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -924,7 +1062,9 @@
               "description": "The organization.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -941,7 +1081,9 @@
               "description": "The team.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -958,7 +1100,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -978,7 +1122,9 @@
           "description": "A group of Google Workspace.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -994,7 +1140,9 @@
               "description": "The address of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1011,7 +1159,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1031,7 +1181,9 @@
           "description": "An identity provider.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1047,7 +1199,9 @@
               "description": "The ID of the identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1067,7 +1221,9 @@
           "description": "A Gateway list of IP addresses.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1083,7 +1239,9 @@
               "description": "The ID of the list.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1103,7 +1261,9 @@
           "description": "An IP address or a range.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1119,7 +1279,9 @@
               "description": "The address or range in CIDR notation.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1139,7 +1301,9 @@
           "description": "A group of Okta.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1155,7 +1319,9 @@
               "description": "The name of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1172,7 +1338,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1192,7 +1360,9 @@
           "description": "An attribute of a SAML identity.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1208,7 +1378,9 @@
               "description": "The name of the attribute.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1225,7 +1397,9 @@
               "description": "The value.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1242,7 +1416,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1262,7 +1438,9 @@
           "description": "A claim of an OIDC identity.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1278,7 +1456,9 @@
               "description": "The name of the claim.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1295,7 +1475,9 @@
               "description": "The value.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1312,7 +1494,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1332,7 +1516,9 @@
           "description": "One Access service token.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1348,7 +1534,9 @@
               "description": "The ID of the service token.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1368,7 +1556,9 @@
           "description": "Service tokens with a tag.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1384,7 +1574,9 @@
               "description": "The key of the tag.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1401,7 +1593,9 @@
               "description": "The value of the tag.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1421,7 +1615,9 @@
           "description": "An OAuth token that another Access application issued.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1437,7 +1633,9 @@
               "description": "The ID of the other application.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1457,7 +1655,9 @@
           "description": "The risk score of the user.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1473,7 +1673,9 @@
               "description": "The scores: `low`, `medium`, `high` or `unscored`.",
               "type": "list<string>",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1493,7 +1695,9 @@
           "description": "A member of a Cloudflare account.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1509,7 +1713,9 @@
               "description": "The account.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1533,24 +1739,25 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: include field should not be empty"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "a PUT without a decision or include is refused and changes nothing",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "each decision is stored, and another one or none is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "create": {
+              "statement": "A create with `include` missing or empty failed with this error.",
+              "tests": [
+                "T10"
+              ]
+            },
+            "put": {
+              "statement": "A PUT without `include` failed with this error and changed nothing.",
+              "tests": [
+                "T8"
+              ]
+            },
+            "decision": {
+              "statement": "Policies of every decision were created with `include`.",
+              "tests": [
+                "T9"
+              ]
+            }
           }
         },
         {
@@ -1560,24 +1767,25 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: include field should not be empty"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "a PUT without a decision or include is refused and changes nothing",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "each decision is stored, and another one or none is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "put": {
+              "statement": "A PUT without `include` failed with this error and changed nothing.",
+              "tests": [
+                "T8"
+              ]
+            },
+            "create": {
+              "statement": "A create with `include` missing or empty failed with this error.",
+              "tests": [
+                "T10"
+              ]
+            },
+            "sameCode": {
+              "statement": "A bad decision was refused with the same code, 12130.",
+              "tests": [
+                "T9"
+              ]
+            }
           }
         }
       ],
@@ -1589,14 +1797,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: include field should not be empty"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A create with `include: []` failed with this error.",
+              "tests": [
+                "T10"
+              ]
+            }
           }
         },
         {
@@ -1606,61 +1813,64 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid 'include' configuration"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a rule that names a group, service token or linked application that does not exist is refused, and one that names a list, posture rule or login method is accepted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "unknownRule": {
+              "statement": "An unknown rule kind, an `ip` that wasn't an address and a `geo` that wasn't a country were refused with this error.",
+              "tests": [
+                "T10"
+              ]
+            },
+            "unknownReference": {
+              "statement": "A rule naming a missing `group`, `service_token`, `linked_app_token`, `github-organization` or `gsuite` was refused with this error.",
+              "tests": [
+                "T14"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "a rule about an identity, such as `email`, `login_method` or a `group` with such a rule, in a `non_identity` or `bypass` policy, and `any_valid_service_token` or `certificate` in a `bypass` policy",
           "when": {
             "field": "decision",
-            "is": ["non_identity", "bypass"]
+            "is": [
+              "non_identity",
+              "bypass"
+            ]
           },
           "error": {
             "code": "12130",
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid 'include' configuration"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a non_identity policy refuses rules about an identity, a bypass policy also any_valid_service_token and certificate, and the other policies service_token_tag",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A `non_identity` policy refused rules about an identity, and a `bypass` policy also refused `any_valid_service_token` and `certificate`, with this error.",
+              "tests": [
+                "T15"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "`service_token_tag`",
           "when": {
             "field": "decision",
-            "not": ["non_identity"]
+            "not": [
+              "non_identity"
+            ]
           },
           "error": {
             "code": "12130",
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid 'include' configuration"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a non_identity policy refuses rules about an identity, a bypass policy also any_valid_service_token and certificate, and the other policies service_token_tag",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "`allow`, `deny` and `bypass` policies refused `service_token_tag` with this error.",
+              "tests": [
+                "T15"
+              ]
+            }
           }
         },
         {
@@ -1670,14 +1880,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid auth_context rule: can only be assigned to required in policy"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "`auth_context` in `include` or `exclude` failed with this error.",
+              "tests": [
+                "T10"
+              ]
+            }
           }
         }
       ],
@@ -1685,66 +1894,61 @@
         {
           "behaviour": "A rule is an object with one member, which names its kind. An object with two kinds is stored as two rules.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "each kind of rule is accepted by both kinds of policy and returned as sent",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "kinds": {
+              "statement": "Each kind of rule was returned as sent, and a rule object with two kinds was stored as two rules.",
+              "tests": [
+                "T16"
+              ]
+            }
           }
         },
         {
           "behaviour": "An Access group or a service token that a rule names can't be deleted while the policy has the rule.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a group or service token that a policy names can't be deleted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "blocked": {
+              "statement": "While a policy named a group and a service token, deleting either failed with 400.",
+              "tests": [
+                "T17"
+              ]
+            }
           }
         },
         {
           "behaviour": "An `azureAD` rule is returned with an extra member `name`, which is empty.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a rule that names a group, service token or linked application that does not exist is refused, and one that names a list, posture rule or login method is accepted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "emptyName": {
+              "statement": "An `azureAD` rule was returned with an added, empty `name`.",
+              "tests": [
+                "T14"
+              ]
+            }
           }
         },
         {
           "behaviour": "An address without a prefix is returned with one, such as `192.0.2.1/32`, and the host bits of a range are cleared. A country code is returned in capitals and an email domain in lower case. An email address is returned as sent.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an address is returned as a range, a country in capitals and an email domain in lower case",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "normalised": {
+              "statement": "An address without a prefix was returned with one, host bits of a range were cleared, a country came back in capitals, an email domain in lower case and an email address as sent.",
+              "tests": [
+                "T18"
+              ]
+            }
           }
         },
         {
           "behaviour": "A rule that names a Gateway list, a device posture check, a login method, or the identity provider of `azureAD`, `okta`, `saml`, `oidc` or `auth_context` is accepted when that resource does not exist.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a rule that names a group, service token or linked application that does not exist is refused, and one that names a list, posture rule or login method is accepted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "accepted": {
+              "statement": "Rules naming a Gateway list, device posture check, login method, or the identity provider of `azureAD`, `okta`, `saml` or `oidc` were accepted although none existed.",
+              "tests": [
+                "T14"
+              ]
+            }
           }
         }
       ]
@@ -1754,8 +1958,12 @@
       "description": "The rules of which a visitor must match none.",
       "type": "list<object>",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
@@ -1768,7 +1976,9 @@
           "description": "An Access group.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1784,7 +1994,9 @@
               "description": "The ID of the Access group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1804,7 +2016,9 @@
           "description": "Any valid service token of the account. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1822,7 +2036,9 @@
           "description": "An authentication context of Microsoft Entra ID.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1838,7 +2054,9 @@
               "description": "The ID of the authentication context.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1855,7 +2073,9 @@
               "description": "The ACID of the authentication context.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1872,7 +2092,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1892,7 +2114,9 @@
           "description": "An authentication method that the identity provider reports.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1908,7 +2132,9 @@
               "description": "A method of RFC 8176, such as `mfa`.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1928,7 +2154,9 @@
           "description": "A group of Microsoft Entra ID.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1944,7 +2172,9 @@
               "description": "The ID of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1961,7 +2191,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -1981,7 +2213,9 @@
           "description": "Any valid client certificate. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -1999,7 +2233,9 @@
           "description": "The common name of a client certificate.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2015,7 +2251,9 @@
               "description": "The common name.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2035,7 +2273,9 @@
           "description": "The country of the request.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2051,7 +2291,9 @@
               "description": "The two letters of the country.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2071,7 +2313,9 @@
           "description": "A device posture check that passes.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2087,7 +2331,9 @@
               "description": "The ID of the posture check.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2104,7 +2350,9 @@
               "description": "The account that owns the posture check. Another account must be one that the organization trusts.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2124,7 +2372,9 @@
           "description": "The domain of the email address.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2140,7 +2390,9 @@
               "description": "The domain.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2160,7 +2412,9 @@
           "description": "A Gateway list of email addresses.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2176,7 +2430,9 @@
               "description": "The ID of the list.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2196,7 +2452,9 @@
           "description": "One email address.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2212,7 +2470,9 @@
               "description": "The address.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2232,7 +2492,9 @@
           "description": "Everyone. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2250,7 +2512,9 @@
           "description": "An API that decides for each login.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2266,7 +2530,9 @@
               "description": "The URL that gets the identity and answers.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2283,7 +2549,9 @@
               "description": "The URL of the keys that verify the answer.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2303,7 +2571,9 @@
           "description": "An organization, and optionally a team, of GitHub.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2319,7 +2589,9 @@
               "description": "The organization.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2336,7 +2608,9 @@
               "description": "The team.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2353,7 +2627,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2373,7 +2649,9 @@
           "description": "A group of Google Workspace.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2389,7 +2667,9 @@
               "description": "The address of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2406,7 +2686,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2426,7 +2708,9 @@
           "description": "An identity provider.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2442,7 +2726,9 @@
               "description": "The ID of the identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2462,7 +2748,9 @@
           "description": "A Gateway list of IP addresses.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2478,7 +2766,9 @@
               "description": "The ID of the list.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2498,7 +2788,9 @@
           "description": "An IP address or a range.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2514,7 +2806,9 @@
               "description": "The address or range in CIDR notation.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2534,7 +2828,9 @@
           "description": "A group of Okta.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2550,7 +2846,9 @@
               "description": "The name of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2567,7 +2865,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2587,7 +2887,9 @@
           "description": "An attribute of a SAML identity.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2603,7 +2905,9 @@
               "description": "The name of the attribute.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2620,7 +2924,9 @@
               "description": "The value.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2637,7 +2943,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2657,7 +2965,9 @@
           "description": "A claim of an OIDC identity.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2673,7 +2983,9 @@
               "description": "The name of the claim.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2690,7 +3002,9 @@
               "description": "The value.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2707,7 +3021,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2727,7 +3043,9 @@
           "description": "One Access service token.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2743,7 +3061,9 @@
               "description": "The ID of the service token.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2763,7 +3083,9 @@
           "description": "Service tokens with a tag.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2779,7 +3101,9 @@
               "description": "The key of the tag.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2796,7 +3120,9 @@
               "description": "The value of the tag.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2816,7 +3142,9 @@
           "description": "An OAuth token that another Access application issued.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2832,7 +3160,9 @@
               "description": "The ID of the other application.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2852,7 +3182,9 @@
           "description": "The risk score of the user.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2868,7 +3200,9 @@
               "description": "The scores: `low`, `medium`, `high` or `unscored`.",
               "type": "list<string>",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2888,7 +3222,9 @@
           "description": "A member of a Cloudflare account.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2904,7 +3240,9 @@
               "description": "The account.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -2922,41 +3260,40 @@
       ],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "emptyList": {
+            "statement": "A policy created without `exclude` was returned with `[]`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
-      "clearedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `exclude` emptied it.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A match stops the policy from matching, whatever `include` and `require` say.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a match of exclude, or a miss of require, stops a policy from matching",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "stops": {
+              "statement": "A match of `exclude` stopped a policy from matching.",
+              "tests": [
+                "T19"
+              ]
+            }
           }
         }
       ]
@@ -2966,8 +3303,12 @@
       "description": "The rules of which a visitor must match all.",
       "type": "list<object>",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
@@ -2980,7 +3321,9 @@
           "description": "An Access group.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -2996,7 +3339,9 @@
               "description": "The ID of the Access group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3016,7 +3361,9 @@
           "description": "Any valid service token of the account. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3034,7 +3381,9 @@
           "description": "An authentication context of Microsoft Entra ID.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3050,7 +3399,9 @@
               "description": "The ID of the authentication context.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3067,7 +3418,9 @@
               "description": "The ACID of the authentication context.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3084,7 +3437,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3104,7 +3459,9 @@
           "description": "An authentication method that the identity provider reports.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3120,7 +3477,9 @@
               "description": "A method of RFC 8176, such as `mfa`.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3140,7 +3499,9 @@
           "description": "A group of Microsoft Entra ID.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3156,7 +3517,9 @@
               "description": "The ID of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3173,7 +3536,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3193,7 +3558,9 @@
           "description": "Any valid client certificate. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3211,7 +3578,9 @@
           "description": "The common name of a client certificate.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3227,7 +3596,9 @@
               "description": "The common name.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3247,7 +3618,9 @@
           "description": "The country of the request.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3263,7 +3636,9 @@
               "description": "The two letters of the country.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3283,7 +3658,9 @@
           "description": "A device posture check that passes.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3299,7 +3676,9 @@
               "description": "The ID of the posture check.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3316,7 +3695,9 @@
               "description": "The account that owns the posture check. Another account must be one that the organization trusts.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3336,7 +3717,9 @@
           "description": "The domain of the email address.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3352,7 +3735,9 @@
               "description": "The domain.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3372,7 +3757,9 @@
           "description": "A Gateway list of email addresses.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3388,7 +3775,9 @@
               "description": "The ID of the list.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3408,7 +3797,9 @@
           "description": "One email address.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3424,7 +3815,9 @@
               "description": "The address.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3444,7 +3837,9 @@
           "description": "Everyone. An empty object.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3462,7 +3857,9 @@
           "description": "An API that decides for each login.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3478,7 +3875,9 @@
               "description": "The URL that gets the identity and answers.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3495,7 +3894,9 @@
               "description": "The URL of the keys that verify the answer.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3515,7 +3916,9 @@
           "description": "An organization, and optionally a team, of GitHub.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3531,7 +3934,9 @@
               "description": "The organization.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3548,7 +3953,9 @@
               "description": "The team.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3565,7 +3972,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3585,7 +3994,9 @@
           "description": "A group of Google Workspace.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3601,7 +4012,9 @@
               "description": "The address of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3618,7 +4031,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3638,7 +4053,9 @@
           "description": "An identity provider.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3654,7 +4071,9 @@
               "description": "The ID of the identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3674,7 +4093,9 @@
           "description": "A Gateway list of IP addresses.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3690,7 +4111,9 @@
               "description": "The ID of the list.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3710,7 +4133,9 @@
           "description": "An IP address or a range.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3726,7 +4151,9 @@
               "description": "The address or range in CIDR notation.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3746,7 +4173,9 @@
           "description": "A group of Okta.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3762,7 +4191,9 @@
               "description": "The name of the group.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3779,7 +4210,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3799,7 +4232,9 @@
           "description": "An attribute of a SAML identity.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3815,7 +4250,9 @@
               "description": "The name of the attribute.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3832,7 +4269,9 @@
               "description": "The value.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3849,7 +4288,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3869,7 +4310,9 @@
           "description": "A claim of an OIDC identity.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3885,7 +4328,9 @@
               "description": "The name of the claim.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3902,7 +4347,9 @@
               "description": "The value.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3919,7 +4366,9 @@
               "description": "The identity provider.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3939,7 +4388,9 @@
           "description": "One Access service token.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3955,7 +4406,9 @@
               "description": "The ID of the service token.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -3975,7 +4428,9 @@
           "description": "Service tokens with a tag.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -3991,7 +4446,9 @@
               "description": "The key of the tag.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4008,7 +4465,9 @@
               "description": "The value of the tag.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4028,7 +4487,9 @@
           "description": "An OAuth token that another Access application issued.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4044,7 +4505,9 @@
               "description": "The ID of the other application.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4064,7 +4527,9 @@
           "description": "The risk score of the user.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4080,7 +4545,9 @@
               "description": "The scores: `low`, `medium`, `high` or `unscored`.",
               "type": "list<string>",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4100,7 +4567,9 @@
           "description": "A member of a Cloudflare account.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4116,7 +4585,9 @@
               "description": "The account.",
               "type": "string",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4134,41 +4605,40 @@
       ],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "emptyList": {
+            "statement": "A policy created without `require` was returned with `[]`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
-      "clearedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `require` emptied it.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A visitor that misses one of them does not match the policy.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a match of exclude, or a miss of require, stops a policy from matching",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "stops": {
+              "statement": "A miss of `require` stopped a policy from matching.",
+              "tests": [
+                "T19"
+              ]
+            }
           }
         }
       ]
@@ -4178,8 +4648,12 @@
       "description": "How long the session of a visitor that matches the policy lasts. It replaces the application's `session_duration`.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
@@ -4195,67 +4669,64 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid session duration"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the POST and the PUT refuse the same invalid members",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "The POST and PUT refused `soon` with this error.",
+              "tests": [
+                "T20"
+              ]
+            }
           }
         }
       ],
-      "clearedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `session_duration` removed it.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A policy created without `session_duration` was returned without it.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A token that this policy issues expires after this time, also when the application's `session_duration` is longer.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a policy's session_duration replaces the application's in the JWT",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "jwt": {
+              "statement": "A token from the policy carried the policy's `session_duration` in place of the application's.",
+              "tests": [
+                "T21"
+              ]
+            }
           }
         },
         {
           "behaviour": "`0s` and a negative duration such as `-1h` are accepted.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the POST and the PUT refuse the same invalid members",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "accepted": {
+              "statement": "`0s` and `-1h` were accepted.",
+              "tests": [
+                "T20"
+              ]
+            }
           }
         }
       ]
@@ -4265,37 +4736,41 @@
       "description": "Whether a visitor must write a reason when they log in.",
       "type": "boolean",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
         "GET /accounts/{account_id}/access/policies",
         "PUT /accounts/{account_id}/access/policies/{policy_id}"
       ],
-      "clearedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `purpose_justification_required` removed it.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `purpose_justification_required`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "notes": []
@@ -4305,51 +4780,54 @@
       "description": "The text above the field for the reason.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
         "GET /accounts/{account_id}/access/policies",
         "PUT /accounts/{account_id}/access/policies/{policy_id}"
       ],
-      "clearedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `purpose_justification_prompt` removed it.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `purpose_justification_prompt`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "It is stored also when `purpose_justification_required` is not set.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "every optional member of a policy is returned as sent",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "storedAlone": {
+              "statement": "A prompt sent without `purpose_justification_required` was accepted and returned.",
+              "tests": [
+                "T22"
+              ]
+            }
           }
         }
       ]
@@ -4359,8 +4837,12 @@
       "description": "Whether an approver must let the visitor in for each session.",
       "type": "boolean",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
@@ -4375,40 +4857,39 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: approval_required can only be true if purpose_justification_required is true"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the POST and the PUT refuse the same invalid members",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "The POST and PUT refused `approval_required: true` alone with this error.",
+              "tests": [
+                "T20"
+              ]
+            }
           }
         }
       ],
-      "clearedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `approval_required` removed it.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `approval_required`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "notes": []
@@ -4418,37 +4899,41 @@
       "description": "Who can approve.",
       "type": "list<object>",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
         "GET /accounts/{account_id}/access/policies",
         "PUT /accounts/{account_id}/access/policies/{policy_id}"
       ],
-      "clearedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `approval_groups` removed them.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `approval_groups`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "fields": [
@@ -4457,7 +4942,9 @@
           "description": "How many people of the group must approve.",
           "type": "integer",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4474,7 +4961,9 @@
           "description": "The addresses of the approvers.",
           "type": "list<string>",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4491,7 +4980,9 @@
           "description": "A Gateway list of the addresses of approvers.",
           "type": "string",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4511,37 +5002,41 @@
       "description": "What a visitor can do on a target of the application.",
       "type": "object",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "returnedBy": [
         "POST /accounts/{account_id}/access/policies",
         "GET /accounts/{account_id}/access/policies/{policy_id}",
         "GET /accounts/{account_id}/access/policies",
         "PUT /accounts/{account_id}/access/policies/{policy_id}"
       ],
-      "clearedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "clearedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `connection_rules` removed them.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `connection_rules`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "fields": [
@@ -4550,7 +5045,9 @@
           "description": "Rules for SSH, which the policies of an infrastructure application need.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4566,7 +5063,9 @@
               "description": "The Unix users that the visitor can log in as.",
               "type": "list<string>",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4583,7 +5082,9 @@
               "description": "Whether the name before the `@` of the visitor's address is also allowed as a user.",
               "type": "boolean",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4595,14 +5096,13 @@
               ],
               "readWhenNeverSet": {
                 "value": "false",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/access/policy/members.test.ts",
-                      "name": "every optional member of a policy is returned as sent",
-                      "verifiedAt": "2026-12-19"
-                    }
-                  ]
+                "claims": {
+                  "false": {
+                    "statement": "SSH rules sent without `allow_email_alias` were returned with it `false`.",
+                    "tests": [
+                      "T22"
+                    ]
+                  }
                 }
               },
               "notes": []
@@ -4612,7 +5112,9 @@
               "description": "What the visitor can do over SSH.",
               "type": "object",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4630,14 +5132,13 @@
                     "kind": "invalid input",
                     "message": "access.api.error.invalid_request: ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/cloudflare/access/application/types.test.ts",
-                        "name": "ssh capabilities that are left out of the object are false, and an object without a true one is refused",
-                        "verifiedAt": "2026-12-19"
-                      }
-                    ]
+                  "claims": {
+                    "refused": {
+                      "statement": "A `capabilities` object with no `true` member failed with this error.",
+                      "tests": [
+                        "T23"
+                      ]
+                    }
                   }
                 }
               ],
@@ -4723,15 +5224,19 @@
                 {
                   "behaviour": "Without it, Access allows a shell, commands and SFTP. A member that is left out of the object is `false`.",
                   "status": "verified",
-                  "proof": {
-                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/access_ssh_capabilities",
-                    "tests": [
-                      {
-                        "path": "tests/cloudflare/access/application/types.test.ts",
-                        "name": "ssh capabilities that are left out of the object are false, and an object without a true one is refused",
-                        "verifiedAt": "2026-12-19"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "Omitting `capabilities` allows shell, exec and SFTP, and actions left out of the object are `false`.",
+                      "provider": [
+                        "S8"
+                      ]
+                    },
+                    "omittedFalse": {
+                      "statement": "Members left out of the object were `false`.",
+                      "tests": [
+                        "T23"
+                      ]
+                    }
                   }
                 }
               ]
@@ -4744,7 +5249,9 @@
           "description": "Rules for RDP.",
           "type": "object",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4760,7 +5267,9 @@
               "description": "What can be pasted into the target: `text` and `file`.",
               "type": "list<string>",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4777,7 +5286,9 @@
               "description": "What can be copied from the target: `text` and `file`.",
               "type": "list<string>",
               "role": "input",
-              "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+              "setOnCreateBy": [
+                "POST /accounts/{account_id}/access/policies"
+              ],
               "updatedBy": [
                 "PUT /accounts/{account_id}/access/policies/{policy_id}"
               ],
@@ -4800,8 +5311,12 @@
       "description": "Whether a visitor sees the application in an isolated browser.",
       "type": "boolean",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "rejectedInputs": [
         {
           "valueOrPattern": "`true` in an account without Clientless Web Isolation",
@@ -4810,14 +5325,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: missing required permission to enable isolation_required"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the POST and the PUT refuse the same invalid members",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "The POST and PUT refused `isolation_required: true` with this error in an account without Clientless Web Isolation.",
+              "tests": [
+                "T20"
+              ]
+            }
           }
         }
       ],
@@ -4835,15 +5349,21 @@
       "description": "The second factor that Access itself asks for.",
       "type": "object",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "fields": [
         {
           "name": "allowed_authenticators",
           "description": "`totp`, `biometrics` and `security_key`.",
           "type": "list<string>",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4854,7 +5374,9 @@
           "description": "Turns the second factor off for the policy.",
           "type": "boolean",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4865,7 +5387,9 @@
           "description": "How long the second factor is remembered.",
           "type": "string",
           "role": "input",
-          "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/access/policies"
+          ],
           "updatedBy": [
             "PUT /accounts/{account_id}/access/policies/{policy_id}"
           ],
@@ -4880,14 +5404,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: organization must have at least one allowed authenticator configured when apps or policies have mfa_config"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the POST and the PUT refuse the same invalid members",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "The POST and PUT refused an `mfa_config` with this error when the organization allowed no authenticator.",
+              "tests": [
+                "T20"
+              ]
+            }
           }
         }
       ],
@@ -4905,8 +5428,12 @@
       "description": "The account whose identities and lists the policy uses, for logins with the Cloudflare One Client of another account.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/policies"],
-      "updatedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/policies"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "rejectedInputs": [
         {
           "valueOrPattern": "an account that the organization does not trust, including its own",
@@ -4915,14 +5442,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: policy_resolution_account_id must reference a trusted account"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the POST and the PUT refuse the same invalid members",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "The POST and PUT refused the account's own ID and an unknown account with this error.",
+              "tests": [
+                "T20"
+              ]
+            }
           }
         }
       ],
@@ -4963,14 +5489,13 @@
         {
           "behaviour": "It changes when an application links or unlinks the policy, or is deleted.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/usage.test.ts",
-                "name": "usage and app_count follow the applications that use the policy, with paging over the applications in the order of their names",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "follows": {
+              "statement": "`app_count` followed applications linking, unlinking and being deleted.",
+              "tests": [
+                "T24"
+              ]
+            }
           }
         }
       ]
@@ -4980,19 +5505,20 @@
       "description": "The application that owns the policy.",
       "type": "string",
       "role": "output",
-      "returnedBy": ["GET /accounts/{account_id}/access/policies/{policy_id}"],
+      "returnedBy": [
+        "GET /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "missingFromApiModel": true,
       "readWhenNeverSet": {
         "omitted": true,
         "note": "A reusable policy has none.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "GET returns an application's own policy with its app_id, and PUT and DELETE refuse it",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "An application's own policy was returned with `app_id`, which marks the difference from a reusable one.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       },
       "notes": []
@@ -5010,14 +5536,13 @@
       ],
       "missingFromApiModel": true,
       "immutable": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "A PUT kept `uid` equal to the `id`.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "notes": []
@@ -5034,14 +5559,13 @@
         "PUT /accounts/{account_id}/access/policies/{policy_id}"
       ],
       "immutable": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "A PUT kept `created_at`.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "notes": []
@@ -5057,19 +5581,20 @@
         "GET /accounts/{account_id}/access/policies",
         "PUT /accounts/{account_id}/access/policies/{policy_id}"
       ],
-      "changedBy": ["PUT /accounts/{account_id}/access/policies/{policy_id}"],
+      "changedBy": [
+        "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "notes": [
         {
           "behaviour": "It stays when an application links the policy or changes.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "updated_at of a policy changes with a PUT, and not when an application links it or changes",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "stays": {
+              "statement": "`updated_at` changed with a PUT, and not when an application linked the policy or changed.",
+              "tests": [
+                "T25"
+              ]
+            }
           }
         }
       ]
@@ -5757,32 +6282,31 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-            "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "created": {
+          "statement": "A create returned the assigned `id` and `uid`, and GET and the list returned the same policy.",
+          "tests": [
+            "T5"
+          ]
+        },
+        "permissions": {
+          "statement": "Each account permission group allowed the calls that it names, and the other groups were refused with 403.",
+          "tests": [
+            "T26"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "A member that Cloudflare does not know is ignored, and not refused.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "unknown members are ignored",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "ignored": {
+              "statement": "An unknown member was accepted and left out of the policy.",
+              "tests": [
+                "T27"
+              ]
+            }
           }
         }
       ]
@@ -6421,27 +6945,25 @@
         }
       ],
       "permission": "Access: Policies Read, Access: Policies Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-            "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "returned": {
+          "statement": "GET returned the policy as the create did.",
+          "tests": [
+            "T5"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The call also returns an application's own policy, with `reusable` `false` and `app_id`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "GET returns an application's own policy with its app_id, and PUT and DELETE refuse it",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "own": {
+              "statement": "GET returned an application's own policy, with `reusable` `false` and `app_id`.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         }
       ],
@@ -6451,14 +6973,13 @@
           "kind": "not found",
           "message": "access.api.error.not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "the calls on a policy that does not exist fail with 404, code 12135",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "GET of a policy that doesn't exist failed with this error.",
+            "tests": [
+              "T28"
+            ]
+          }
         }
       }
     },
@@ -7119,45 +7640,43 @@
         }
       ],
       "permission": "Access: Policies Read, Access: Policies Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/list.test.ts",
-            "name": "the list has the reusable policies, newest first, and not the applications' own policies",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/policy/list.test.ts",
-            "name": "per_page takes 0 for the default and up to 1000, and a page past the last is empty",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "listed": {
+          "statement": "The list had the reusable policies.",
+          "tests": [
+            "T2"
+          ]
+        },
+        "paging": {
+          "statement": "`per_page` took 0 for the default and up to 1000, and a page past the last was empty.",
+          "tests": [
+            "T29"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The newest policy is first. The list leaves out the applications' own policies.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/list.test.ts",
-                "name": "the list has the reusable policies, newest first, and not the applications' own policies",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "newestFirst": {
+              "statement": "The list had the newest first, without the applications' own policies.",
+              "tests": [
+                "T2"
+              ]
+            }
           }
         },
         {
           "behaviour": "A token without the permission gets an empty list and not an error.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/permissions.test.ts",
-                "name": "the account's lists answer every token, with the applications for a group that reads or revokes applications, the policies for one that reads policies, and else nothing, and the zone's list refuses a token that can't read or revoke applications",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "emptyList": {
+              "statement": "A token without the permission got an empty list and no error.",
+              "tests": [
+                "T30"
+              ]
+            }
           }
         }
       ],
@@ -7849,40 +8368,37 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-            "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "replaces": {
+          "statement": "A PUT replaced the policy, removing the members that it omitted.",
+          "tests": [
+            "T6"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The change reaches every application that uses the policy within seconds.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a change to a reusable policy reaches each application that uses it within seconds, and bypass opens the hostname",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "reaches": {
+              "statement": "A change to a reusable policy reached each application that used it within seconds.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         },
         {
           "behaviour": "An application's own policy is refused with the not-found error.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "GET returns an application's own policy with its app_id, and PUT and DELETE refuse it",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "PUT of an application's own policy failed with the not-found error.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         }
       ],
@@ -7893,14 +8409,13 @@
           "kind": "not found",
           "message": "access.api.error.not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "the calls on a policy that does not exist fail with 404, code 12135",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "PUT of a policy that doesn't exist failed with this error.",
+            "tests": [
+              "T28"
+            ]
+          }
         }
       }
     },
@@ -7954,14 +8469,13 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-            "name": "a DELETE answers 202 with the id",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "deletes": {
+          "statement": "A DELETE answered 202 with the `id`.",
+          "tests": [
+            "T31"
+          ]
+        }
       },
       "notes": [],
       "notFound": {
@@ -7970,14 +8484,13 @@
           "kind": "not found",
           "message": "access.api.error.not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "the calls on a policy that does not exist fail with 404, code 12135",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "DELETE of a policy that doesn't exist failed with this error.",
+            "tests": [
+              "T28"
+            ]
+          }
         }
       }
     },
@@ -8084,46 +8597,58 @@
         }
       ],
       "permission": "Access: Policies Read, Access: Policies Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/usage.test.ts",
-            "name": "usage and app_count follow the applications that use the policy, with paging over the applications in the order of their names",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "usage": {
+          "statement": "Usage listed the applications that used the policy, with paging.",
+          "tests": [
+            "T24"
+          ]
+        },
+        "permissions": {
+          "statement": "Each account permission group allowed the calls that it names, and the other groups were refused with 403.",
+          "tests": [
+            "T26"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "Access: Policies Read is enough, though the API model also asks for read access to applications.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/permissions.test.ts",
-                "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-                "verifiedAt": "2026-12-19"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D~1usage/get"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The call answers 403 without read access to policies or to applications.",
+              "provider": [
+                "S6"
+              ]
+            },
+            "policiesRead": {
+              "statement": "Access: Policies Read was enough for the call.",
+              "tests": [
+                "T26"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "policiesRead"
+              ],
+              "reason": "The API model also asks for read access to applications, but Access: Policies Read alone was accepted."
+            }
+          ]
         },
         {
           "behaviour": "The applications are in the order of their names.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/usage.test.ts",
-                "name": "usage and app_count follow the applications that use the policy, with paging over the applications in the order of their names",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "byName": {
+              "statement": "The applications were listed in the order of their names.",
+              "tests": [
+                "T24"
+              ]
+            }
           }
         }
       ],
@@ -8134,14 +8659,13 @@
           "kind": "not found",
           "message": "access.api.error.not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "the calls on a policy that does not exist fail with 404, code 12135",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "Usage of a policy that doesn't exist failed with this error.",
+            "tests": [
+              "T28"
+            ]
+          }
         }
       }
     }
@@ -8151,31 +8675,31 @@
       "name": "create",
       "steps": [
         {
-          "oneOfCalls": ["POST /accounts/{account_id}/access/policies"]
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/access/policies"
+          ]
         }
       ],
       "onCreateIfExists": {
         "sameInput": "duplicate",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "two policies can have the same name",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "duplicate": {
+            "statement": "A create with an existing name made a second policy.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GET and the list returned a new policy at once.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "notes": []
@@ -8202,14 +8726,13 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GET right after a PUT returned the change.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       },
       "notes": []
@@ -8225,28 +8748,26 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a DELETE answers 202 with the id",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GET and the list no longer had the policy right after the DELETE.",
+            "tests": [
+              "T31"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "Unlink the policy from every application first, with `policies` of the application.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "a policy that an application uses can't be deleted: 409, code 12132, until the application is gone",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "unlink": {
+              "statement": "A policy that an application used couldn't be deleted until the application was gone.",
+              "tests": [
+                "T32"
+              ]
+            }
           }
         }
       ]
@@ -8255,7 +8776,9 @@
       "name": "list",
       "steps": [
         {
-          "oneOfCalls": ["GET /accounts/{account_id}/access/policies"]
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/access/policies"
+          ]
         }
       ],
       "notes": []
@@ -8279,69 +8802,42 @@
         "GET /accounts/{account_id}/access/policies"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/rules.test.ts",
-            "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-            "name": "GET returns an application's own policy with its app_id, and PUT and DELETE refuse it",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/policy/list.test.ts",
-            "name": "per_page takes 0 for the default and up to 1000, and a page past the last is empty",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "invalid": {
+          "statement": "Refused rules, a DELETE of an application's own policy and a `per_page` out of range got 400, code 12130.",
+          "tests": [
+            "T10",
+            "T3",
+            "T29"
+          ]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/rules.test.ts",
-              "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "GET returns an application's own policy with its app_id, and PUT and DELETE refuse it",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/policy/list.test.ts",
-              "name": "per_page takes 0 for the default and up to 1000, and a page past the last is empty",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused requests made or changed nothing.",
+            "tests": [
+              "T10",
+              "T3",
+              "T29"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The message starts with `access.api.error.invalid_request: ` and the reason. For a policy or rule, `error_chain` has the detail, such as `invalid country code`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "GET returns an application's own policy with its app_id, and PUT and DELETE refuse it",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/list.test.ts",
-                "name": "per_page takes 0 for the default and up to 1000, and a page past the last is empty",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "prefix": {
+              "statement": "The messages started with `invalid_request: ` or `access.api.error.invalid_request: ` and the reason.",
+              "tests": [
+                "T10",
+                "T3",
+                "T29"
+              ]
+            }
           }
         }
       ]
@@ -8352,27 +8848,27 @@
       "reason": "An application uses the policy.",
       "message": "access.api.error.conflict: policy is being used by at least one app",
       "status": 409,
-      "calls": ["DELETE /accounts/{account_id}/access/policies/{policy_id}"],
+      "calls": [
+        "DELETE /accounts/{account_id}/access/policies/{policy_id}"
+      ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-            "name": "a policy that an application uses can't be deleted: 409, code 12132, until the application is gone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "inUse": {
+          "statement": "Deleting a policy that an application used failed with this error.",
+          "tests": [
+            "T32"
+          ]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-              "name": "a policy that an application uses can't be deleted: 409, code 12132, until the application is gone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The policy stayed, with `app_count` 1.",
+            "tests": [
+              "T32"
+            ]
+          }
         }
       }
     },
@@ -8388,14 +8884,13 @@
         "GET /accounts/{account_id}/access/policies/{policy_id}/usage"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-            "name": "the calls on a policy that does not exist fail with 404, code 12135",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "GET, PUT, DELETE and usage of a policy that doesn't exist failed with this error.",
+          "tests": [
+            "T28"
+          ]
+        }
       }
     },
     {
@@ -8411,14 +8906,13 @@
         "DELETE /accounts/{account_id}/access/policies/{policy_id}",
         "GET /accounts/{account_id}/access/policies/{policy_id}/usage"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "refused": {
+          "statement": "Calls outside a token's permission groups were refused with 403.",
+          "tests": [
+            "T26"
+          ]
+        }
       }
     }
   ],
@@ -8428,17 +8922,254 @@
       "measure": "reusable policies per account",
       "max": "500",
       "adjustable": true,
-      "proof": {
-        "source": "https://developers.cloudflare.com/cloudflare-one/account-limits/"
+      "claims": {
+        "documented": {
+          "statement": "An account can have 500 reusable policies.",
+          "provider": [
+            "S9"
+          ]
+        }
       }
     },
     {
       "scope": "resource",
       "measure": "email addresses or IP addresses per rule",
       "max": "1,000",
-      "proof": {
-        "source": "https://developers.cloudflare.com/cloudflare-one/account-limits/"
+      "claims": {
+        "documented": {
+          "statement": "A rule can hold 1,000 email addresses or 1,000 IP addresses.",
+          "provider": [
+            "S9"
+          ]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies/post",
+      "basis": "specification",
+      "locations": {
+        "S1": "POST /accounts/{account_id}/access/policies"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/get",
+      "basis": "specification",
+      "locations": {
+        "S2": "GET /accounts/{account_id}/access/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies/get",
+      "basis": "specification",
+      "locations": {
+        "S3": "GET /accounts/{account_id}/access/policies"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/put",
+      "basis": "specification",
+      "locations": {
+        "S4": "PUT /accounts/{account_id}/access/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D/delete",
+      "basis": "specification",
+      "locations": {
+        "S5": "DELETE /accounts/{account_id}/access/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1policies~1%7Bpolicy_id%7D~1usage/get",
+      "basis": "specification",
+      "locations": {
+        "S6": "GET /accounts/{account_id}/access/policies/{policy_id}/usage"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/cloudflare-one/access-controls/policies/",
+      "basis": "specification",
+      "locations": {
+        "S7": "Access policies: order of execution"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/access_ssh_capabilities",
+      "basis": "specification",
+      "locations": {
+        "S8": "access_ssh_capabilities"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/cloudflare-one/account-limits/",
+      "basis": "specification",
+      "locations": {
+        "S9": "Account limits: Access"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "two policies can have the same name",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/access/policy/list.test.ts",
+      "name": "the list has the reusable policies, newest first, and not the applications' own policies",
+      "verifiedAt": "2026-12-19"
+    },
+    "T3": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "GET returns an application's own policy with its app_id, and PUT and DELETE refuse it",
+      "verifiedAt": "2026-12-19"
+    },
+    "T4": {
+      "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
+      "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
+      "verifiedAt": "2026-12-19"
+    },
+    "T5": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "a create returns the assigned id and uid, and the GET and the list return the same policy",
+      "verifiedAt": "2026-12-19"
+    },
+    "T6": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "a PUT replaces the policy: the members that it omits are removed, and the id and created_at stay",
+      "verifiedAt": "2026-12-19"
+    },
+    "T7": {
+      "path": "tests/cloudflare/access/policy/members.test.ts",
+      "name": "the name can be left out, and one of more than 150 characters is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T8": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "a PUT without a decision or include is refused and changes nothing",
+      "verifiedAt": "2026-12-19"
+    },
+    "T9": {
+      "path": "tests/cloudflare/access/policy/members.test.ts",
+      "name": "each decision is stored, and another one or none is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T10": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
+      "verifiedAt": "2026-12-19"
+    },
+    "T11": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a service token that a non_identity policy includes reaches the origin, with a JWT whose aud is the application's aud",
+      "verifiedAt": "2026-12-19"
+    },
+    "T12": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a change to a reusable policy reaches each application that uses it within seconds, and bypass opens the hostname",
+      "verifiedAt": "2026-12-19"
+    },
+    "T13": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a non_identity policy is applied before a deny policy that has a lower precedence",
+      "verifiedAt": "2026-12-19"
+    },
+    "T14": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "a rule that names a group, service token or linked application that does not exist is refused, and one that names a list, posture rule or login method is accepted",
+      "verifiedAt": "2026-12-19"
+    },
+    "T15": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "a non_identity policy refuses rules about an identity, a bypass policy also any_valid_service_token and certificate, and the other policies service_token_tag",
+      "verifiedAt": "2026-12-19"
+    },
+    "T16": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "each kind of rule is accepted by both kinds of policy and returned as sent",
+      "verifiedAt": "2026-12-19"
+    },
+    "T17": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "a group or service token that a policy names can't be deleted",
+      "verifiedAt": "2026-12-19"
+    },
+    "T18": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "an address is returned as a range, a country in capitals and an email domain in lower case",
+      "verifiedAt": "2026-12-19"
+    },
+    "T19": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a match of exclude, or a miss of require, stops a policy from matching",
+      "verifiedAt": "2026-12-19"
+    },
+    "T20": {
+      "path": "tests/cloudflare/access/policy/members.test.ts",
+      "name": "the POST and the PUT refuse the same invalid members",
+      "verifiedAt": "2026-12-19"
+    },
+    "T21": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a policy's session_duration replaces the application's in the JWT",
+      "verifiedAt": "2026-12-19"
+    },
+    "T22": {
+      "path": "tests/cloudflare/access/policy/members.test.ts",
+      "name": "every optional member of a policy is returned as sent",
+      "verifiedAt": "2026-12-19"
+    },
+    "T23": {
+      "path": "tests/cloudflare/access/application/types.test.ts",
+      "name": "ssh capabilities that are left out of the object are false, and an object without a true one is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T24": {
+      "path": "tests/cloudflare/access/policy/usage.test.ts",
+      "name": "usage and app_count follow the applications that use the policy, with paging over the applications in the order of their names",
+      "verifiedAt": "2026-12-19"
+    },
+    "T25": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "updated_at of a policy changes with a PUT, and not when an application links it or changes",
+      "verifiedAt": "2026-12-19"
+    },
+    "T26": {
+      "path": "tests/cloudflare/access/application/permissions.test.ts",
+      "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
+      "verifiedAt": "2026-12-19"
+    },
+    "T27": {
+      "path": "tests/cloudflare/access/policy/members.test.ts",
+      "name": "unknown members are ignored",
+      "verifiedAt": "2026-12-19"
+    },
+    "T28": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "the calls on a policy that does not exist fail with 404, code 12135",
+      "verifiedAt": "2026-12-19"
+    },
+    "T29": {
+      "path": "tests/cloudflare/access/policy/list.test.ts",
+      "name": "per_page takes 0 for the default and up to 1000, and a page past the last is empty",
+      "verifiedAt": "2026-12-19"
+    },
+    "T30": {
+      "path": "tests/cloudflare/access/application/permissions.test.ts",
+      "name": "the account's lists answer every token, with the applications for a group that reads or revokes applications, the policies for one that reads policies, and else nothing, and the zone's list refuses a token that can't read or revoke applications",
+      "verifiedAt": "2026-12-19"
+    },
+    "T31": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "a DELETE answers 202 with the id",
+      "verifiedAt": "2026-12-19"
+    },
+    "T32": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "a policy that an application uses can't be deleted: 409, code 12132, until the application is gone",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }

@@ -1,44 +1,47 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/access/application-policy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "Cloudflare",
   "service": "Access",
   "name": "ApplicationPolicy",
   "title": "Policy of one Access application",
   "summary": "Rules that decide who gets into one Access application, which no other application can use.",
   "identity": {
-    "fields": ["account_id", "app_id", "id"],
+    "fields": [
+      "account_id",
+      "app_id",
+      "id"
+    ],
     "notes": [
       {
         "behaviour": "The application's `policies` changes the same policies. A PUT of the application with a list that leaves the policy out deletes it.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application/policies.test.ts",
-              "name": "a PUT with a list of policies deletes the application's own policies that the list leaves out, and unlinks the reusable ones",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "deletes": {
+            "statement": "A PUT of the application with a list of policies deleted the application's own policies that the list left out.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       {
         "behaviour": "After `make_reusable`, the policy is the reusable policy `(account_id, id)`, and the calls for reusable policies change it.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-              "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-              "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "sameId": {
+            "statement": "`make_reusable` kept the policy's `id`, link and precedence.",
+            "tests": [
+              "T2"
+            ]
+          },
+          "reusable": {
+            "statement": "A linked reusable policy could not be changed through the application's policy calls.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       }
     ]
@@ -61,51 +64,80 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/access/apps/{app_id}/policies",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S1"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/apps/{app_id}/policies",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S2"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S3"
+              ]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S4"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S5"
+              ]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}/make_reusable",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D~1make_reusable/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S6"
+              ]
+            }
           }
         }
       ],
       "createOnly": true,
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The create, GET and list returned the policy without `account_id`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "notes": []
@@ -122,82 +154,136 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/access/apps/{app_id}/policies",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S1"
+              ]
+            }
           }
         },
         {
           "call": "POST /zones/{zone_id}/access/apps/{app_id}/policies",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S7"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/apps/{app_id}/policies",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S2"
+              ]
+            }
           }
         },
         {
           "call": "GET /zones/{zone_id}/access/apps/{app_id}/policies",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S8"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S3"
+              ]
+            }
           }
         },
         {
           "call": "GET /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S9"
+              ]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S4"
+              ]
+            }
           }
         },
         {
           "call": "PUT /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S10"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S5"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S11"
+              ]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}/make_reusable",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D~1make_reusable/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S6"
+              ]
+            }
           }
         }
       ],
       "createOnly": true,
       "neverReturned": {
         "note": "`GET /accounts/{account_id}/access/policies/{policy_id}` returns it.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The responses left out `app_id`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "references": {
@@ -214,27 +300,25 @@
             "kind": "not found",
             "message": "access.api.error.unknown_application"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A create for a missing application failed with 404, code 11021.",
+              "tests": [
+                "T5"
+              ]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "The policy is deleted with the application.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/lifecycle.test.ts",
-                "name": "a DELETE answers 202 with the id, deletes the application's own policies and CA, and keeps the reusable policies, and the hostname can be used again at once",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "cascade": {
+              "statement": "Deleting an application deleted its own policies.",
+              "tests": [
+                "T6"
+              ]
+            }
           }
         }
       },
@@ -259,62 +343,97 @@
         "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}/make_reusable"
       ],
       "immutable": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-              "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "put": {
+            "statement": "A PUT kept the `id`.",
+            "tests": [
+              "T7"
+            ]
+          },
+          "converted": {
+            "statement": "`make_reusable` kept the `id`.",
+            "tests": [
+              "T2"
+            ]
+          }
         }
       },
       "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S3"
+              ]
+            }
           }
         },
         {
           "call": "GET /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S9"
+              ]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S4"
+              ]
+            }
           }
         },
         {
           "call": "PUT /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S10"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S5"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S11"
+              ]
+            }
           }
         },
         {
           "call": "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}/make_reusable",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D~1make_reusable/put"
+          "claims": {
+            "required": {
+              "statement": "The call requires `policy_id` in the path.",
+              "provider": [
+                "S6"
+              ]
+            }
           }
         }
       ],
@@ -345,14 +464,13 @@
       ],
       "readWhenNeverSet": {
         "assigned": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "assigned": {
+            "statement": "A create without `precedence` was given the next one of the application.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "rejectedInputs": [
@@ -367,14 +485,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: policy precedences must be unique"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
-                "name": "a POST takes any free positive precedence, 0 means the next one, and one that is taken or negative is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A POST with a precedence that another policy had failed with this error.",
+              "tests": [
+                "T8"
+              ]
+            }
           }
         },
         {
@@ -384,14 +501,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: policy precedence is negative"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
-                "name": "a POST takes any free positive precedence, 0 means the next one, and one that is taken or negative is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A POST with a negative precedence failed with this error.",
+              "tests": [
+                "T8"
+              ]
+            }
           }
         }
       ],
@@ -399,32 +515,31 @@
         {
           "behaviour": "Without it, or with 0, the policy gets the highest precedence of the application plus 1. That is also so for a PUT: send the current value to keep the place.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
-                "name": "a POST takes any free positive precedence, 0 means the next one, and one that is taken or negative is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "post": {
+              "statement": "A POST took any free positive precedence, and 0 meant the next one.",
+              "tests": [
+                "T8"
+              ]
+            },
+            "put": {
+              "statement": "A PUT that sent no precedence gave the policy the last one.",
+              "tests": [
+                "T7"
+              ]
+            }
           }
         },
         {
           "behaviour": "A PUT moves the policy to its new place, also a place that another policy has. The policies between the old and the new place each move one step towards the old one, so a PUT changes the `precedence` of other policies.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
-                "name": "a PUT with a precedence moves the policy to that place, and the policies between the old and the new place move one step towards the old one",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "moves": {
+              "statement": "A PUT with a precedence moved the policy there, and the policies between the old and new places each moved one step towards the old one.",
+              "tests": [
+                "T9"
+              ]
+            }
           }
         }
       ]
@@ -457,19 +572,19 @@
         {
           "behaviour": "A policy without a name, or with an empty one, is created and returned without `name`. Names are not unique.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "the name can be left out, and one of more than 150 characters is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
-                "name": "two policies can have the same name",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "omittable": {
+              "statement": "A reusable policy created without a name, or with an empty one, was returned without `name`.",
+              "tests": [
+                "T10"
+              ]
+            },
+            "notUnique": {
+              "statement": "Two reusable policies had the same name.",
+              "tests": [
+                "T11"
+              ]
+            }
           }
         }
       ]
@@ -497,7 +612,12 @@
         "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
         "PUT /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
       ],
-      "values": ["allow", "deny", "non_identity", "bypass"],
+      "values": [
+        "allow",
+        "deny",
+        "non_identity",
+        "bypass"
+      ],
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/access/apps/{app_id}/policies",
@@ -506,14 +626,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: unrecognized policy decision"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "the POST refuses a policy without a decision or include",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "A POST through the account without `decision` failed with this error.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         },
         {
@@ -523,14 +642,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: unrecognized policy decision"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "the POST refuses a policy without a decision or include",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "A POST without `decision` was refused with this error.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         }
       ],
@@ -542,14 +660,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: unrecognized policy decision"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/members.test.ts",
-                "name": "each decision is stored, and another one or none is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A create of a reusable policy with the decision `block` failed with this error.",
+              "tests": [
+                "T13"
+              ]
+            }
           }
         }
       ],
@@ -557,33 +674,37 @@
         {
           "behaviour": "`non_identity` lets in requests with a service token or another credential that needs no login. `bypass` turns Access off for the request.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a service token that a non_identity policy includes reaches the origin, with a JWT whose aud is the application's aud",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a change to a reusable policy reaches each application that uses it within seconds, and bypass opens the hostname",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "serviceToken": {
+              "statement": "A request with a service token that a `non_identity` policy includes reached the origin.",
+              "tests": [
+                "T14"
+              ]
+            },
+            "bypass": {
+              "statement": "A `bypass` policy opened the hostname.",
+              "tests": [
+                "T15"
+              ]
+            }
           }
         },
         {
           "behaviour": "`bypass` and `non_identity` policies are evaluated first, in the order of `precedence`, and then `allow` and `deny` policies. A `non_identity` policy lets a request in although a `deny` policy for everyone has a lower precedence.",
           "status": "verified",
-          "proof": {
-            "source": "https://developers.cloudflare.com/cloudflare-one/access-controls/policies/",
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a non_identity policy is applied before a deny policy that has a lower precedence",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "documented": {
+              "statement": "Cloudflare evaluates Service Auth and Bypass policies first, in their order, and then Block and Allow policies.",
+              "provider": [
+                "S12"
+              ]
+            },
+            "observed": {
+              "statement": "A `non_identity` policy let a request in although a `deny` policy had a lower precedence.",
+              "tests": [
+                "T16"
+              ]
+            }
           }
         }
       ]
@@ -1127,14 +1248,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: include field should not be empty"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "the POST refuses a policy without a decision or include",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "A POST through the account without `include` failed with this error.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         },
         {
@@ -1144,14 +1264,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: include field should not be empty"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "the POST refuses a policy without a decision or include",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "omitted": {
+              "statement": "A POST without `include` was refused with this error.",
+              "tests": [
+                "T12"
+              ]
+            }
           }
         }
       ],
@@ -1163,14 +1282,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: include field should not be empty"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A create of a reusable policy with `include: []` failed with this error.",
+              "tests": [
+                "T17"
+              ]
+            }
           }
         },
         {
@@ -1180,61 +1298,64 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid 'include' configuration"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a rule that names a group, service token or linked application that does not exist is refused, and one that names a list, posture rule or login method is accepted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "unknownRule": {
+              "statement": "For a reusable policy, an unknown rule kind, an `ip` that wasn't an address and a `geo` that wasn't a country were refused with this error.",
+              "tests": [
+                "T17"
+              ]
+            },
+            "unknownReference": {
+              "statement": "A reusable policy naming a missing `group`, `service_token`, `linked_app_token`, `github-organization` or `gsuite` was refused with this error.",
+              "tests": [
+                "T18"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "a rule about an identity, such as `email`, `login_method` or a `group` with such a rule, in a `non_identity` or `bypass` policy, and `any_valid_service_token` or `certificate` in a `bypass` policy",
           "when": {
             "field": "decision",
-            "is": ["non_identity", "bypass"]
+            "is": [
+              "non_identity",
+              "bypass"
+            ]
           },
           "error": {
             "code": "12130",
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid 'include' configuration"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a non_identity policy refuses rules about an identity, a bypass policy also any_valid_service_token and certificate, and the other policies service_token_tag",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A reusable `non_identity` policy refused rules about an identity, and a `bypass` one also refused `any_valid_service_token` and `certificate`, with this error.",
+              "tests": [
+                "T19"
+              ]
+            }
           }
         },
         {
           "valueOrPattern": "`service_token_tag`",
           "when": {
             "field": "decision",
-            "not": ["non_identity"]
+            "not": [
+              "non_identity"
+            ]
           },
           "error": {
             "code": "12130",
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid 'include' configuration"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a non_identity policy refuses rules about an identity, a bypass policy also any_valid_service_token and certificate, and the other policies service_token_tag",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "Reusable `allow`, `deny` and `bypass` policies refused `service_token_tag` with this error.",
+              "tests": [
+                "T19"
+              ]
+            }
           }
         },
         {
@@ -1244,14 +1365,13 @@
             "kind": "invalid input",
             "message": "access.api.error.invalid_request: invalid auth_context rule: can only be assigned to required in policy"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A reusable policy with `auth_context` in `include` or `exclude` failed with this error.",
+              "tests": [
+                "T17"
+              ]
+            }
           }
         }
       ],
@@ -1259,66 +1379,61 @@
         {
           "behaviour": "A rule is an object with one member, which names its kind. An object with two kinds is stored as two rules.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "each kind of rule is accepted by both kinds of policy and returned as sent",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "kinds": {
+              "statement": "Each kind of rule was returned as sent by an application's own and a reusable policy, and a reusable rule object with two kinds was stored as two rules.",
+              "tests": [
+                "T20"
+              ]
+            }
           }
         },
         {
           "behaviour": "An Access group or a service token that a rule names can't be deleted while the policy has the rule.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a group or service token that a policy names can't be deleted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "blocked": {
+              "statement": "While a reusable policy named a group and a service token, deleting either failed with 400.",
+              "tests": [
+                "T21"
+              ]
+            }
           }
         },
         {
           "behaviour": "An `azureAD` rule is returned with an extra member `name`, which is empty.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a rule that names a group, service token or linked application that does not exist is refused, and one that names a list, posture rule or login method is accepted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "emptyName": {
+              "statement": "A reusable policy's `azureAD` rule was returned with an added, empty `name`.",
+              "tests": [
+                "T18"
+              ]
+            }
           }
         },
         {
           "behaviour": "An address without a prefix is returned with one, such as `192.0.2.1/32`, and the host bits of a range are cleared. A country code is returned in capitals and an email domain in lower case. An email address is returned as sent.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "an address is returned as a range, a country in capitals and an email domain in lower case",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "normalised": {
+              "statement": "In a reusable policy, an address without a prefix was returned with one, host bits of a range were cleared, a country came back in capitals, an email domain in lower case and an email address as sent.",
+              "tests": [
+                "T22"
+              ]
+            }
           }
         },
         {
           "behaviour": "A rule that names a Gateway list, a device posture check, a login method, or the identity provider of `azureAD`, `okta`, `saml`, `oidc` or `auth_context` is accepted when that resource does not exist.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/policy/rules.test.ts",
-                "name": "a rule that names a group, service token or linked application that does not exist is refused, and one that names a list, posture rule or login method is accepted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "accepted": {
+              "statement": "A reusable policy naming a Gateway list, device posture check, login method, or the identity provider of `azureAD`, `okta`, `saml` or `oidc` was accepted although none existed.",
+              "tests": [
+                "T18"
+              ]
+            }
           }
         }
       ]
@@ -1856,14 +1971,13 @@
       ],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "emptyList": {
+            "statement": "A policy created without `exclude` was returned with `[]`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "clearedBy": [
@@ -1872,28 +1986,26 @@
       ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `exclude` emptied it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A match stops the policy from matching, whatever `include` and `require` say.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a match of exclude, or a miss of require, stops a policy from matching",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "stops": {
+              "statement": "A match of `exclude` stopped a policy from matching.",
+              "tests": [
+                "T23"
+              ]
+            }
           }
         }
       ]
@@ -2431,14 +2543,13 @@
       ],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "emptyList": {
+            "statement": "A policy created without `require` was returned with `[]`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "clearedBy": [
@@ -2447,28 +2558,26 @@
       ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `require` emptied it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A visitor that misses one of them does not match the policy.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/enforcement.test.ts",
-                "name": "a match of exclude, or a miss of require, stops a policy from matching",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "stops": {
+              "statement": "A miss of `require` stopped a policy from matching.",
+              "tests": [
+                "T23"
+              ]
+            }
           }
         }
       ]
@@ -2503,26 +2612,24 @@
       ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `session_duration` removed it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `session_duration`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "notes": []
@@ -2556,26 +2663,24 @@
       ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `purpose_justification_required` removed it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `purpose_justification_required`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "notes": []
@@ -2609,26 +2714,24 @@
       ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `purpose_justification_prompt` removed it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `purpose_justification_prompt`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "notes": []
@@ -2662,26 +2765,24 @@
       ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `approval_required` removed it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `approval_required`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "notes": []
@@ -2715,26 +2816,24 @@
       ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `approval_groups` removed it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `approval_groups`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "fields": [
@@ -2845,26 +2944,24 @@
       ],
       "clearRequest": {
         "omit": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omit": {
+            "statement": "A PUT that omitted `connection_rules` removed it.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "omitted": {
+            "statement": "A new policy was returned without `connection_rules`.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "fields": [
@@ -2942,14 +3039,13 @@
               ],
               "readWhenNeverSet": {
                 "value": "false",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/cloudflare/access/application/types.test.ts",
-                      "name": "an infrastructure application takes only its own allow policies with connection rules, and refuses the rule everyone, links and make_reusable",
-                      "verifiedAt": "2026-12-19"
-                    }
-                  ]
+                "claims": {
+                  "false": {
+                    "statement": "SSH connection rules sent without `allow_email_alias` were returned with it `false`.",
+                    "tests": [
+                      "T24"
+                    ]
+                  }
                 }
               },
               "notes": []
@@ -2985,14 +3081,13 @@
                     "kind": "invalid input",
                     "message": "access.api.error.invalid_request: ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding"
                   },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/cloudflare/access/application/types.test.ts",
-                        "name": "ssh capabilities that are left out of the object are false, and an object without a true one is refused",
-                        "verifiedAt": "2026-12-19"
-                      }
-                    ]
+                  "claims": {
+                    "refused": {
+                      "statement": "A `capabilities` object with no `true` member failed with this error.",
+                      "tests": [
+                        "T25"
+                      ]
+                    }
                   }
                 }
               ],
@@ -3102,15 +3197,19 @@
                 {
                   "behaviour": "Without it, Access allows a shell, commands and SFTP. A member that is left out of the object is `false`.",
                   "status": "verified",
-                  "proof": {
-                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/access_ssh_capabilities",
-                    "tests": [
-                      {
-                        "path": "tests/cloudflare/access/application/types.test.ts",
-                        "name": "ssh capabilities that are left out of the object are false, and an object without a true one is refused",
-                        "verifiedAt": "2026-12-19"
-                      }
-                    ]
+                  "claims": {
+                    "documented": {
+                      "statement": "Omitting `capabilities` allows shell, exec and SFTP, and actions left out of the object are `false`.",
+                      "provider": [
+                        "S13"
+                      ]
+                    },
+                    "omittedFalse": {
+                      "statement": "Members left out of the object were `false`.",
+                      "tests": [
+                        "T25"
+                      ]
+                    }
                   }
                 }
               ]
@@ -3350,14 +3449,13 @@
       ],
       "missingFromApiModel": true,
       "immutable": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "A PUT kept `uid`.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "notes": []
@@ -3378,14 +3476,13 @@
         "PUT /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
       ],
       "immutable": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "kept": {
+            "statement": "A PUT kept `created_at`.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "notes": []
@@ -3414,14 +3511,13 @@
         {
           "behaviour": "It stays when a change to another policy moves this one.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "updated_at of an application's own policy changes with a PUT of the policy, and not when another policy moves or the application changes",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "stays": {
+              "statement": "`updated_at` changed with a PUT of the policy, and not when another policy moved or the application changed.",
+              "tests": [
+                "T26"
+              ]
+            }
           }
         }
       ]
@@ -3638,39 +3734,53 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "every optional member of an application's own policy is returned as sent",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "created": {
+          "statement": "A create returned the assigned `id` and the next precedence.",
+          "tests": [
+            "T4"
+          ]
+        },
+        "optional": {
+          "statement": "Every optional member of an application's own policy was returned as sent.",
+          "tests": [
+            "T27"
+          ]
+        },
+        "permissions": {
+          "statement": "Each account permission group allowed the calls that it names, and the other groups were refused with 403.",
+          "tests": [
+            "T28"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The documentation says that new applications can't get policies of their own. The call makes them.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-                "verifiedAt": "2026-12-19"
-              }
-            ],
-            "contradicts": "https://developers.cloudflare.com/cloudflare-one/access-controls/policies/policy-management/"
-          }
+          "claims": {
+            "documented": {
+              "statement": "Legacy policies, which are scoped to one application, can't be added to newly created Access applications.",
+              "provider": [
+                "S14"
+              ]
+            },
+            "created": {
+              "statement": "The call made a policy for a newly created application.",
+              "tests": [
+                "T4"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "created"
+              ],
+              "reason": "The documentation says new applications can't get policies of their own, but the call made one."
+            }
+          ]
         }
       ]
     },
@@ -3829,14 +3939,13 @@
         }
       ],
       "permission": "Access: Policies Read, Access: Policies Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "returned": {
+          "statement": "GET returned the policy as the create did.",
+          "tests": [
+            "T4"
+          ]
+        }
       },
       "notes": [],
       "notFound": {
@@ -3845,14 +3954,13 @@
           "kind": "not found",
           "message": "access.api.error.policy_not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "GET of a missing policy failed with this error.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       }
     },
@@ -4038,50 +4146,49 @@
         }
       ],
       "permission": "Access: Policies Read, Access: Policies Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "the list is paged, with 200 policies on a page by default, and each page is in the order of precedence but the pages are not, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "listed": {
+          "statement": "The list returned the same policy as the create.",
+          "tests": [
+            "T4"
+          ]
+        },
+        "paged": {
+          "statement": "The list was paged, with 200 policies on a page by default.",
+          "tests": [
+            "T29"
+          ]
+        },
+        "permissions": {
+          "statement": "Each account permission group allowed the calls that it names, and the other groups were refused with 403.",
+          "tests": [
+            "T28"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The list also has the reusable policies that the application uses, with `reusable` `true`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "linked": {
+              "statement": "The list also had a linked reusable policy.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         },
         {
           "behaviour": "Each page is in the order of `precedence`, but the pages are not. Read every page, then sort.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "the list is paged, with 200 policies on a page by default, and each page is in the order of precedence but the pages are not, through the account and the zone",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "ordering": {
+              "statement": "Each page was in the order of `precedence`, but the pages were not.",
+              "tests": [
+                "T29"
+              ]
+            }
           }
         }
       ],
@@ -4092,14 +4199,13 @@
           "kind": "not found",
           "message": "access.api.error.unknown_application"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "A list for a missing application failed with this error.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       }
     },
@@ -4318,27 +4424,25 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "replaces": {
+          "statement": "A PUT replaced the policy, and gave it the last precedence when it sent none.",
+          "tests": [
+            "T7"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "A reusable policy is refused with code 12130.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A PUT of a linked reusable policy failed with 400.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         }
       ],
@@ -4349,14 +4453,13 @@
           "kind": "not found",
           "message": "access.api.error.policy_not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "PUT of a missing policy failed with this error.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       }
     },
@@ -4415,32 +4518,31 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a DELETE answers 202 with the id and the application no longer has the policy, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "deletes": {
+          "statement": "A DELETE answered 202 with the `id`, and the application no longer had the policy.",
+          "tests": [
+            "T30"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "A reusable policy is refused with code 12130. To unlink it, send the application's `policies` without it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/application/policies.test.ts",
-                "name": "a PUT with a list of policies deletes the application's own policies that the list leaves out, and unlinks the reusable ones",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A DELETE of a linked reusable policy failed with 400.",
+              "tests": [
+                "T3"
+              ]
+            },
+            "unlink": {
+              "statement": "A PUT of the application's `policies` without it unlinked a reusable policy.",
+              "tests": [
+                "T1"
+              ]
+            }
           }
         }
       ],
@@ -4450,14 +4552,13 @@
           "kind": "not found",
           "message": "access.api.error.not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "DELETE of a missing policy failed with this error.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       }
     },
@@ -4673,34 +4774,47 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "every optional member of an application's own policy is returned as sent",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "created": {
+          "statement": "A create through the zone returned the assigned `id` and the next precedence.",
+          "tests": [
+            "T4"
+          ]
+        },
+        "optional": {
+          "statement": "Every optional member of an application's own policy was returned as sent.",
+          "tests": [
+            "T27"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The documentation says that new applications can't get policies of their own. The call makes them.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-                "verifiedAt": "2026-12-19"
-              }
-            ],
-            "contradicts": "https://developers.cloudflare.com/cloudflare-one/access-controls/policies/policy-management/"
-          }
+          "claims": {
+            "documented": {
+              "statement": "Legacy policies, which are scoped to one application, can't be added to newly created Access applications.",
+              "provider": [
+                "S14"
+              ]
+            },
+            "created": {
+              "statement": "The call made a policy for a newly created application.",
+              "tests": [
+                "T4"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "created"
+              ],
+              "reason": "The documentation says new applications can't get policies of their own, but the call made one."
+            }
+          ]
         }
       ]
     },
@@ -4861,14 +4975,13 @@
         }
       ],
       "permission": "Access: Policies Read, Access: Policies Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "returned": {
+          "statement": "GET through the zone returned the same policy.",
+          "tests": [
+            "T4"
+          ]
+        }
       },
       "notes": [],
       "notFound": {
@@ -4877,14 +4990,13 @@
           "kind": "not found",
           "message": "access.api.error.policy_not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "GET of a missing policy failed with this error.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       }
     },
@@ -5072,65 +5184,77 @@
         }
       ],
       "permission": "Access: Policies Read, Access: Policies Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "the list is paged, with 200 policies on a page by default, and each page is in the order of precedence but the pages are not, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "listed": {
+          "statement": "The list through the zone returned the same policy.",
+          "tests": [
+            "T4"
+          ]
+        },
+        "paged": {
+          "statement": "The list was paged, with 200 policies on a page by default.",
+          "tests": [
+            "T29"
+          ]
+        },
+        "permissions": {
+          "statement": "Each account permission group allowed the calls that it names through the zone, and the other groups were refused with 403.",
+          "tests": [
+            "T28"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The list also has the reusable policies that the application uses, with `reusable` `true`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "linked": {
+              "statement": "The list also had a linked reusable policy.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         },
         {
           "behaviour": "Each page is in the order of `precedence`, but the pages are not. Read every page, then sort.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "the list is paged, with 200 policies on a page by default, and each page is in the order of precedence but the pages are not, through the account and the zone",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "ordering": {
+              "statement": "Each page was in the order of `precedence`, but the pages were not.",
+              "tests": [
+                "T29"
+              ]
+            }
           }
         },
         {
           "behaviour": "The call takes `page` and `per_page`, though the API model's path for zones has no parameters.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "the list is paged, with 200 policies on a page by default, and each page is in the order of precedence but the pages are not, through the account and the zone",
-                "verifiedAt": "2026-12-19"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/get"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The zone list takes no query parameters.",
+              "provider": [
+                "S8"
+              ]
+            },
+            "paged": {
+              "statement": "The list through the zone was paged.",
+              "tests": [
+                "T29"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "paged"
+              ],
+              "reason": "The API model's zone path has no parameters, but the call paged."
+            }
+          ]
         }
       ],
       "pageParameter": "page",
@@ -5140,14 +5264,13 @@
           "kind": "not found",
           "message": "access.api.error.unknown_application"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "A list for a missing application failed with this error.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       }
     },
@@ -5368,27 +5491,25 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "replaces": {
+          "statement": "A PUT through the zone replaced the policy.",
+          "tests": [
+            "T7"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "A reusable policy is refused with code 12130.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A PUT of a linked reusable policy failed with 400.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         }
       ],
@@ -5399,14 +5520,13 @@
           "kind": "not found",
           "message": "access.api.error.policy_not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "PUT of a missing policy failed with this error.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       }
     },
@@ -5467,32 +5587,31 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a DELETE answers 202 with the id and the application no longer has the policy, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "deletes": {
+          "statement": "A DELETE answered 202 with the `id`, and the application no longer had the policy.",
+          "tests": [
+            "T30"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "A reusable policy is refused with code 12130. To unlink it, send the application's `policies` without it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/application/policies.test.ts",
-                "name": "a PUT with a list of policies deletes the application's own policies that the list leaves out, and unlinks the reusable ones",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A DELETE of a linked reusable policy failed with 400.",
+              "tests": [
+                "T3"
+              ]
+            },
+            "unlink": {
+              "statement": "A PUT of the application's `policies` without it unlinked a reusable policy.",
+              "tests": [
+                "T1"
+              ]
+            }
           }
         }
       ],
@@ -5502,14 +5621,13 @@
           "kind": "not found",
           "message": "access.api.error.not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "DELETE of a missing policy failed with this error.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       }
     },
@@ -5577,54 +5695,64 @@
         }
       ],
       "permission": "Access: Policies Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-            "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "converts": {
+          "statement": "The call made the policy reusable, keeping its `id`, link and precedence.",
+          "tests": [
+            "T2"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The answer is the policy, though the API model gives a list.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
-                "verifiedAt": "2026-12-19"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D~1make_reusable/put"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The response is a list.",
+              "provider": [
+                "S6"
+              ]
+            },
+            "single": {
+              "statement": "The response was the policy.",
+              "tests": [
+                "T2"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "single"
+              ],
+              "reason": "The API model gives a list, but the call answered with one policy."
+            }
+          ]
         },
         {
           "behaviour": "The policy keeps its optional members.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "make_reusable keeps the optional members and changes updated_at",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "kept": {
+              "statement": "The policy kept its optional members.",
+              "tests": [
+                "T31"
+              ]
+            }
           }
         },
         {
           "behaviour": "The policy of an infrastructure application can't be converted.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application/types.test.ts",
-                "name": "an infrastructure application takes only its own allow policies with connection rules, and refuses the rule everyone, links and make_reusable",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "An infrastructure application refused `make_reusable`.",
+              "tests": [
+                "T24"
+              ]
+            }
           }
         }
       ]
@@ -5643,26 +5771,24 @@
       ],
       "onCreateIfExists": {
         "sameInput": "duplicate",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
-              "name": "a POST takes any free positive precedence, 0 means the next one, and one that is taken or negative is refused",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "duplicate": {
+            "statement": "A create with a precedence that another policy had was refused.",
+            "tests": [
+              "T8"
+            ]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GET and the list returned a new policy at once.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       },
       "notes": []
@@ -5698,41 +5824,38 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "A read right after a PUT returned the change.",
+            "tests": [
+              "T7"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "A policy that became reusable can't become an application's own again: PUT and DELETE through the application refuse it.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "PUT and DELETE through the application refused a linked reusable policy. The test didn't use a converted one.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         },
         {
           "behaviour": "The policy then stays when the application is deleted.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "a converted policy stays when the application that made it is deleted",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "stays": {
+              "statement": "A converted policy stayed when its application was deleted.",
+              "tests": [
+                "T32"
+              ]
+            }
           }
         }
       ]
@@ -5749,14 +5872,13 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "a DELETE answers 202 with the id and the application no longer has the policy, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "The application no longer had the policy right after the DELETE.",
+            "tests": [
+              "T30"
+            ]
+          }
         }
       },
       "notes": []
@@ -5788,69 +5910,42 @@
         "DELETE /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
-            "name": "a POST takes any free positive precedence, 0 means the next one, and one that is taken or negative is refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "the POST refuses a policy without a decision or include",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-            "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "invalid": {
+          "statement": "A taken or negative precedence, a POST without `decision` or `include`, and a change of a reusable policy were refused with 400.",
+          "tests": [
+            "T8",
+            "T12",
+            "T3"
+          ]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
-              "name": "a POST takes any free positive precedence, 0 means the next one, and one that is taken or negative is refused",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-              "name": "the POST refuses a policy without a decision or include",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-              "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused requests made or changed nothing.",
+            "tests": [
+              "T8",
+              "T12",
+              "T3"
+            ]
+          }
         }
       },
       "notes": [
         {
           "behaviour": "The message starts with `access.api.error.invalid_request: ` and the reason. For a policy or rule, `error_chain` has the detail, such as `invalid country code`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
-                "name": "a POST takes any free positive precedence, 0 means the next one, and one that is taken or negative is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-                "name": "the POST refuses a policy without a decision or include",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-                "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "prefix": {
+              "statement": "The refusals gave their reason after `invalid_request: ` or `access.api.error.invalid_request: `.",
+              "tests": [
+                "T8",
+                "T12",
+                "T3"
+              ]
+            }
           }
         }
       ]
@@ -5873,14 +5968,13 @@
         "DELETE /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "missingApp": {
+          "statement": "A call for a missing application failed with 404, code 11021.",
+          "tests": [
+            "T5"
+          ]
+        }
       }
     },
     {
@@ -5895,14 +5989,13 @@
         "PUT /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "GET and PUT of a missing policy failed with 404, code 12083.",
+          "tests": [
+            "T5"
+          ]
+        }
       }
     },
     {
@@ -5915,14 +6008,13 @@
         "DELETE /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
-            "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "missing": {
+          "statement": "DELETE of a missing policy failed with 404, code 12135.",
+          "tests": [
+            "T5"
+          ]
+        }
       }
     },
     {
@@ -5935,25 +6027,23 @@
         "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}/make_reusable"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-            "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "twice": {
+          "statement": "A second `make_reusable` of the policy failed with 409, code 12132.",
+          "tests": [
+            "T2"
+          ]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
-              "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused second call changed nothing.",
+            "tests": [
+              "T2"
+            ]
+          }
         }
       }
     },
@@ -5971,19 +6061,19 @@
         "DELETE /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}",
         "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}/make_reusable"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "a permission group on one zone allows the same calls through the zone, and none through the account",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "account": {
+          "statement": "Calls outside a token's account permission groups were refused with 403, code 1010.",
+          "tests": [
+            "T28"
+          ]
+        },
+        "zone": {
+          "statement": "A permission group on one zone allowed the same calls through the zone, and none through the account.",
+          "tests": [
+            "T33"
+          ]
+        }
       }
     },
     {
@@ -5999,21 +6089,283 @@
         "PUT /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}",
         "DELETE /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "a permission group on one zone allows the same calls through the zone, and none through the account",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "zone": {
+          "statement": "Calls through the zone outside a token's permission groups were refused with 403.",
+          "tests": [
+            "T28",
+            "T33"
+          ]
+        }
       }
     }
   ],
-  "limits": []
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/post",
+      "basis": "specification",
+      "locations": {
+        "S1": "POST /accounts/{account_id}/access/apps/{app_id}/policies"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/get",
+      "basis": "specification",
+      "locations": {
+        "S2": "GET /accounts/{account_id}/access/apps/{app_id}/policies"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/get",
+      "basis": "specification",
+      "locations": {
+        "S3": "GET /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/put",
+      "basis": "specification",
+      "locations": {
+        "S4": "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/delete",
+      "basis": "specification",
+      "locations": {
+        "S5": "DELETE /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D~1make_reusable/put",
+      "basis": "specification",
+      "locations": {
+        "S6": "PUT /accounts/{account_id}/access/apps/{app_id}/policies/{policy_id}/make_reusable"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/post",
+      "basis": "specification",
+      "locations": {
+        "S7": "POST /zones/{zone_id}/access/apps/{app_id}/policies"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies/get",
+      "basis": "specification",
+      "locations": {
+        "S8": "GET /zones/{zone_id}/access/apps/{app_id}/policies"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/get",
+      "basis": "specification",
+      "locations": {
+        "S9": "GET /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/put",
+      "basis": "specification",
+      "locations": {
+        "S10": "PUT /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1policies~1%7Bpolicy_id%7D/delete",
+      "basis": "specification",
+      "locations": {
+        "S11": "DELETE /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/cloudflare-one/access-controls/policies/",
+      "basis": "specification",
+      "locations": {
+        "S12": "Access policies: order of execution"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/access_ssh_capabilities",
+      "basis": "specification",
+      "locations": {
+        "S13": "access_ssh_capabilities"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/cloudflare-one/access-controls/policies/policy-management/",
+      "basis": "specification",
+      "locations": {
+        "S14": "Legacy policies"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/access/application/policies.test.ts",
+      "name": "a PUT with a list of policies deletes the application's own policies that the list leaves out, and unlinks the reusable ones",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
+      "name": "make_reusable keeps the id, the link and the precedence, and a second call is refused with 409, code 12132",
+      "verifiedAt": "2026-12-19"
+    },
+    "T3": {
+      "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
+      "name": "the list has linked reusable policies, and PUT and DELETE refuse them with 400",
+      "verifiedAt": "2026-12-19"
+    },
+    "T4": {
+      "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
+      "name": "a create returns the assigned id and the next precedence, and the GET and the list return the same policy, through the account and the zone",
+      "verifiedAt": "2026-12-19"
+    },
+    "T5": {
+      "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
+      "name": "a missing application gives 404 with code 11021, and a missing policy 404 with code 12083 from GET and PUT and 12135 from DELETE",
+      "verifiedAt": "2026-12-19"
+    },
+    "T6": {
+      "path": "tests/cloudflare/access/application/lifecycle.test.ts",
+      "name": "a DELETE answers 202 with the id, deletes the application's own policies and CA, and keeps the reusable policies, and the hostname can be used again at once",
+      "verifiedAt": "2026-12-19"
+    },
+    "T7": {
+      "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
+      "name": "a PUT replaces the policy and gives it the last precedence when it sends none, through the account and the zone",
+      "verifiedAt": "2026-12-19"
+    },
+    "T8": {
+      "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
+      "name": "a POST takes any free positive precedence, 0 means the next one, and one that is taken or negative is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T9": {
+      "path": "tests/cloudflare/access/application-policy/precedence.test.ts",
+      "name": "a PUT with a precedence moves the policy to that place, and the policies between the old and the new place move one step towards the old one",
+      "verifiedAt": "2026-12-19"
+    },
+    "T10": {
+      "path": "tests/cloudflare/access/policy/members.test.ts",
+      "name": "the name can be left out, and one of more than 150 characters is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T11": {
+      "path": "tests/cloudflare/access/policy/lifecycle.test.ts",
+      "name": "two policies can have the same name",
+      "verifiedAt": "2026-12-19"
+    },
+    "T12": {
+      "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
+      "name": "the POST refuses a policy without a decision or include",
+      "verifiedAt": "2026-12-19"
+    },
+    "T13": {
+      "path": "tests/cloudflare/access/policy/members.test.ts",
+      "name": "each decision is stored, and another one or none is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T14": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a service token that a non_identity policy includes reaches the origin, with a JWT whose aud is the application's aud",
+      "verifiedAt": "2026-12-19"
+    },
+    "T15": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a change to a reusable policy reaches each application that uses it within seconds, and bypass opens the hostname",
+      "verifiedAt": "2026-12-19"
+    },
+    "T16": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a non_identity policy is applied before a deny policy that has a lower precedence",
+      "verifiedAt": "2026-12-19"
+    },
+    "T17": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "an unknown rule, a bad address or country, and an empty include are refused, and auth_context outside require",
+      "verifiedAt": "2026-12-19"
+    },
+    "T18": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "a rule that names a group, service token or linked application that does not exist is refused, and one that names a list, posture rule or login method is accepted",
+      "verifiedAt": "2026-12-19"
+    },
+    "T19": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "a non_identity policy refuses rules about an identity, a bypass policy also any_valid_service_token and certificate, and the other policies service_token_tag",
+      "verifiedAt": "2026-12-19"
+    },
+    "T20": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "each kind of rule is accepted by both kinds of policy and returned as sent",
+      "verifiedAt": "2026-12-19"
+    },
+    "T21": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "a group or service token that a policy names can't be deleted",
+      "verifiedAt": "2026-12-19"
+    },
+    "T22": {
+      "path": "tests/cloudflare/access/policy/rules.test.ts",
+      "name": "an address is returned as a range, a country in capitals and an email domain in lower case",
+      "verifiedAt": "2026-12-19"
+    },
+    "T23": {
+      "path": "tests/cloudflare/access/application/enforcement.test.ts",
+      "name": "a match of exclude, or a miss of require, stops a policy from matching",
+      "verifiedAt": "2026-12-19"
+    },
+    "T24": {
+      "path": "tests/cloudflare/access/application/types.test.ts",
+      "name": "an infrastructure application takes only its own allow policies with connection rules, and refuses the rule everyone, links and make_reusable",
+      "verifiedAt": "2026-12-19"
+    },
+    "T25": {
+      "path": "tests/cloudflare/access/application/types.test.ts",
+      "name": "ssh capabilities that are left out of the object are false, and an object without a true one is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T26": {
+      "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
+      "name": "updated_at of an application's own policy changes with a PUT of the policy, and not when another policy moves or the application changes",
+      "verifiedAt": "2026-12-19"
+    },
+    "T27": {
+      "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
+      "name": "every optional member of an application's own policy is returned as sent",
+      "verifiedAt": "2026-12-19"
+    },
+    "T28": {
+      "path": "tests/cloudflare/access/application/permissions.test.ts",
+      "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
+      "verifiedAt": "2026-12-19"
+    },
+    "T29": {
+      "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
+      "name": "the list is paged, with 200 policies on a page by default, and each page is in the order of precedence but the pages are not, through the account and the zone",
+      "verifiedAt": "2026-12-19"
+    },
+    "T30": {
+      "path": "tests/cloudflare/access/application-policy/lifecycle.test.ts",
+      "name": "a DELETE answers 202 with the id and the application no longer has the policy, through the account and the zone",
+      "verifiedAt": "2026-12-19"
+    },
+    "T31": {
+      "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
+      "name": "make_reusable keeps the optional members and changes updated_at",
+      "verifiedAt": "2026-12-19"
+    },
+    "T32": {
+      "path": "tests/cloudflare/access/application-policy/reusable.test.ts",
+      "name": "a converted policy stays when the application that made it is deleted",
+      "verifiedAt": "2026-12-19"
+    },
+    "T33": {
+      "path": "tests/cloudflare/access/application/permissions.test.ts",
+      "name": "a permission group on one zone allows the same calls through the zone, and none through the account",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }

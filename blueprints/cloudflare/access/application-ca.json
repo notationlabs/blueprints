@@ -1,62 +1,64 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/access/application-ca",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "Cloudflare",
   "service": "Access",
   "name": "ApplicationCa",
   "title": "Short-lived certificate CA of an Access application",
   "summary": "A key pair with which Access signs short-lived SSH certificates for the visitors of one application.",
   "identity": {
-    "fields": ["account_id", "app_id"],
+    "fields": [
+      "account_id",
+      "app_id"
+    ],
     "notes": [
       {
         "behaviour": "An application of every type can have a CA.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "an application of every type can have a CA",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "everyType": {
+            "statement": "A CA was created for an application of every type.",
+            "tests": [
+              "T1"
+            ]
+          }
         }
       },
       {
         "behaviour": "An application has at most one CA. Its `id` changes when it is deleted and created again. A PUT of the application keeps it.",
         "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a second create is refused with 409, code 12118, and leaves the CA as it was",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a PUT of the application keeps its CA",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "atMostOne": {
+            "statement": "A second create for an application with a CA was refused and left the CA as it was.",
+            "tests": [
+              "T2"
+            ]
+          },
+          "newId": {
+            "statement": "A CA created again after a delete had another `id`.",
+            "tests": [
+              "T3"
+            ]
+          },
+          "putKeeps": {
+            "statement": "A PUT of the application kept its CA.",
+            "tests": [
+              "T4"
+            ]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "atOnce": {
+          "statement": "A new CA was created for the application after its CA was deleted.",
+          "tests": [
+            "T3"
+          ]
+        }
       }
     }
   },
@@ -72,43 +74,64 @@
       "description": "The account that owns the application.",
       "type": "string",
       "role": "input",
-      "setOnCreateBy": ["POST /accounts/{account_id}/access/apps/{app_id}/ca"],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/access/apps/{app_id}/ca"
+      ],
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S1"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S2"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S3"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/apps/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1ca/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": [
+                "S4"
+              ]
+            }
           }
         }
       ],
       "createOnly": true,
       "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The responses of the CA calls left out `account_id`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "notes": []
@@ -125,52 +148,81 @@
       "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S1"
+              ]
+            }
           }
         },
         {
           "call": "POST /zones/{zone_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/post"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S5"
+              ]
+            }
           }
         },
         {
           "call": "GET /accounts/{account_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S2"
+              ]
+            }
           }
         },
         {
           "call": "GET /zones/{zone_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/get"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S6"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /accounts/{account_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S3"
+              ]
+            }
           }
         },
         {
           "call": "DELETE /zones/{zone_id}/access/apps/{app_id}/ca",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/delete"
+          "claims": {
+            "required": {
+              "statement": "The call requires `app_id` in the path.",
+              "provider": [
+                "S7"
+              ]
+            }
           }
         }
       ],
       "createOnly": true,
       "neverReturned": {
         "note": "The CA has the application's `aud`.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "leftOut": {
+            "statement": "The responses left out `app_id`, and gave the application's `aud`.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "references": {
@@ -187,27 +239,25 @@
             "kind": "not found",
             "message": "access.api.error.unknown_application"
           },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-                "name": "GET fails with 404, code 12112, for an application without a CA, and each call with 404, code 11021, for a missing application",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "refused": {
+              "statement": "A create for a missing application failed with 404, code 11021.",
+              "tests": [
+                "T6"
+              ]
+            }
           }
         },
         "whenDeleted": {
           "behaviour": "The CA is deleted with the application.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-                "name": "deleting the application deletes its CA",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "cascade": {
+              "statement": "Deleting the application deleted its CA.",
+              "tests": [
+                "T7"
+              ]
+            }
           }
         }
       },
@@ -262,14 +312,13 @@
         {
           "behaviour": "A new CA for the application has another key, so the servers must trust the new one.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-                "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "newKey": {
+              "statement": "A new CA for the application had another key.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         }
       ]
@@ -334,14 +383,13 @@
         }
       ],
       "permission": "Access: Apps Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "created": {
+          "statement": "A create made a key for the application's `aud`, through the account and the zone.",
+          "tests": [
+            "T5"
+          ]
+        }
       },
       "notes": []
     },
@@ -403,14 +451,13 @@
         }
       ],
       "permission": "Access: Apps Read, Access: Apps Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "returned": {
+          "statement": "GET returned the same CA as the create.",
+          "tests": [
+            "T5"
+          ]
+        }
       },
       "notes": [],
       "notFound": {
@@ -419,14 +466,13 @@
           "kind": "not found",
           "message": "access.api.error.gateway_ca_not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "GET fails with 404, code 12112, for an application without a CA, and each call with 404, code 11021, for a missing application",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "noCa": {
+            "statement": "GET for an application without a CA failed with this error.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       }
     },
@@ -480,40 +526,37 @@
         }
       ],
       "permission": "Access: Apps Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "answer": {
+          "statement": "A DELETE answered 202 with the CA's `id`.",
+          "tests": [
+            "T3"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The answer has an empty `id` when the application has no CA.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-                "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "emptyId": {
+              "statement": "A DELETE for an application without a CA answered 202 with an empty `id`.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         }
       ],
       "notFound": {
         "succeeds": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "succeeds": {
+            "statement": "A DELETE succeeded when there was no CA.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       }
     },
@@ -602,24 +645,25 @@
         }
       ],
       "permission": "Access: Apps Read, Access: Apps Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "the list is paged, with 100 CAs on a page by default, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "listed": {
+          "statement": "The list returned the CA.",
+          "tests": [
+            "T5"
+          ]
+        },
+        "paged": {
+          "statement": "The list was paged, with 100 CAs on a page by default.",
+          "tests": [
+            "T8"
+          ]
+        },
+        "permissions": {
+          "statement": "Each account permission group allowed the calls that it names, and the other groups were refused with 403.",
+          "tests": [
+            "T9"
+          ]
+        }
       },
       "notes": [],
       "pageParameter": "page"
@@ -684,14 +728,13 @@
         }
       ],
       "permission": "Access: Apps Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "created": {
+          "statement": "A create through the zone made a key for the application's `aud`.",
+          "tests": [
+            "T5"
+          ]
+        }
       },
       "notes": []
     },
@@ -755,14 +798,13 @@
         }
       ],
       "permission": "Access: Apps Read, Access: Apps Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "returned": {
+          "statement": "GET through the zone returned the same CA.",
+          "tests": [
+            "T5"
+          ]
+        }
       },
       "notes": [],
       "notFound": {
@@ -771,14 +813,13 @@
           "kind": "not found",
           "message": "access.api.error.gateway_ca_not_found"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "GET fails with 404, code 12112, for an application without a CA, and each call with 404, code 11021, for a missing application",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "noCa": {
+            "statement": "GET for an application without a CA failed with this error.",
+            "tests": [
+              "T6"
+            ]
+          }
         }
       }
     },
@@ -834,40 +875,37 @@
         }
       ],
       "permission": "Access: Apps Write, Access: Apps and Policies Write or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "answer": {
+          "statement": "A DELETE answered 202 with the CA's `id`.",
+          "tests": [
+            "T3"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The answer has an empty `id` when the application has no CA.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-                "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "emptyId": {
+              "statement": "A DELETE for an application without a CA answered 202 with an empty `id`.",
+              "tests": [
+                "T3"
+              ]
+            }
           }
         }
       ],
       "notFound": {
         "succeeds": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "succeeds": {
+            "statement": "A DELETE succeeded when there was no CA.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       }
     },
@@ -958,39 +996,53 @@
         }
       ],
       "permission": "Access: Apps Read, Access: Apps Write, Access: Apps and Policies Read, Access: Apps and Policies Write, Zero Trust Read or Zero Trust Write, granted on the account. Only the groups `Access: Apps and Policies Read`, `Revoke` and `Write` can be granted on a zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "the list is paged, with 100 CAs on a page by default, through the account and the zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "listed": {
+          "statement": "The list through the zone returned the CA.",
+          "tests": [
+            "T5"
+          ]
+        },
+        "paged": {
+          "statement": "The list was paged, with 100 CAs on a page by default.",
+          "tests": [
+            "T8"
+          ]
+        },
+        "permissions": {
+          "statement": "Each account permission group allowed the calls that it names through the zone, and the other groups were refused with 403.",
+          "tests": [
+            "T9"
+          ]
+        }
       },
       "notes": [
         {
           "behaviour": "The call takes `page` and `per_page`, though the API model's path for zones has no parameters.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-                "name": "the list is paged, with 100 CAs on a page by default, through the account and the zone",
-                "verifiedAt": "2026-12-19"
-              }
-            ],
-            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1ca/get"
-          }
+          "claims": {
+            "documented": {
+              "statement": "The zone list takes no parameters.",
+              "provider": [
+                "S8"
+              ]
+            },
+            "paged": {
+              "statement": "The list through the zone took `page` and `per_page`.",
+              "tests": [
+                "T8"
+              ]
+            }
+          },
+          "conflicts": [
+            {
+              "between": [
+                "documented",
+                "paged"
+              ],
+              "reason": "The API model's zone path has no parameters, but the call paged."
+            }
+          ]
         }
       ],
       "pageParameter": "page"
@@ -1014,26 +1066,24 @@
           "kind": "already exists",
           "message": "access.api.error.app_ca_already_exists"
         },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a second create is refused with 409, code 12118, and leaves the CA as it was",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "refused": {
+            "statement": "A second create was refused with this error.",
+            "tests": [
+              "T2"
+            ]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "GET and the list returned a new CA at once.",
+            "tests": [
+              "T5"
+            ]
+          }
         }
       },
       "notes": []
@@ -1062,14 +1112,13 @@
       ],
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "After a delete, a new CA could be created at once.",
+            "tests": [
+              "T3"
+            ]
+          }
         }
       },
       "notes": [
@@ -1105,25 +1154,23 @@
         "POST /zones/{zone_id}/access/apps/{app_id}/ca"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "a second create is refused with 409, code 12118, and leaves the CA as it was",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "second": {
+          "statement": "A second create for an application failed with this error.",
+          "tests": [
+            "T2"
+          ]
+        }
       },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-              "name": "a second create is refused with 409, code 12118, and leaves the CA as it was",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The refused create left the CA as it was.",
+            "tests": [
+              "T2"
+            ]
+          }
         }
       }
     },
@@ -1137,14 +1184,13 @@
         "GET /zones/{zone_id}/access/apps/{app_id}/ca"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "GET fails with 404, code 12112, for an application without a CA, and each call with 404, code 11021, for a missing application",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "noCa": {
+          "statement": "GET for an application without a CA failed with 404, code 12112.",
+          "tests": [
+            "T6"
+          ]
+        }
       }
     },
     {
@@ -1161,14 +1207,13 @@
         "DELETE /zones/{zone_id}/access/apps/{app_id}/ca"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
-            "name": "GET fails with 404, code 12112, for an application without a CA, and each call with 404, code 11021, for a missing application",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "missingApp": {
+          "statement": "Each CA call for a missing application failed with 404, code 11021.",
+          "tests": [
+            "T6"
+          ]
+        }
       }
     },
     {
@@ -1187,21 +1232,131 @@
         "GET /zones/{zone_id}/access/apps/ca"
       ],
       "missingFromApiModel": true,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/access/application/permissions.test.ts",
-            "name": "a permission group on one zone allows the same calls through the zone, and none through the account",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "account": {
+          "statement": "Permission groups on the account that don't allow a call were refused with 403, code 1010 or 10000.",
+          "tests": [
+            "T9"
+          ]
+        },
+        "zone": {
+          "statement": "A permission group on one zone allowed the same calls through the zone, and none through the account.",
+          "tests": [
+            "T10"
+          ]
+        }
       }
     }
   ],
-  "limits": []
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/post",
+      "basis": "specification",
+      "locations": {
+        "S1": "POST /accounts/{account_id}/access/apps/{app_id}/ca"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/get",
+      "basis": "specification",
+      "locations": {
+        "S2": "GET /accounts/{account_id}/access/apps/{app_id}/ca"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/delete",
+      "basis": "specification",
+      "locations": {
+        "S3": "DELETE /accounts/{account_id}/access/apps/{app_id}/ca"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1access~1apps~1ca/get",
+      "basis": "specification",
+      "locations": {
+        "S4": "GET /accounts/{account_id}/access/apps/ca"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/post",
+      "basis": "specification",
+      "locations": {
+        "S5": "POST /zones/{zone_id}/access/apps/{app_id}/ca"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/get",
+      "basis": "specification",
+      "locations": {
+        "S6": "GET /zones/{zone_id}/access/apps/{app_id}/ca"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1%7Bapp_id%7D~1ca/delete",
+      "basis": "specification",
+      "locations": {
+        "S7": "DELETE /zones/{zone_id}/access/apps/{app_id}/ca"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1zones~1%7Bzone_id%7D~1access~1apps~1ca/get",
+      "basis": "specification",
+      "locations": {
+        "S8": "GET /zones/{zone_id}/access/apps/ca"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
+      "name": "an application of every type can have a CA",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
+      "name": "a second create is refused with 409, code 12118, and leaves the CA as it was",
+      "verifiedAt": "2026-12-19"
+    },
+    "T3": {
+      "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
+      "name": "a DELETE answers 202 with the id, and with an empty id when there is no CA, and a new CA has another id and key",
+      "verifiedAt": "2026-12-19"
+    },
+    "T4": {
+      "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
+      "name": "a PUT of the application keeps its CA",
+      "verifiedAt": "2026-12-19"
+    },
+    "T5": {
+      "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
+      "name": "a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone",
+      "verifiedAt": "2026-12-19"
+    },
+    "T6": {
+      "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
+      "name": "GET fails with 404, code 12112, for an application without a CA, and each call with 404, code 11021, for a missing application",
+      "verifiedAt": "2026-12-19"
+    },
+    "T7": {
+      "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
+      "name": "deleting the application deletes its CA",
+      "verifiedAt": "2026-12-19"
+    },
+    "T8": {
+      "path": "tests/cloudflare/access/application-ca/lifecycle.test.ts",
+      "name": "the list is paged, with 100 CAs on a page by default, through the account and the zone",
+      "verifiedAt": "2026-12-19"
+    },
+    "T9": {
+      "path": "tests/cloudflare/access/application/permissions.test.ts",
+      "name": "each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000",
+      "verifiedAt": "2026-12-19"
+    },
+    "T10": {
+      "path": "tests/cloudflare/access/application/permissions.test.ts",
+      "name": "a permission group on one zone allows the same calls through the zone, and none through the account",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }
