@@ -17,6 +17,7 @@ import {
   recorderConfig,
 } from "../../cli/lib/teardown/records.ts";
 import {
+  fromBlueprint,
   removedWithParent,
   resources,
 } from "../../cli/lib/teardown/resources.ts";
@@ -480,6 +481,46 @@ test("a batch of DNS records leaves the ones that it created", async () => {
   await cloudflare("DELETE /zones/z/dns_records/one");
   expect(left().map(({ fields }) => fields)).toEqual([
     expect.objectContaining({ zone_id: "z", id: "two" }),
+  ]);
+});
+
+test("a removal sends the constants of its call, and a header isn't what names a resource", async () => {
+  const PATH = "/accounts/{account_id}/things/{thing_name}/setting";
+  const sends = [
+    { path: "account_id", in: "path", field: "account_id" },
+    { path: "thing_name", in: "path", field: "thing_name" },
+    { path: "x-region", in: "header", field: "region" },
+  ];
+  const kind = fromBlueprint("cloudflare", "things", {
+    id: "cloudflare/things/setting",
+    identity: { fields: ["account_id", "thing_name", "region"] },
+    operations: [
+      { name: "create", steps: [{ oneOfCalls: [`PUT ${PATH}`] }] },
+      { name: "delete", steps: [{ oneOfCalls: [`DELETE ${PATH}`] }] },
+    ],
+    calls: [
+      { name: `PUT ${PATH}`, sends, returns: [] },
+      {
+        name: `DELETE ${PATH}`,
+        sends: [...sends, { path: "type", in: "query", const: "thing" }],
+        returns: [],
+      },
+    ],
+  })!;
+  expect(kind.identity.at(-1)).toBe("thing_name");
+  const requests: unknown[] = [];
+  await kind.remove!({ account_id: "a", thing_name: "bp-t" }, {
+    cloudflare: async (name: string, request: object) =>
+      requests.push([name, request]),
+  } as never);
+  expect(requests).toEqual([
+    [
+      `DELETE ${PATH}`,
+      {
+        path: { account_id: "a", thing_name: "bp-t" },
+        query: { type: "thing" },
+      },
+    ],
   ]);
 });
 
