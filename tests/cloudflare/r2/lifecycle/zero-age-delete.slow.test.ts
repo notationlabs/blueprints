@@ -46,8 +46,9 @@ async function listKeys(): Promise<string[]> {
 
 // R2 runs lifecycle deletes at times it doesn't publish. In one run all the
 // ruled objects were gone 32 minutes after upload; in another none were gone
-// after 60 minutes. So the test waits for the maxAge 1 object to go and then
-// compares the others with it, instead of using a fixed window.
+// after 180 minutes. So the test waits for the maxAge 1 object to go and then
+// compares the others with it, instead of using a fixed window. If the maxAge 1
+// object stays, the run shows nothing about maxAge 0.
 test(
   "R2 deletes an object under a delete rule with maxAge 0 by the time it deletes one under maxAge 1, and keeps the control outside the rules",
   { timeout: (pollMinutes + 5) * 60_000 },
