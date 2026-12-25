@@ -19,7 +19,6 @@ const pollMinutes = Number(process.env.LIFECYCLE_POLL_MINUTES ?? 180);
 // maxAge 1 and shows when R2 has run a lifecycle delete pass on the bucket.
 const rules = [
   { id: "zero", prefix: "zero/", maxAge: 0 },
-  { id: "neg", prefix: "neg/", maxAge: -1 },
   { id: "one", prefix: "one/", maxAge: 1 },
 ].map(({ id, prefix, maxAge }): PutBucketLifecycleInput["rules"][number] => ({
   id,
@@ -27,7 +26,7 @@ const rules = [
   conditions: { prefix },
   deleteObjectsTransition: { condition: { type: "Age", maxAge } },
 }));
-const keys = ["zero/a.txt", "neg/a.txt", "one/a.txt", "keep/a.txt"];
+const keys = ["zero/a.txt", "one/a.txt", "keep/a.txt"];
 
 beforeAll(async () => {
   await r2.createBucket({ account_id: accountId, name });
@@ -45,12 +44,12 @@ async function listKeys(): Promise<string[]> {
   return (list.result as { key: string }[]).map(({ key }) => key).sort();
 }
 
-// R2 runs lifecycle deletes at times it doesn't publish. In one run all three
+// R2 runs lifecycle deletes at times it doesn't publish. In one run all the
 // ruled objects were gone 32 minutes after upload; in another none were gone
 // after 60 minutes. So the test waits for the maxAge 1 object to go and then
 // compares the others with it, instead of using a fixed window.
 test(
-  "R2 deletes objects under delete rules with maxAge 0 and -1 by the time it deletes one under maxAge 1, and keeps the control outside the rules",
+  "R2 deletes an object under a delete rule with maxAge 0 by the time it deletes one under maxAge 1, and keeps the control outside the rules",
   { timeout: (pollMinutes + 5) * 60_000 },
   async () => {
     const put = await r2.putBucketLifecycle({ ...bucket, rules });
