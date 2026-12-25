@@ -9,14 +9,7 @@ import {
 } from "../helpers.ts";
 import { s3 } from "../bucket/s3.ts";
 import { cleanUp, make, refusal } from "../bucket/support.ts";
-import {
-  emptyJob,
-  finished,
-  getJob,
-  keys,
-  listJobs,
-  start,
-} from "./support.ts";
+import { emptyJob, finished, keys, listJobs, start } from "./support.ts";
 
 let name: string;
 // A job empties the bucket, as deleting 1500 objects one by one would pass the
@@ -51,17 +44,17 @@ test("a job over 1500 objects is ENQUEUED, later uploads survive it, and more jo
     prefixDelete: { deletedObjects: 0, isBucketClear: true },
   });
   expect(job.endTime).toBeUndefined();
-  await putObject(name, "during");
-  expect((await refusal(bucketCall("DELETE", name))).code).toBe("10008");
-  for (let i = 0; i < 10; i++)
-    expect((await start(name, emptyJob("k/"))).status).toBe("ENQUEUED");
-  expect(["ENQUEUED", "RUNNING"]).toContain(
-    (await getJob(name, job.id)).status,
+  // The first job can finish within seconds, so the others start together.
+  const more = await Promise.all(
+    Array.from({ length: 10 }, () => start(name, emptyJob("k/"))),
   );
+  expect(more.map(({ status }) => status)).toEqual(Array(10).fill("ENQUEUED"));
   const active = (await listJobs(name)).jobs.filter((j) =>
     ["ENQUEUED", "RUNNING"].includes(j.status),
   );
   expect(active).toHaveLength(11);
+  await putObject(name, "during");
+  expect((await refusal(bucketCall("DELETE", name))).code).toBe("10008");
 
   expect(await finished(name, job.id)).toMatchObject({
     status: "COMPLETED",
