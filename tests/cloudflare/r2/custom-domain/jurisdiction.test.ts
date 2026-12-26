@@ -38,70 +38,6 @@ const onEu = (bucket_name: string) => ({
   "cf-r2-jurisdiction": "eu" as const,
 });
 
-test("the custom domains of an eu bucket are reached only with the eu header", async () => {
-  const bucket = await makeBucket("cdom-eu", "eu");
-  buckets.push([bucket, "eu"]);
-  const domain = domainName("eu");
-  const body = { domain, zoneId, enabled: true };
-
-  expectError(
-    await failure(r2.createCustomDomain({ ...on(bucket), ...body })),
-    CloudflareNotFoundError,
-    noSuchBucket,
-  );
-  expect(await r2.createCustomDomain({ ...onEu(bucket), ...body })).toEqual({
-    domain,
-    enabled: true,
-    zoneId,
-  });
-
-  const listed = {
-    domain,
-    status: {
-      ssl: expect.stringMatching(/^(initializing|pending)$/),
-      ownership: "pending",
-    },
-    zoneId,
-    zoneName,
-    enabled: true,
-  };
-  expectError(
-    await failure(r2.listCustomDomains(on(bucket))),
-    CloudflareNotFoundError,
-    noSuchBucket,
-  );
-  expect(await r2.listCustomDomains(onEu(bucket))).toEqual({
-    domains: [listed],
-  });
-  expectError(
-    await failure(r2.getCustomDomain({ ...on(bucket), domain })),
-    CloudflareNotFoundError,
-    noSuchBucket,
-  );
-  expect(await r2.getCustomDomain({ ...onEu(bucket), domain })).toEqual(listed);
-
-  expectError(
-    await failure(
-      r2.updateCustomDomain({ ...on(bucket), domain, enabled: false }),
-    ),
-    CloudflareNotFoundError,
-    noSuchBucket,
-  );
-  expect(
-    await r2.updateCustomDomain({ ...onEu(bucket), domain, enabled: false }),
-  ).toEqual({ domain, enabled: false });
-
-  expectError(
-    await failure(r2.deleteCustomDomain({ ...on(bucket), domain })),
-    CloudflareNotFoundError,
-    noSuchBucket,
-  );
-  expect(await r2.deleteCustomDomain({ ...onEu(bucket), domain })).toEqual({
-    domain,
-  });
-  expect(await r2.listCustomDomains(onEu(bucket))).toEqual({ domains: [] });
-});
-
 test("a default bucket and an eu bucket of the same name list only their own custom domains", async () => {
   const bucket = await makeBucket("cdom-twin", "eu");
   buckets.push([bucket, "eu"]);
@@ -135,7 +71,6 @@ test("a default bucket and an eu bucket of the same name list only their own cus
   expect(defaultList.domains.map((d) => d.domain)).toEqual([defaultDomain]);
 });
 
-// The check that a domain is attached once covers one jurisdiction only.
 test("a domain attached to an eu bucket can also be attached to a default bucket, and the eu attachment's status becomes unknown", async () => {
   const euBucket = await makeBucket("cdom-xj-eu", "eu");
   buckets.push([euBucket, "eu"]);

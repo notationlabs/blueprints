@@ -2,17 +2,9 @@ import { randomBytes } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, r2, removeBucket } from "../bucket/helpers.ts";
+import { accountId, bucketName, r2, removeBucket } from "../client.ts";
 
-export {
-  accountId,
-  bucketName,
-  client,
-  failure,
-  ok,
-  r2,
-  settle,
-} from "../bucket/helpers.ts";
+export { accountId, bucketName, failure, ok, r2, settle } from "../client.ts";
 
 function zoneSetting(name: string): string {
   const value = process.env[name];

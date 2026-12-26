@@ -21,19 +21,19 @@ export type EventNotificationJurisdiction =
 export type EventNotificationRulesActions =
   (typeof values)["rules[].actions"][number];
 
-/** The R2 event notification rules, with the fields of all of its calls. */
+/** The R2 event notification, with the fields of all of its calls. */
 export type EventNotification = {
   account_id: string;
-  jurisdiction: EventNotificationJurisdiction;
   bucket_name: string;
+  jurisdiction: EventNotificationJurisdiction;
   queue_id: string;
   queueName?: string;
   rules?: Array<{
-    ruleId?: string;
-    createdAt?: string;
     actions?: Array<EventNotificationRulesActions>;
     prefix?: string;
     suffix?: string;
     description?: string;
+    ruleId?: string;
+    createdAt?: string;
   }>;
 };

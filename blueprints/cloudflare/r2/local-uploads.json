@@ -1,0 +1,557 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/local-uploads",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "LocalUploadsConfiguration",
+  "title": "R2 local uploads",
+  "summary": "Whether uploads are written near the client and copied to the bucket afterwards.",
+  "identity": {
+    "fields": ["account_id", "jurisdiction", "bucket_name"],
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S5"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that the configuration belongs to.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S6"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S7"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "10006",
+            "kind": "not found",
+            "message": "The specified bucket does not exist."
+          },
+          "claims": {
+            "refused": {
+              "statement": "The calls of this resource failed with this error for a bucket name that didn't exist.",
+              "tests": ["T3"]
+            }
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
+      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "claims": {
+        "addresses": {
+          "statement": "The header selects the bucket: without it, the calls on an EU bucket failed with 10006.",
+          "tests": ["T4"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "enabled",
+      "type": "boolean",
+      "role": "input",
+      "description": "Whether local uploads are on.",
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+          "claims": {
+            "required": {
+              "statement": "The call requires `enabled`.",
+              "provider": ["S3"],
+              "tests": ["T2"]
+            }
+          },
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "false",
+        "claims": {
+          "off": {
+            "statement": "GET of a new bucket returned false.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "Any value",
+          "when": {
+            "field": "jurisdiction",
+            "is": ["eu", "us", "fedramp", "fedramp-high"]
+          },
+          "calls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+          ],
+          "error": {
+            "code": "10080",
+            "kind": "refused",
+            "message": "Local uploads is not available for this jurisdiction."
+          },
+          "claims": {
+            "documented": {
+              "statement": "Local uploads are supported only in the default jurisdiction.",
+              "provider": ["S1", "S8"]
+            },
+            "observed": {
+              "statement": "PUT of true and of false failed for an EU bucket.",
+              "tests": ["T4"]
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Uploads made while it was on finish copying to the bucket after it is turned off. Objects are readable as soon as they are uploaded, but reads near the bucket's region can be slower until the copy finishes.",
+          "status": "unverified",
+          "testBlockedBy": "needs-other-region",
+          "testBlockReason": "The behaviour needs a client far from the bucket's region."
+        },
+        {
+          "behaviour": "Turning the setting on or off does not interrupt uploads that are in progress.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Existing uploads complete as expected after enabling. After disabling, existing requests made with local uploads complete replication.",
+              "provider": ["S10"]
+            },
+            "observed": {
+              "statement": "A multipart upload started before the setting was turned on completed, and so did one started while it was on and completed after it was turned off.",
+              "tests": ["T5"]
+            }
+          }
+        },
+        {
+          "behaviour": "Only `PutObject` and `UploadPart` from a region other than the bucket's use local uploads.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "When the client and bucket are in the same region, R2 follows the normal upload flow.",
+              "provider": ["S11"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+      "clientFunction": "putLocalUploads",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction",
+          "claims": {
+            "accepted": {
+              "statement": "The call addressed the bucket of the jurisdiction that the header names, although the API model doesn't list the header.",
+              "tests": ["T4"]
+            }
+          }
+        },
+        {
+          "path": "enabled",
+          "field": "enabled"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "object",
+          "text": "An empty object."
+        }
+      ],
+      "permission": "Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Write can edit bucket configuration.",
+          "provider": ["S9"]
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+      "clientFunction": "getLocalUploads",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction",
+          "claims": {
+            "accepted": {
+              "statement": "The call addressed the bucket of the jurisdiction that the header names, although the API model doesn't list the header.",
+              "tests": ["T4"]
+            }
+          }
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        }
+      ],
+      "permission": "Workers R2 Storage Read or Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Read can view bucket configuration.",
+          "provider": ["S9"]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+          ]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "claims": {
+          "replaces": {
+            "statement": "A PUT on a configured bucket replaced the configuration with the values sent.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after the PUT returned the new values.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "No call deletes the setting. A PUT of false returns it to its default.",
+          "status": "verified",
+          "claims": {
+            "off": {
+              "statement": "GET returned false after a PUT of false.",
+              "tests": ["T1"]
+            }
+          }
+        },
+        {
+          "behaviour": "An `eu` bucket refuses this PUT too. Its setting can't be turned on, so it has nothing to remove.",
+          "status": "verified",
+          "claims": {
+            "refused": {
+              "statement": "PUT of false failed with 10080 for an EU bucket.",
+              "tests": ["T4"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T6"]
+        }
+      }
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T7"]
+        }
+      }
+    },
+    {
+      "code": "10006",
+      "kind": "not found",
+      "message": "The specified bucket does not exist.",
+      "status": 404,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Calls for a bucket that doesn't exist, or that is in another jurisdiction, failed with this error.",
+          "tests": ["T3", "T4"]
+        }
+      }
+    },
+    {
+      "code": "10040",
+      "kind": "invalid input",
+      "message": "The JSON you provided was not well formed.",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "claims": {
+        "response": {
+          "statement": "PUT without a boolean `enabled` failed with this error.",
+          "tests": ["T2"]
+        }
+      }
+    },
+    {
+      "code": "10080",
+      "kind": "refused",
+      "reason": "The bucket has a jurisdiction.",
+      "message": "Local uploads is not available for this jurisdiction.",
+      "status": 403,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads"
+      ],
+      "claims": {
+        "response": {
+          "statement": "PUT of true or false for an EU bucket failed with this error.",
+          "tests": ["T4"]
+        }
+      }
+    }
+  ],
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/local-uploads/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Jurisdiction restriction",
+        "S10": "Enable local uploads, and Disable local uploads",
+        "S11": "With Local Uploads",
+        "S12": "Pricing"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S3": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads requestBody, required enabled",
+        "S4": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads, path parameter account_id",
+        "S5": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads, path parameter account_id",
+        "S6": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads, path parameter bucket_name",
+        "S7": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads, path parameter bucket_name",
+        "S8": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads description"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/fundamentals/api/reference/permissions/",
+      "basis": "specification",
+      "locations": {
+        "S9": "Account permissions: Workers R2 Storage Read and Write"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/local-uploads/setting.test.ts",
+      "name": "PUT turns local uploads on and off, from off",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/local-uploads/setting.test.ts",
+      "name": "PUT without a boolean enabled is refused and changes nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/local-uploads/setting.test.ts",
+      "name": "the calls refuse a bucket that doesn't exist",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/local-uploads/setting.test.ts",
+      "name": "an EU bucket refuses to turn local uploads on",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/local-uploads/in-progress.test.ts",
+      "name": "multipart uploads in progress complete after the setting changes",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    }
+  }
+}

@@ -50,7 +50,7 @@ type BlueprintJson = {
 // Versions of a resource, which a removal reads just before it needs them.
 const VERSION = "ETag";
 // A delete call takes these, but doesn't need them.
-const OPTIONAL = new Set(["RevisionId", "Qualifier"]);
+const OPTIONAL = new Set(["RevisionId", "Qualifier", "etag"]);
 
 const isAws = (provider: string) => provider === "aws";
 
@@ -386,6 +386,12 @@ export const removedWithParent = new Set([
   "cloudflare/access/application-ca",
   "cloudflare/access/application-policy",
   "cloudflare/kv/value",
+  "cloudflare/r2/cors",
+  "cloudflare/r2/lifecycle",
+  "cloudflare/r2/local-uploads",
+  "cloudflare/r2/lock",
+  "cloudflare/r2/managed-domain",
+  "cloudflare/r2/sippy",
   "cloudflare/vectorize/metadata-index",
   "cloudflare/vectorize/vector",
   "cloudflare/workers-builds/environment-variables",

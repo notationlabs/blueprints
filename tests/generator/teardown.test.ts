@@ -472,6 +472,20 @@ test("every blueprint whose resource can be deleted has a teardown, or goes with
       expect(fields, `${id} ${call}`).toHaveProperty([identity.at(-1)!]);
 });
 
+test("the settings of an R2 bucket go with the bucket", async () => {
+  const { cloudflare, left } = recording();
+  await cloudflare("POST /accounts/a/r2/buckets", { name: "bp-b" });
+  for (const [setting, body] of [
+    ["lifecycle", { rules: [] }],
+    ["domains/managed", { enabled: true }],
+    ["sippy", {}],
+  ] as const)
+    await cloudflare(`PUT /accounts/a/r2/buckets/bp-b/${setting}`, body);
+  expect(left().map(({ resource }) => resource)).toEqual([
+    "cloudflare/r2/bucket",
+  ]);
+});
+
 test("a batch of DNS records leaves the ones that it created", async () => {
   const { cloudflare, left } = recording();
   const batch = "POST /zones/z/dns_records/batch";

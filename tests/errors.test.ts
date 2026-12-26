@@ -19,7 +19,7 @@ function errorsOf(filePath: string): Record<string, ErrorEntry[]> {
   );
 }
 
-const bucket = errorsOf("blueprints/cloudflare/r2/bucket.json");
+const lifecycle = errorsOf("blueprints/cloudflare/r2/lifecycle.json");
 const logGroup = errorsOf("blueprints/aws/cloudwatch-logs/log-group.json");
 const store = errorsOf("blueprints/cloudflare/secrets-store/store.json");
 
@@ -54,7 +54,7 @@ test("the template with the most literal text wins", () => {
     10061,
     "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.",
   );
-  expect(findErrorEntry(bucket.putBucketLifecycle, tooMany)?.kind).toBe(
+  expect(findErrorEntry(lifecycle.putBucketLifecycle, tooMany)?.kind).toBe(
     "quota",
   );
 
@@ -63,7 +63,7 @@ test("the template with the most literal text wins", () => {
     10061,
     "Invalid Lifecycle Configuration: rule ids must be unique",
   );
-  expect(findErrorEntry(bucket.putBucketLifecycle, other)?.kind).toBe(
+  expect(findErrorEntry(lifecycle.putBucketLifecycle, other)?.kind).toBe(
     "invalid input",
   );
 });
@@ -82,17 +82,23 @@ test("an entry with a status matches only errors with that status", () => {
   const message =
     "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.";
   expect(
-    findErrorEntry(bucket.putBucketLifecycle, cloudflare(400, 10061, message)),
+    findErrorEntry(
+      lifecycle.putBucketLifecycle,
+      cloudflare(400, 10061, message),
+    ),
   ).toBeDefined();
   expect(
-    findErrorEntry(bucket.putBucketLifecycle, cloudflare(500, 10061, message)),
+    findErrorEntry(
+      lifecycle.putBucketLifecycle,
+      cloudflare(500, 10061, message),
+    ),
   ).toBeUndefined();
 });
 
 test("an entry without a status matches any status", () => {
   for (const status of [401, 403]) {
     const error = cloudflare(status, 10000, "Authentication error");
-    expect(findErrorEntry(bucket.putBucketLifecycle, error)?.kind).toBe(
+    expect(findErrorEntry(lifecycle.putBucketLifecycle, error)?.kind).toBe(
       "permission",
     );
   }
@@ -254,7 +260,7 @@ test("an error that a field's refusal describes matches the refusal's entry", ()
     10061,
     "Invalid Lifecycle Configuration: Rule IDs must be unique.",
   );
-  expect(findErrorEntry(bucket.putBucketLifecycle, unique)).toEqual({
+  expect(findErrorEntry(lifecycle.putBucketLifecycle, unique)).toEqual({
     kind: "invalid input",
     code: "10061",
     status: 400,

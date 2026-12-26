@@ -1,0 +1,1344 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/catalog-maintenance",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "CatalogMaintenance",
+  "title": "Basin Catalog maintenance",
+  "summary": "The catalog-wide compaction and snapshot expiration settings of a Basin Catalog, and the credential they use.",
+  "identity": {
+    "fields": ["account_id", "bucket_name"],
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S1"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/basin-catalog/{bucket_name}/credential/status",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+      ],
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that the configuration belongs to.",
+      "requiredBy": [
+        {
+          "call": "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S1"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S2"]
+            }
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S3"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/basin-catalog/{bucket_name}/credential/status",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S4"]
+            }
+          }
+        }
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "40401",
+            "kind": "not found",
+            "message": "Warehouse not found"
+          },
+          "claims": {
+            "never": {
+              "statement": "Each call failed with 404 and code 40401 for a name that never had a bucket or a catalog.",
+              "tests": ["T11"]
+            }
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "The catalog stays when its bucket is deleted, so these calls still read and change its settings and credential. They don't report that the bucket is gone.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "The catalog stays when its bucket is deleted, so these calls still read and change its settings and credential. They don't report that the bucket is gone.",
+              "tests": ["T11"]
+            }
+          }
+        }
+      },
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+      ],
+      "notes": []
+    },
+    {
+      "name": "token",
+      "type": "string",
+      "role": "input",
+      "description": "A Cloudflare API token with access to the bucket and the catalog.",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+      ],
+      "updatedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+      ],
+      "sensitive": true,
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential",
+          "claims": {
+            "required": {
+              "statement": "A POST without `token` failed with HTTP 422.",
+              "tests": ["T7"]
+            }
+          }
+        }
+      ],
+      "neverReturned": {
+        "claims": {
+          "secret": {
+            "statement": "Neither the store call's answer nor the reads contain the token.",
+            "tests": ["T7"]
+          }
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a string that isn't a valid token",
+          "calls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+          ],
+          "error": {
+            "code": "30004",
+            "kind": "invalid input",
+            "message": "The provided credential for warehouse={name} is not valid",
+            "claims": {
+              "invalid": {
+                "statement": "An invalid token failed with 30004.",
+                "tests": ["T7"]
+              }
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The credential stays through disable and enable.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "The credential stays through disable and enable.",
+              "tests": ["T7"]
+            }
+          }
+        },
+        {
+          "behaviour": "Enable on the catalog resource with `credential.token` also stores this credential.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "Enable on the catalog resource with `credential.token` also stores this credential.",
+              "tests": ["T12", "T1"]
+            }
+          }
+        },
+        {
+          "behaviour": "The token needs read and write permission for both R2 storage and Basin Catalog.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "The token needs read and write permission for both R2 storage and Basin Catalog.",
+              "provider": ["S6"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "credential_status",
+      "type": "enum",
+      "role": "output",
+      "description": "Whether a credential is stored.",
+      "values": ["present", "absent"],
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "changedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+      ],
+      "notes": [
+        {
+          "behaviour": "The catalog read also returns `credential_status`, and enable with a credential changes it to `present`.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "The catalog read also returns `credential_status`, and enable with a credential changes it to `present`.",
+              "tests": ["T12"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "credential_probe_status",
+      "type": "enum",
+      "role": "output",
+      "description": "Whether the stored credential works.",
+      "values": ["valid", "invalid", "absent"],
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/credential/status"
+      ],
+      "changedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+      ],
+      "notes": [
+        {
+          "behaviour": "The `invalid` status, when a stored token stops working.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "The tests can't create a token and then revoke it, and the store call refuses invalid tokens."
+        },
+        {
+          "behaviour": "Enable on the catalog resource with a credential changes this status to `valid`.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "Enable on the catalog resource with a credential changes this status to `valid`.",
+              "tests": ["T12"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "compaction",
+      "type": "object",
+      "role": "input",
+      "description": "Compaction settings.",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "updatedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "fields": [
+        {
+          "name": "state",
+          "type": "enum",
+          "role": "input",
+          "description": "Whether compaction runs.",
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "updatedBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "values": ["enabled", "disabled"],
+          "readWhenNeverSet": {
+            "value": "enabled",
+            "claims": {
+              "new": {
+                "statement": "A new catalog returns `enabled`.",
+                "tests": ["T8"]
+              }
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "another string",
+              "calls": [
+                "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+              ],
+              "error": {
+                "kind": "invalid input",
+                "message": "Failed to deserialize the JSON body into the target type: {detail}",
+                "claims": {
+                  "refused": {
+                    "statement": "An unknown state was refused with HTTP 422.",
+                    "tests": ["T2"]
+                  }
+                }
+              }
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "Disabling the catalog sets `state` to `disabled`.",
+              "status": "verified",
+              "claims": {
+                "observed": {
+                  "statement": "Disabling the catalog sets `state` to `disabled`.",
+                  "tests": ["T9"]
+                }
+              }
+            },
+            {
+              "behaviour": "A new catalog has compaction `enabled` without a credential, although an update that enables it without one fails with 40011.",
+              "status": "verified",
+              "claims": {
+                "behaviour": {
+                  "statement": "A new catalog has compaction `enabled` without a credential, although an update that enables it without one fails with 40011.",
+                  "provider": ["S5"],
+                  "tests": ["T8", "T4"]
+                }
+              }
+            },
+            {
+              "behaviour": "Enabling compaction for the catalog applies to all of its tables, including existing ones. Disabling it stops it for all of them.",
+              "status": "verified",
+              "claims": {
+                "documented": {
+                  "statement": "Enabling compaction for the catalog applies to all of its tables, including existing ones. Disabling it stops it for all of them.",
+                  "provider": ["S7"]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "target_size_mb",
+          "type": "enum",
+          "role": "input",
+          "description": "The size in MB of the files that compaction writes. A number is accepted too.",
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "updatedBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "values": ["64", "128", "256", "512"],
+          "readWhenNeverSet": {
+            "value": "128",
+            "claims": {
+              "new": {
+                "statement": "A new catalog returns `128`.",
+                "tests": ["T8"]
+              }
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a size other than 64, 128, 256 and 512",
+              "calls": [
+                "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+              ],
+              "error": {
+                "kind": "invalid input",
+                "message": "Failed to deserialize the JSON body into the target type: {detail}",
+                "claims": {
+                  "refused": {
+                    "statement": "`100` was refused with HTTP 422.",
+                    "tests": ["T2"]
+                  }
+                }
+              }
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "Reads and updates return the size as a string.",
+              "status": "verified",
+              "claims": {
+                "behaviour": {
+                  "statement": "Reads and updates return the size as a string.",
+                  "tests": ["T13"]
+                }
+              }
+            }
+          ],
+          "claims": {
+            "values": {
+              "statement": "The sizes are 64, 128, 256 and 512, and the default is 128.",
+              "provider": ["S8"],
+              "tests": ["T2", "T8"]
+            },
+            "range": {
+              "statement": "The target file size is at least 64 MB and at most 512 MB.",
+              "provider": ["S10"]
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The catalog read and list also return this property.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "The catalog read and list also return this property.",
+              "tests": ["T8", "T9"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "snapshot_expiration",
+      "type": "object",
+      "role": "input",
+      "description": "Snapshot expiration settings.",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "updatedBy": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "fields": [
+        {
+          "name": "state",
+          "type": "enum",
+          "role": "input",
+          "description": "Whether snapshot expiration runs.",
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "updatedBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "values": ["enabled", "disabled"],
+          "readWhenNeverSet": {
+            "value": "disabled",
+            "claims": {
+              "new": {
+                "statement": "A new catalog returns `disabled`.",
+                "tests": ["T8"]
+              }
+            }
+          },
+          "notes": [
+            {
+              "behaviour": "Disabling the catalog sets `state` to `disabled`.",
+              "status": "verified",
+              "claims": {
+                "observed": {
+                  "statement": "Disabling the catalog sets `state` to `disabled`.",
+                  "tests": ["T9"]
+                }
+              }
+            },
+            {
+              "behaviour": "An update that enables snapshot expiration without a stored credential fails with 40011.",
+              "status": "verified",
+              "claims": {
+                "behaviour": {
+                  "statement": "An update that enables snapshot expiration without a stored credential fails with 40011.",
+                  "tests": ["T4"]
+                }
+              }
+            },
+            {
+              "behaviour": "Expiration permanently removes old snapshots and the data files that only they reference, so a table can't be read as of a removed snapshot. A snapshot is removed only when it is older than the maximum age and isn't among the newest that are kept.",
+              "status": "verified",
+              "claims": {
+                "removes": {
+                  "statement": "Snapshot expiration removes old snapshots and their unreferenced data files.",
+                  "provider": ["S14", "S11"]
+                },
+                "both": {
+                  "statement": "A snapshot is expired only if it is older than the age threshold and outside the minimum number of recent snapshots.",
+                  "provider": ["S11"]
+                }
+              }
+            },
+            {
+              "behaviour": "Enabling expiration for the catalog applies to all of its tables, and disabling it stops it for all of them.",
+              "status": "verified",
+              "claims": {
+                "documented": {
+                  "statement": "Enabling expiration for the catalog applies to all of its tables, and disabling it stops it for all of them.",
+                  "provider": ["S7"]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "max_snapshot_age",
+          "type": "string",
+          "role": "input",
+          "description": "The age after which a snapshot expires, such as `7d` or `36h`.",
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "updatedBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "readWhenNeverSet": {
+            "value": "7d",
+            "claims": {
+              "new": {
+                "statement": "A new catalog returns `7d`.",
+                "tests": ["T8"]
+              }
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a string that isn't a duration",
+              "calls": [
+                "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+              ],
+              "error": {
+                "kind": "invalid input",
+                "message": "Failed to deserialize the JSON body into the target type: {detail}",
+                "claims": {
+                  "refused": {
+                    "statement": "`abc` was refused with HTTP 422.",
+                    "tests": ["T2"]
+                  }
+                }
+              }
+            }
+          ],
+          "notes": [],
+          "constraints": "Matches `^\\d+(d|h|m|s)$`.",
+          "claims": {
+            "default": {
+              "statement": "The default is `7d`.",
+              "provider": ["S9"],
+              "tests": ["T8"]
+            },
+            "pattern": {
+              "statement": "The value is digits followed by `d`, `h`, `m` or `s`.",
+              "provider": ["S9"],
+              "tests": ["T1", "T2"]
+            },
+            "cliDefault": {
+              "statement": "The default of the Wrangler parameter `--older-than-days` is 30 days. It isn't the default that the API returns.",
+              "provider": ["S15"]
+            }
+          }
+        },
+        {
+          "name": "min_snapshots_to_keep",
+          "type": "integer",
+          "role": "input",
+          "description": "The number of recent snapshots that are always kept. `0` is accepted.",
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "updatedBy": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "returnedBy": [
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "readWhenNeverSet": {
+            "value": "100",
+            "claims": {
+              "new": {
+                "statement": "A new catalog returns `100`.",
+                "tests": ["T8"]
+              }
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a negative number",
+              "calls": [
+                "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+              ],
+              "error": {
+                "kind": "invalid input",
+                "message": "Failed to deserialize the JSON body into the target type: {detail}",
+                "claims": {
+                  "refused": {
+                    "statement": "`-1` was refused with HTTP 422.",
+                    "tests": ["T2"]
+                  }
+                }
+              }
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "`0` is accepted, although the API model gives a minimum of 1.",
+              "status": "verified",
+              "claims": {
+                "minimum": {
+                  "statement": "The minimum is 1.",
+                  "provider": ["S9"]
+                },
+                "zero": {
+                  "statement": "An update to 0 was accepted and returned.",
+                  "tests": ["T1"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["minimum", "zero"],
+                  "reason": "The API accepts a value below the model's minimum."
+                }
+              ]
+            }
+          ],
+          "claims": {
+            "default": {
+              "statement": "The default is 100.",
+              "provider": ["S9"],
+              "tests": ["T8"]
+            },
+            "cliDefault": {
+              "statement": "The default of the Wrangler parameter `--retain-last` is 5 snapshots. It isn't the default that the API returns.",
+              "provider": ["S15"]
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The catalog read and list also return this property.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "The catalog read and list also return this property.",
+              "tests": ["T8", "T9"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "interval",
+      "type": "string",
+      "role": "output",
+      "description": "How often maintenance runs.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "notes": [
+        {
+          "behaviour": "The catalog read and list also return this property.",
+          "status": "verified",
+          "claims": {
+            "behaviour": {
+              "statement": "The catalog read and list also return this property.",
+              "tests": ["T8", "T9"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+      "clientFunction": "getCatalogMaintenanceConfig",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.maintenance_config.compaction.state",
+          "field": "compaction.state"
+        },
+        {
+          "path": "result.maintenance_config.compaction.target_size_mb",
+          "field": "compaction.target_size_mb"
+        },
+        {
+          "path": "result.maintenance_config.snapshot_expiration.state",
+          "field": "snapshot_expiration.state"
+        },
+        {
+          "path": "result.maintenance_config.snapshot_expiration.max_snapshot_age",
+          "field": "snapshot_expiration.max_snapshot_age"
+        },
+        {
+          "path": "result.maintenance_config.snapshot_expiration.min_snapshots_to_keep",
+          "field": "snapshot_expiration.min_snapshots_to_keep"
+        },
+        {
+          "path": "result.maintenance_config.interval",
+          "field": "interval"
+        },
+        {
+          "path": "result.credential_status",
+          "field": "credential_status"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "40401",
+          "kind": "not found",
+          "message": "Warehouse not found"
+        },
+        "claims": {
+          "none": {
+            "statement": "The call failed with 404 and code 40401 for a bucket without a catalog.",
+            "tests": ["T6"]
+          }
+        }
+      },
+      "permission": "Workers R2 SQL Read, Workers R2 Data Catalog Write or Workers R2 Data Catalog Read on the account."
+    },
+    {
+      "name": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+      "clientFunction": "updateCatalogMaintenanceConfig",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "compaction.state",
+          "field": "compaction.state"
+        },
+        {
+          "path": "compaction.target_size_mb",
+          "field": "compaction.target_size_mb"
+        },
+        {
+          "path": "snapshot_expiration.state",
+          "field": "snapshot_expiration.state"
+        },
+        {
+          "path": "snapshot_expiration.max_snapshot_age",
+          "field": "snapshot_expiration.max_snapshot_age"
+        },
+        {
+          "path": "snapshot_expiration.min_snapshots_to_keep",
+          "field": "snapshot_expiration.min_snapshots_to_keep"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.compaction.state",
+          "field": "compaction.state"
+        },
+        {
+          "path": "result.compaction.target_size_mb",
+          "field": "compaction.target_size_mb"
+        },
+        {
+          "path": "result.snapshot_expiration.state",
+          "field": "snapshot_expiration.state"
+        },
+        {
+          "path": "result.snapshot_expiration.max_snapshot_age",
+          "field": "snapshot_expiration.max_snapshot_age"
+        },
+        {
+          "path": "result.snapshot_expiration.min_snapshots_to_keep",
+          "field": "snapshot_expiration.min_snapshots_to_keep"
+        },
+        {
+          "path": "result.interval",
+          "field": "interval"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "40401",
+          "kind": "not found",
+          "message": "Warehouse not found"
+        },
+        "claims": {
+          "none": {
+            "statement": "The call failed with 404 and code 40401 for a bucket without a catalog.",
+            "tests": ["T6"]
+          }
+        }
+      },
+      "onOmittedFields": "kept",
+      "claims": {
+        "partial": {
+          "statement": "The update changes only the settings that it sends.",
+          "tests": ["T1"]
+        }
+      },
+      "permission": "Workers R2 Data Catalog Write on the account."
+    },
+    {
+      "name": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential",
+      "clientFunction": "createCatalogCredential",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        },
+        {
+          "path": "token",
+          "field": "token"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "40401",
+          "kind": "not found",
+          "message": "Warehouse not found"
+        },
+        "claims": {
+          "none": {
+            "statement": "The call failed with 404 and code 40401 for a bucket without a catalog.",
+            "tests": ["T6"]
+          }
+        }
+      },
+      "permission": "Workers R2 Data Catalog Write on the account."
+    },
+    {
+      "name": "GET /accounts/{account_id}/basin-catalog/{bucket_name}/credential/status",
+      "clientFunction": "getCatalogCredentialStatus",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "bucket_name",
+          "field": "bucket_name",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.status",
+          "field": "credential_probe_status"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "40401",
+          "kind": "not found",
+          "message": "Warehouse not found"
+        },
+        "claims": {
+          "none": {
+            "statement": "The call failed with 404 and code 40401 for a bucket without a catalog.",
+            "tests": ["T6"]
+          }
+        }
+      },
+      "permission": "Workers R2 SQL Read, Workers R2 Data Catalog Write or Workers R2 Data Catalog Read on the account."
+    }
+  ],
+  "errors": [
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T14"]
+        }
+      }
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T15"]
+        }
+      }
+    },
+    {
+      "code": "40401",
+      "kind": "not found",
+      "message": "Warehouse not found",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/credential/status"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Each call failed this way for a bucket without a catalog, and the credential store for a disabled catalog.",
+          "tests": ["T6", "T5"]
+        }
+      }
+    },
+    {
+      "code": "40402",
+      "kind": "refused",
+      "message": "Warehouse inactive",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "GET /accounts/{account_id}/basin-catalog/{bucket_name}/credential/status"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "The calls failed this way for a disabled catalog.",
+          "tests": ["T5"]
+        }
+      },
+      "reason": "The catalog is disabled."
+    },
+    {
+      "code": "40011",
+      "kind": "refused",
+      "message": "A credential is not present for the warehouse={name}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "Enabling compaction or snapshot expiration without a stored credential failed this way.",
+          "tests": ["T4"]
+        }
+      },
+      "reason": "No credential is stored."
+    },
+    {
+      "code": "40010",
+      "kind": "invalid input",
+      "message": "Invalid maintenance configuration: {detail}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "An update of `interval` failed this way.",
+          "tests": ["T2"]
+        }
+      }
+    },
+    {
+      "code": "30004",
+      "kind": "invalid input",
+      "message": "The provided credential for warehouse={name} is not valid",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "An invalid token failed this way.",
+          "tests": ["T7"]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "message": "Failed to deserialize the JSON body into the target type: {detail}",
+      "status": 422,
+      "calls": [
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+      ],
+      "claims": {
+        "observed": {
+          "statement": "A value of the wrong type or outside the accepted ones failed with HTTP 422 and a plain text answer.",
+          "tests": ["T2", "T7"]
+        }
+      },
+      "withoutCode": {
+        "claims": {
+          "text": {
+            "statement": "The answer is plain text without a code.",
+            "tests": ["T2"]
+          }
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+          ],
+          "when": "compaction is to be enabled"
+        },
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "dependsOn": {
+            "calls": [
+              "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+            ],
+            "claims": {
+              "cred": {
+                "statement": "An update that enables compaction fails with 40011 before a credential is stored.",
+                "tests": ["T4"]
+              }
+            }
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ]
+        },
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/basin-catalog/{bucket_name}/credential/status"
+          ],
+          "when": "the credential's validity is needed"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential"
+          ],
+          "when": "the credential changes"
+        },
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs"
+          ],
+          "when": "a setting changes"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "An update with an invalid value changes none of the settings that it sends.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "An update with an invalid value changes none of the settings that it sends.",
+              "tests": ["T2"]
+            }
+          }
+        },
+        {
+          "behaviour": "Whether compaction and snapshot expiration change table files as configured.",
+          "status": "unverified",
+          "testBlockedBy": "needs-long-wait",
+          "testBlockReason": "It needs a catalog with tables and several maintenance intervals of one hour."
+        }
+      ]
+    }
+  ],
+  "limits": [],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S1": "GET /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "S2": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/maintenance-configs",
+        "S3": "POST /accounts/{account_id}/basin-catalog/{bucket_name}/credential",
+        "S4": "GET /accounts/{account_id}/basin-catalog/{bucket_name}/credential/status",
+        "S8": "r2-data-catalog_catalog-target-file-size",
+        "S9": "r2-data-catalog_snapshot-expiration-config"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/manage-catalogs/",
+      "locations": {
+        "S5": "Enable compaction: Compaction requires a credential",
+        "S6": "Enable compaction: API token permission requirements",
+        "S7": "Enable compaction; Disable compaction; Disable snapshot expiration"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/table-maintenance/",
+      "locations": {
+        "S10": "Choose the right target file size; Current limitations",
+        "S11": "Configure snapshot expiration",
+        "S12": "Current limitations",
+        "S15": "Snapshot expiration: parameters"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/platform/pricing/",
+      "locations": {
+        "S13": "Compaction; Snapshot Expiration"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/basin-catalog/deleting-data/",
+      "locations": {
+        "S14": "Automatic table maintenance"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/config.test.ts",
+      "name": "an update changes only the settings that it sends",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/config.test.ts",
+      "name": "values outside the accepted ones are refused and change nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/config.test.ts",
+      "name": "without a credential, compaction is on by default but an update can't enable it",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/config.test.ts",
+      "name": "a disabled catalog refuses the maintenance and credential calls",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/config.test.ts",
+      "name": "a bucket without a catalog has no maintenance settings or credential",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/credential.test.ts",
+      "name": "a valid token is stored and never returned, and an invalid one is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "an enabled catalog is active with default maintenance settings, and enabling it again changes nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "disable keeps the ID and the settings' values but turns maintenance off, and enable doesn't turn it on again",
+      "verifiedAt": "2026-12-24"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/config.test.ts",
+      "name": "the calls still work on the catalog of a deleted bucket, and find none for a name that never had one",
+      "verifiedAt": "2026-12-24"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/catalog/enable.test.ts",
+      "name": "enable with a credential stores it on a catalog that is already enabled",
+      "verifiedAt": "2026-12-24"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/catalog-maintenance/config.test.ts",
+      "name": "target_size_mb is 64, 128, 256 or 512, sent as a string or a number and returned as a string",
+      "verifiedAt": "2026-12-24"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    },
+    "T15": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    }
+  }
+}

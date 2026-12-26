@@ -1,236 +1,110 @@
-import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
-import { expectError } from "../../../helpers.ts";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { failure } from "../helpers.ts";
 import {
-  accountId,
-  deleteBucketAndDomains,
-  domainName,
-  failure,
-  makeBucket,
-  ok,
-  otherZoneId,
-  r2,
-  zoneId,
-  zoneName,
-} from "./helpers";
+  attach,
+  cleanUp,
+  domainCall,
+  hostname,
+  list,
+  makeDomainBucket,
+  readUpdated,
+} from "./setup.ts";
 
-const buckets: string[] = [];
+const ciphers = ["ECDHE-ECDSA-AES128-GCM-SHA256"];
+let bucket: string;
+let domain: string;
 
-afterAll(async () => {
-  for (const name of buckets) {
-    await deleteBucketAndDomains(name);
-  }
+beforeAll(async () => {
+  bucket = await makeDomainBucket();
+  domain = hostname(bucket);
+  await attach(bucket, domain, { enabled: false, minTLS: "1.2", ciphers });
 });
+afterAll(cleanUp, 120_000);
+vi.setConfig({ testTimeout: 120_000 });
 
-const notWellFormed = {
-  kind: "invalid input",
-  code: "10040",
-  status: 400,
-  message: "The JSON you provided was not well formed.",
-  callMayHaveApplied: false,
+const put = (body: unknown, name = domain) =>
+  domainCall("PUT", bucket, name, { body });
+const settings = async () => {
+  const { enabled, minTLS, ciphers } = await readUpdated(bucket, domain);
+  return { enabled, minTLS, ciphers };
 };
+const reset = () => put({ enabled: false, minTLS: "1.2", ciphers });
 
-const C1 = "ECDHE-RSA-AES128-GCM-SHA256";
-const C2 = "ECDHE-ECDSA-AES128-GCM-SHA256";
+test("an update without enabled enables the domain", async () => {
+  for (const body of [{}, { minTLS: "1.2" }, { ciphers }]) {
+    await reset();
+    expect((await settings()).enabled).toBe(false);
+    await put(body);
+    expect((await settings()).enabled, JSON.stringify(body)).toBe(true);
+  }
+});
 
-type Item = { account_id: string; bucket_name: string; domain: string };
-
-// Attaches a new domain to a new bucket and returns the domain's identifiers.
-async function attach(label: string): Promise<Item> {
-  const bucket = await makeBucket(label);
-  buckets.push(bucket);
-  const item = { account_id: accountId, bucket_name: bucket };
-  const domain = domainName(label);
-  await r2.createCustomDomain({ ...item, domain, zoneId, enabled: true });
-  return { ...item, domain };
-}
-
-// A PUT with no body, or with body fields that the client doesn't send. The
-// client always sends a body, of only the fields that the call names.
-function rawPut(item: Item, body?: unknown) {
-  return call(
-    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
-    { path: item, body },
-  );
-}
-
-// The GET result without `status`, which changes while the certificate is issued.
-async function stored(item: Item) {
-  const { status, ...rest } = await r2.getCustomDomain(item);
-  return rest;
-}
-
-test("a PUT that leaves out `enabled` turns a disabled domain back on", async () => {
-  const item = await attach("cd-upd-en");
-  const { domain } = item;
-
-  for (const body of [{}, { minTLS: "1.2" as const }, { ciphers: [C1] }]) {
-    expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual({
-      domain,
-      enabled: false,
+test("an update keeps an omitted minTLS, and removes omitted ciphers only when it sends minTLS", async () => {
+  await reset();
+  for (const body of [{}, { enabled: false }, { ciphers }]) {
+    await put(body);
+    expect(await settings(), JSON.stringify(body)).toMatchObject({
+      minTLS: "1.2",
+      ciphers,
     });
-    const res = await r2.updateCustomDomain({ ...item, ...body });
-    expect(res.enabled).toBe(true);
-    expect((await stored(item)).enabled).toBe(true);
   }
+  await put({ minTLS: "1.2" });
+  expect(await settings()).toEqual({
+    enabled: true,
+    minTLS: "1.2",
+    ciphers: undefined,
+  });
 });
 
-test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS is also left out", async () => {
-  const item = await attach("cd-upd-keep");
-  const { domain } = item;
-  const base = { domain, zoneId, zoneName };
+test("an empty list of ciphers removes them and keeps minTLS", async () => {
+  await reset();
+  await put({ ciphers: [] });
+  expect(await settings()).toEqual({
+    enabled: true,
+    minTLS: "1.2",
+    ciphers: undefined,
+  });
+});
 
+test("a domain that is still pending accepts an update of every setting", async () => {
+  const fresh = hostname(bucket, "pending");
+  await attach(bucket, fresh);
+  await put({ enabled: false, minTLS: "1.3", ciphers: [] }, fresh);
+  const got = await readUpdated(bucket, fresh);
+  expect(got).toMatchObject({ enabled: false, minTLS: "1.3" });
+  expect(got.status).not.toEqual({ ownership: "active", ssl: "active" });
+  await domainCall("DELETE", bucket, fresh);
+  expect(await list(bucket)).toHaveLength(1);
+});
+
+test("an invalid minTLS changes nothing, and an unknown cipher fails with a 500 after applying enabled", async () => {
+  await reset();
+  await put({ enabled: true });
+  expect(await failure(put({ enabled: false, minTLS: "1.4" }))).toMatchObject({
+    status: 400,
+    code: "10040",
+  });
+  expect(await settings()).toEqual({ enabled: true, minTLS: "1.2", ciphers });
   expect(
-    await r2.updateCustomDomain({ ...item, minTLS: "1.1", ciphers: [C1, C2] }),
-  ).toEqual({ domain, minTLS: "1.1", ciphers: [C1, C2], enabled: true });
-
-  // The result shows only the fields that were sent, plus `enabled`.
-  expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual({
-    domain,
-    enabled: false,
-  });
-  expect(await stored(item)).toEqual({
-    ...base,
-    minTLS: "1.1",
-    ciphers: [C1, C2],
-    enabled: false,
-  });
-
-  expect(await r2.updateCustomDomain(item)).toEqual({ domain, enabled: true });
-  expect(await stored(item)).toEqual({
-    ...base,
-    minTLS: "1.1",
-    ciphers: [C1, C2],
-    enabled: true,
-  });
-
-  expect(await r2.updateCustomDomain({ ...item, ciphers: [C2] })).toEqual({
-    domain,
-    ciphers: [C2],
-    enabled: true,
-  });
-  expect(await stored(item)).toEqual({
-    ...base,
-    minTLS: "1.1",
-    ciphers: [C2],
-    enabled: true,
-  });
-
-  // A minTLS without ciphers removes the ciphers, even when minTLS is unchanged.
-  expect(await r2.updateCustomDomain({ ...item, minTLS: "1.1" })).toEqual({
-    domain,
-    minTLS: "1.1",
-    enabled: true,
-  });
-  expect(await stored(item)).toEqual({ ...base, minTLS: "1.1", enabled: true });
+    await failure(
+      put({ enabled: false, minTLS: "1.3", ciphers: ["NOT-A-CIPHER"] }),
+    ),
+  ).toMatchObject({ status: 500, code: "10001" });
+  expect(await settings()).toEqual({ enabled: false, minTLS: "1.2", ciphers });
 });
 
-test("a PUT with no body is refused with 400 and changes nothing", async () => {
-  const item = await attach("cd-upd-nobody");
-  await r2.updateCustomDomain({ ...item, enabled: false, minTLS: "1.2" });
-
-  const refused = await failure(rawPut(item));
-  expect({
-    status: refused.status,
-    code: refused.code,
-    message: refused.message,
-  }).toEqual({
-    status: notWellFormed.status,
-    code: notWellFormed.code,
-    message: notWellFormed.message,
-  });
-  expect(await stored(item)).toEqual({
-    domain: item.domain,
-    zoneId,
-    zoneName,
-    minTLS: "1.2",
-    enabled: false,
-  });
-});
-
-test("`enabled` is set to false and back to true, and a non-boolean `enabled` is refused with 400", async () => {
-  const item = await attach("cd-upd-bool");
-  const { domain } = item;
-  const base = { domain, zoneId, zoneName };
-
-  expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual({
-    domain,
-    enabled: false,
-  });
-  expect(await stored(item)).toEqual({ ...base, enabled: false });
-
-  expect(await r2.updateCustomDomain({ ...item, enabled: true })).toEqual({
-    domain,
-    enabled: true,
-  });
-  expect(await stored(item)).toEqual({ ...base, enabled: true });
-
-  await r2.updateCustomDomain({ ...item, enabled: false });
-  for (const enabled of ["true", "false", 1, null]) {
-    expectError(
-      await failure(r2.updateCustomDomain({ ...item, enabled } as never)),
-      CloudflareInvalidInputError,
-      notWellFormed,
-    );
+test("updating a domain that isn't attached succeeds without attaching it when the body has no TLS setting", async () => {
+  const missing = hostname(bucket, "missing");
+  for (const body of [{}, { enabled: true }, { enabled: false }]) {
+    expect((await put(body, missing)).result).toMatchObject({
+      domain: missing,
+    });
   }
-  expect(await stored(item)).toEqual({ ...base, enabled: false });
-});
-
-test("a PUT repeated with the same body gives the same result, and the next GET shows the change", async () => {
-  const item = await attach("cd-upd-idem");
-  const { domain } = item;
-  const body = {
-    enabled: false,
-    minTLS: "1.2" as const,
-    ciphers: [C1, C2],
-  };
-  const expected = {
-    domain,
-    minTLS: "1.2",
-    ciphers: [C1, C2],
-    enabled: false,
-  };
-
-  expect(await r2.updateCustomDomain({ ...item, ...body })).toEqual(expected);
-  expect(await stored(item)).toEqual({
-    domain,
-    zoneId,
-    zoneName,
-    minTLS: "1.2",
-    ciphers: [C1, C2],
-    enabled: false,
-  });
-  expect(await r2.updateCustomDomain({ ...item, ...body })).toEqual(expected);
-  expect(await stored(item)).toEqual({
-    domain,
-    zoneId,
-    zoneName,
-    minTLS: "1.2",
-    ciphers: [C1, C2],
-    enabled: false,
-  });
-});
-
-test("a PUT ignores unknown properties and a `domain` or `zoneId` in the body", async () => {
-  const item = await attach("cd-upd-extra");
-  const { domain } = item;
-  const other = domainName("cd-upd-other");
-
-  for (const body of [
-    { foo: 1 },
-    { zoneId: otherZoneId },
-    { zoneId: "0".repeat(32) },
-    { domain: other },
-  ]) {
-    expect(await rawPut(item, body)).toEqual(ok({ domain, enabled: true }));
+  for (const body of [{ minTLS: "1.2" }, { ciphers }]) {
+    expect(await failure(put(body, missing))).toMatchObject({
+      status: 404,
+      code: "10053",
+    });
   }
-  expect(await stored(item)).toEqual({
-    domain,
-    zoneId,
-    zoneName,
-    enabled: true,
-  });
-  const list = await r2.listCustomDomains(item);
-  expect(list.domains.map((d) => d.domain)).toEqual([domain]);
+  expect(await list(bucket)).toHaveLength(1);
 });

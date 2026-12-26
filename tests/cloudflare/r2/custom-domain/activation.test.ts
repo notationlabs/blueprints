@@ -2,9 +2,9 @@ import { Resolver } from "node:dns/promises";
 import { request } from "node:https";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
+import { putObject } from "../client.ts";
 import {
   accountId,
-  client,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
@@ -68,10 +68,7 @@ test("a custom domain becomes active within 8 minutes, with ownership active no 
   const name = await makeBucket("cd-act");
   buckets.push(name);
   const domain = domainName("act");
-  await client.r2.buckets.objects.upload("hello.txt", "hello", {
-    account_id: accountId,
-    bucket_name: name,
-  });
+  await putObject(name, "hello.txt", "hello");
 
   const at = { account_id: accountId, bucket_name: name, domain };
   await r2.createCustomDomain({ ...at, zoneId, enabled: true });

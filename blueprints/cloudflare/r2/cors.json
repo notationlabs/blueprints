@@ -1,0 +1,1256 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/cors",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "CorsPolicy",
+  "title": "R2 CORS policy",
+  "summary": "The rules that decide which cross-origin browser requests to a bucket's objects succeed.",
+  "identity": {
+    "fields": ["account_id", "jurisdiction", "bucket_name"],
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S7"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S8"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S9"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+      ],
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that the configuration belongs to.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S10"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S11"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S12"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "10006",
+            "kind": "not found",
+            "message": "The specified bucket does not exist."
+          },
+          "claims": {
+            "refused": {
+              "statement": "The calls of this resource failed with this error for a bucket name that didn't exist.",
+              "tests": ["T5"]
+            }
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
+      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+      ],
+      "claims": {
+        "addresses": {
+          "statement": "The header selects the bucket: without it, the calls on an EU bucket failed with 10006.",
+          "tests": ["T6"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "rules",
+      "type": "list<object>",
+      "role": "input",
+      "description": "The CORS rules, in order.",
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+      ],
+      "updatedBy": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+      ],
+      "clearedBy": [
+        "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+      ],
+      "clearRequest": {
+        "removes": true,
+        "claims": {
+          "removed": {
+            "statement": "DELETE removed the policy, after which GET failed with 10059.",
+            "tests": ["T3"]
+          }
+        }
+      },
+      "onOmittedEntries": {
+        "entries": "removed",
+        "claims": {
+          "replaced": {
+            "statement": "PUT replaces the CORS rules of the bucket.",
+            "provider": ["S6"],
+            "tests": ["T2"]
+          }
+        }
+      },
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+          "claims": {
+            "required": {
+              "statement": "The call requires `rules`.",
+              "tests": ["T4"]
+            }
+          },
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          }
+        }
+      ],
+      "constraints": "1 to 100 rules.",
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "[]",
+          "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+          "error": {
+            "code": "10001",
+            "kind": "invalid input",
+            "message": "The XML you provided was not well formed or did not validate against our published schema."
+          },
+          "claims": {
+            "refused": {
+              "statement": "PUT refused an empty rule list and kept the policy.",
+              "tests": ["T4"]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "More than 100 rules",
+          "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+          "error": {
+            "code": "10034",
+            "kind": "quota",
+            "message": "The number of CORS rules should not exceed allowed limit of 100 rules (received {count})."
+          },
+          "claims": {
+            "refused": {
+              "statement": "PUT accepted 100 rules, refused 101 and kept the 100.",
+              "tests": ["T13"]
+            }
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "role": "input",
+          "description": "A label for the rule.",
+          "claims": {
+            "notUnique": {
+              "statement": "PUT stored two rules with the same ID, and a rule with an empty ID.",
+              "tests": ["T12"]
+            }
+          },
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ]
+        },
+        {
+          "name": "allowed",
+          "type": "object",
+          "role": "input",
+          "description": "What the rule allows.",
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+              "claims": {
+                "required": {
+                  "statement": "The call requires `allowed` in each rule.",
+                  "tests": ["T7"]
+                }
+              },
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              }
+            }
+          ],
+          "fields": [
+            {
+              "name": "methods",
+              "type": "list<enum>",
+              "role": "input",
+              "description": "The HTTP methods allowed.",
+              "values": ["GET", "PUT", "POST", "DELETE", "HEAD"],
+              "requiredBy": [
+                {
+                  "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+                  "claims": {
+                    "required": {
+                      "statement": "The call requires `methods` in each rule.",
+                      "tests": ["T7"]
+                    }
+                  },
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  }
+                }
+              ],
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "A method outside the values, or in lower case",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+                  ],
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT refused `PATCH` and `get`.",
+                      "tests": ["T8"]
+                    }
+                  }
+                },
+                {
+                  "valueOrPattern": "[]",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+                  ],
+                  "error": {
+                    "code": "10001",
+                    "kind": "invalid input",
+                    "message": "The XML you provided was not well formed or did not validate against our published schema."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT refused an empty list of methods.",
+                      "tests": ["T7"]
+                    }
+                  }
+                }
+              ],
+              "notes": [],
+              "returnedBy": [
+                "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ],
+              "setOnCreateBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ]
+            },
+            {
+              "name": "origins",
+              "type": "list<string>",
+              "role": "input",
+              "description": "The origins allowed.",
+              "requiredBy": [
+                {
+                  "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+                  "claims": {
+                    "required": {
+                      "statement": "The call requires `origins` in each rule.",
+                      "tests": ["T7"]
+                    }
+                  },
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  }
+                }
+              ],
+              "claims": {
+                "noPath": {
+                  "statement": "Each value must be `*` or an origin pattern of the form `scheme://host[:port]`, without a path.",
+                  "provider": ["S2"]
+                },
+                "pathStored": {
+                  "statement": "PUT stored origins that had a path or a trailing slash.",
+                  "tests": ["T9"]
+                },
+                "matching": {
+                  "statement": "A wildcard can span periods: `https://*.example.com` matches `a.b.example.com` but not `example.com`. An origin without a wildcard must match the `Origin` header exactly.",
+                  "provider": ["S16"],
+                  "tests": ["T19"]
+                }
+              },
+              "conflicts": [
+                {
+                  "between": ["noPath", "pathStored"],
+                  "reason": "The documentation calls an origin with a path invalid, but PUT accepts and returns it."
+                }
+              ],
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "More than one `*`",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+                  ],
+                  "error": {
+                    "code": "10034",
+                    "kind": "invalid input",
+                    "message": "AllowedOrigin \"{origin}\" can not have more than one wildcard."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT refused an origin with two wildcards.",
+                      "tests": ["T8"]
+                    }
+                  }
+                },
+                {
+                  "valueOrPattern": "A `*` port, or a value that isn't an origin such as `nonsense`",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+                  ],
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT refused `http://localhost:*` and `nonsense`.",
+                      "tests": ["T8"]
+                    }
+                  }
+                },
+                {
+                  "valueOrPattern": "[]",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+                  ],
+                  "error": {
+                    "code": "10001",
+                    "kind": "invalid input",
+                    "message": "The XML you provided was not well formed or did not validate against our published schema."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT refused an empty list of origins.",
+                      "tests": ["T7"]
+                    }
+                  }
+                }
+              ],
+              "notes": [],
+              "returnedBy": [
+                "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ],
+              "setOnCreateBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ]
+            },
+            {
+              "name": "headers",
+              "type": "list<string>",
+              "role": "input",
+              "description": "The request headers allowed in a preflight request.",
+              "notes": [],
+              "claims": {
+                "presigned": {
+                  "statement": "For presigned URLs, include each header that the client sends, such as headers for content type, checksums, caching or custom metadata.",
+                  "provider": ["S14"]
+                },
+                "unlisted": {
+                  "statement": "A preflight that asked for a header the rule didn't list got 403.",
+                  "tests": ["T17"]
+                }
+              },
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "An empty string as a header",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+                  ],
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT of an empty header failed and kept the policy.",
+                      "provider": ["S17"],
+                      "tests": ["T20"]
+                    }
+                  }
+                }
+              ],
+              "returnedBy": [
+                "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ],
+              "setOnCreateBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ]
+            }
+          ],
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ]
+        },
+        {
+          "name": "exposeHeaders",
+          "type": "list<string>",
+          "role": "input",
+          "description": "The response headers that scripts can read.",
+          "notes": [],
+          "claims": {
+            "needed": {
+              "statement": "A script can only read response headers beyond the safelisted ones, such as `ETag`, if they are listed here.",
+              "provider": ["S18"]
+            }
+          },
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ]
+        },
+        {
+          "name": "maxAgeSeconds",
+          "type": "integer",
+          "role": "input",
+          "description": "How long a browser can cache a preflight response.",
+          "claims": {
+            "maximum": {
+              "statement": "The largest value is 86400.",
+              "provider": ["S3"]
+            },
+            "unbounded": {
+              "statement": "PUT stored -1, 0, 86400 and 86401 unchanged.",
+              "tests": ["T11"]
+            },
+            "browser": {
+              "statement": "Browsers may cache a preflight response for 2 hours or less, even if the maximum value (86400) is specified.",
+              "provider": ["S3"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["maximum", "unbounded"],
+              "reason": "PUT accepts values above the documented maximum, and negative values."
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "A number with a fraction",
+              "calls": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+              ],
+              "error": {
+                "code": "10001",
+                "kind": "unknown",
+                "message": "We encountered an internal error. Please try again."
+              },
+              "claims": {
+                "refused": {
+                  "statement": "PUT of 1.5 failed with status 500 and kept the policy.",
+                  "tests": ["T11"]
+                }
+              }
+            }
+          ],
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A rule accepts only `id`, `allowed.origins`, `allowed.methods`, `allowed.headers`, `exposeHeaders` and `maxAgeSeconds`. Other properties in a rule are refused with 10029. Other properties beside `rules` are dropped.",
+          "status": "verified",
+          "claims": {
+            "unknown": {
+              "statement": "PUT refused an unknown property in a rule and in `allowed`, and accepted one beside `rules`.",
+              "tests": ["T10"]
+            }
+          }
+        },
+        {
+          "behaviour": "Reads return the rules as sent, in order, without adding defaults for omitted properties.",
+          "status": "verified",
+          "claims": {
+            "asSent": {
+              "statement": "GET returned exactly the rules sent, in order, including one with only `allowed.methods` and `allowed.origins`.",
+              "tests": ["T2"]
+            }
+          }
+        },
+        {
+          "behaviour": "A change reaches the responses of the bucket's public URL. In rare cases that takes up to 30 seconds.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "In rare cases a CORS change takes up to 30 seconds to propagate.",
+              "provider": ["S4"]
+            },
+            "observed": {
+              "statement": "On the managed domain, responses followed the new policy after a set, a narrowing and a delete. The test polls for the new answer, so it doesn't measure how long that takes.",
+              "tests": ["T15"]
+            }
+          }
+        },
+        {
+          "behaviour": "A preflight request that the policy allows gets status 204 with the allowed methods, headers and max age. One that it doesn't allow gets 403.",
+          "status": "verified",
+          "claims": {
+            "preflight": {
+              "statement": "On the managed domain, an allowed preflight got 204 with `access-control-allow-methods`, `-headers` and `-max-age`, and one for a method removed from the policy got 403.",
+              "tests": ["T15"]
+            }
+          }
+        },
+        {
+          "behaviour": "The S3 API's bucket CORS calls read, replace and delete the same policy.",
+          "status": "verified",
+          "claims": {
+            "shared": {
+              "statement": "A policy written through S3 was read through REST and the reverse, and an S3 delete removed it from REST.",
+              "tests": ["T14"]
+            }
+          }
+        },
+        {
+          "behaviour": "Cached responses of a custom domain don't show a new policy until the cache is refreshed or purged.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "If a policy is set on a bucket that already serves traffic through a custom domain, cached assets don't reflect the CORS response headers until they are refreshed in cache. Cache Purge refreshes them.",
+              "provider": ["S5"]
+            },
+            "observed": {
+              "statement": "After the policy changed, uncached responses of a custom domain followed it, while a cached one still allowed the earlier origin.",
+              "tests": ["T16"]
+            }
+          }
+        },
+        {
+          "behaviour": "A browser that uses a presigned URL from another origin needs a CORS policy that allows the origin, although the URL itself is valid.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Without a CORS policy, browser-based uploads and downloads that use presigned URLs fail, even though the presigned URL is valid.",
+              "provider": ["S14"]
+            },
+            "observed": {
+              "statement": "With no policy, a preflight of a presigned GET got 403 and the GET had no `access-control-allow-origin`. With a policy for the origin, the GET had it.",
+              "tests": ["T17"]
+            }
+          }
+        },
+        {
+          "behaviour": "CORS response headers are only returned for a request with an `Origin` header that the policy allows.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Requests without an `Origin` header do not return CORS response headers.",
+              "provider": ["S15"]
+            },
+            "observed": {
+              "statement": "A presigned GET without `Origin` had no `access-control-allow-origin`.",
+              "tests": ["T17"]
+            }
+          }
+        },
+        {
+          "behaviour": "An expired presigned URL is refused with 403 `ExpiredRequest` and no CORS headers, so a script cannot read the error.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "R2 does not include CORS response headers on expired presigned URL responses.",
+              "provider": ["S14"]
+            },
+            "observed": {
+              "statement": "A URL signed an hour earlier for 60 seconds got 403 `ExpiredRequest` without CORS headers, under a policy that allowed the origin.",
+              "tests": ["T18"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+      "clientFunction": "putBucketCors",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "rules",
+          "field": "rules"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "object",
+          "text": "An empty object."
+        }
+      ],
+      "onOmittedFields": "removed",
+      "claims": {
+        "replaces": {
+          "statement": "PUT replaces the whole policy.",
+          "tests": ["T2"]
+        },
+        "permission": {
+          "statement": "Workers R2 Storage Write can edit bucket configuration.",
+          "provider": ["S13"]
+        }
+      },
+      "permission": "Workers R2 Storage Write"
+    },
+    {
+      "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+      "clientFunction": "getBucketCors",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.rules",
+          "field": "rules"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10059",
+          "kind": "not found",
+          "message": "The CORS configuration does not exist."
+        },
+        "claims": {
+          "unset": {
+            "statement": "GET failed with 10059 for a bucket with no policy.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "permission": "Workers R2 Storage Read or Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Read can view bucket configuration.",
+          "provider": ["S13"]
+        }
+      }
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+      "clientFunction": "deleteBucketCors",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "object",
+          "text": "An empty object."
+        }
+      ],
+      "notFound": {
+        "succeeds": true,
+        "claims": {
+          "succeeds": {
+            "statement": "DELETE succeeded for a bucket with no policy.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "permission": "Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Write can edit bucket configuration.",
+          "provider": ["S13"]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "claims": {
+          "replaces": {
+            "statement": "A PUT on a configured bucket replaced the configuration with the values sent.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after the PUT returned the new values.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T21"]
+        }
+      }
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T22"]
+        }
+      }
+    },
+    {
+      "code": "10006",
+      "kind": "not found",
+      "message": "The specified bucket does not exist.",
+      "status": 404,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
+        "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Calls for a bucket that doesn't exist, or that is in another jurisdiction, failed with this error.",
+          "tests": ["T5", "T6"]
+        }
+      }
+    },
+    {
+      "code": "10059",
+      "kind": "not found",
+      "message": "The CORS configuration does not exist.",
+      "status": 404,
+      "calls": ["GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+      "claims": {
+        "response": {
+          "statement": "GET of a bucket without a policy failed with this error.",
+          "tests": ["T1", "T3"]
+        }
+      }
+    },
+    {
+      "code": "10040",
+      "kind": "invalid input",
+      "message": "The JSON you provided was not well formed.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+      "claims": {
+        "response": {
+          "statement": "PUT of a body with missing or unknown values failed with this error.",
+          "tests": ["T7", "T8", "T4", "T20"]
+        }
+      }
+    },
+    {
+      "code": "10001",
+      "kind": "invalid input",
+      "message": "The XML you provided was not well formed or did not validate against our published schema.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+      "claims": {
+        "response": {
+          "statement": "PUT of an empty list failed with this error.",
+          "tests": ["T4", "T7"]
+        }
+      }
+    },
+    {
+      "code": "10001",
+      "kind": "unknown",
+      "message": "We encountered an internal error. Please try again.",
+      "status": 500,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+      "claims": {
+        "response": {
+          "statement": "PUT of a fractional `maxAgeSeconds` failed with this error.",
+          "tests": ["T11"]
+        }
+      }
+    },
+    {
+      "code": "10034",
+      "kind": "invalid input",
+      "message": "AllowedOrigin \"{origin}\" can not have more than one wildcard.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+      "claims": {
+        "response": {
+          "statement": "PUT of an origin with two wildcards failed with this error.",
+          "tests": ["T8"]
+        }
+      }
+    },
+    {
+      "code": "10029",
+      "kind": "invalid input",
+      "message": "CORS rules contain an unrecognized field. Each rule accepts id, allowed.origins, allowed.methods, allowed.headers, exposeHeaders and maxAgeSeconds.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+      "claims": {
+        "response": {
+          "statement": "PUT of a rule with an unknown property failed with this error.",
+          "tests": ["T10"]
+        }
+      }
+    },
+    {
+      "code": "10034",
+      "kind": "quota",
+      "message": "The number of CORS rules should not exceed allowed limit of 100 rules (received {count}).",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors"],
+      "claims": {
+        "response": {
+          "statement": "PUT of 101 rules failed with this error.",
+          "tests": ["T13"]
+        }
+      }
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "CORS rules of one bucket",
+      "max": "100",
+      "error": {
+        "code": "10034",
+        "kind": "quota"
+      },
+      "claims": {
+        "maximum": {
+          "statement": "PUT accepted 100 rules and refused 101.",
+          "tests": ["T13"]
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S6": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors description",
+        "S7": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors, path parameter account_id",
+        "S8": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors, path parameter account_id",
+        "S9": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors, path parameter account_id",
+        "S10": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors, path parameter bucket_name",
+        "S11": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors, path parameter bucket_name",
+        "S12": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors, path parameter bucket_name"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/cors/",
+      "basis": "specification",
+      "locations": {
+        "S2": "Common Issues: AllowedOrigins values",
+        "S3": "Response headers: MaxAgeSeconds",
+        "S4": "Example and Common Issues: propagation up to 30 seconds",
+        "S5": "Common Issues: Caching and CORS headers",
+        "S14": "Use CORS with a presigned URL",
+        "S15": "Common Issues: Only a cross-origin request includes CORS response headers",
+        "S16": "Common Issues: wildcard and exact matching",
+        "S18": "Response headers: ExposeHeaders"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/fundamentals/api/reference/permissions/",
+      "basis": "specification",
+      "locations": {
+        "S13": "Account permissions: Workers R2 Storage Read and Write"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/platform/release-notes/",
+      "basis": "specification",
+      "locations": {
+        "S17": "2024-01-30: empty strings in AllowedHeaders"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/cors/policy.test.ts",
+      "name": "a new bucket has no policy to read, and DELETE succeeds",
+      "verifiedAt": "2026-12-25"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/cors/policy.test.ts",
+      "name": "PUT replaces every rule and adds no defaults",
+      "verifiedAt": "2026-12-25"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/cors/policy.test.ts",
+      "name": "DELETE removes the policy, and repeats",
+      "verifiedAt": "2026-12-25"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/cors/policy.test.ts",
+      "name": "an empty rule list or an empty body is refused and keeps the policy",
+      "verifiedAt": "2026-12-25"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/cors/policy.test.ts",
+      "name": "the calls refuse a bucket that doesn't exist",
+      "verifiedAt": "2026-12-25"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/cors/policy.test.ts",
+      "name": "the jurisdiction header addresses the bucket",
+      "verifiedAt": "2026-12-25"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/cors/validation.test.ts",
+      "name": "a rule needs allowed, methods and origins",
+      "verifiedAt": "2026-12-25"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/cors/validation.test.ts",
+      "name": "other methods and some origins are refused",
+      "verifiedAt": "2026-12-25"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/cors/validation.test.ts",
+      "name": "origins with a path are stored",
+      "verifiedAt": "2026-12-25"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/cors/validation.test.ts",
+      "name": "unknown properties are refused in a rule and dropped outside it",
+      "verifiedAt": "2026-12-25"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/cors/validation.test.ts",
+      "name": "maxAgeSeconds keeps any integer, and a fraction fails with 500",
+      "verifiedAt": "2026-12-25"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/cors/validation.test.ts",
+      "name": "empty lists, empty IDs and repeated IDs are stored",
+      "verifiedAt": "2026-12-25"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/cors/validation.test.ts",
+      "name": "a policy holds 100 rules, and 101 are refused",
+      "verifiedAt": "2026-12-25"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/cors/s3.test.ts",
+      "name": "the REST and S3 APIs read, replace and delete one policy",
+      "verifiedAt": "2026-12-25"
+    },
+    "T15": {
+      "path": "tests/cloudflare/r2/cors/effect.test.ts",
+      "name": "responses follow the policy after it is set, narrowed and deleted",
+      "verifiedAt": "2026-12-25"
+    },
+    "T16": {
+      "path": "tests/cloudflare/r2/cors/cache.test.ts",
+      "name": "a cached response keeps the headers of the earlier policy",
+      "verifiedAt": "2026-12-24"
+    },
+    "T17": {
+      "path": "tests/cloudflare/r2/cors/browser.test.ts",
+      "name": "a presigned URL returns CORS headers only once a policy allows the origin",
+      "verifiedAt": "2026-12-24"
+    },
+    "T18": {
+      "path": "tests/cloudflare/r2/cors/browser.test.ts",
+      "name": "an expired presigned URL is refused without CORS headers",
+      "verifiedAt": "2026-12-24"
+    },
+    "T19": {
+      "path": "tests/cloudflare/r2/cors/browser.test.ts",
+      "name": "a wildcard spans labels, and other origins must match exactly",
+      "verifiedAt": "2026-12-24"
+    },
+    "T20": {
+      "path": "tests/cloudflare/r2/cors/browser.test.ts",
+      "name": "an empty allowed header is refused and the policy is kept",
+      "verifiedAt": "2026-12-24"
+    },
+    "T21": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    },
+    "T22": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    }
+  }
+}

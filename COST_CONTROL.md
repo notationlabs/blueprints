@@ -40,6 +40,10 @@
 |            |                                                        |            |          | Claude Opus 5.5     |      1,300,223 |      28,488,571 |     275,808 |          21.62 |              1.97 |             — |
 |            |                                                        |            |          | Claude Haiku 5.5    |         49,189 |           4,993 |       6,400 |           0.01 |              0.00 |             — |
 |            |                                                        |            |          | **Total**           |  **1,587,239** |  **32,054,220** | **316,320** |      **27.08** |          **2.46** |             — |
+| 2026-12-24 | Cloudflare R2                                          |         13 | ~266 min | Claude Sonnet 5.6   |      3,328,411 |      93,876,173 |     722,907 |          29.25 |              2.25 |         35.1% |
+|            |                                                        |            |          | **Total**           |  **3,328,411** |  **93,876,173** | **722,907** |      **29.25** |          **2.25** |         35.1% |
+| 2026-12-24 | Cloudflare R2 (update)                                 |         13 |  ~40 min | Claude Sonnet 5.6   |        998,243 |      19,706,264 |     155,474 |           7.52 |                 — |             — |
+|            |                                                        |            |          | **Total**           |    **998,243** |  **19,706,264** | **155,474** |       **7.52** |                 — |             — |
 
 ## Phase results
 
@@ -53,6 +57,8 @@
 | 2026-12-18 | Cloudflare Workers Builds                              | $8.4 · 12 min |  $15.3 · 84 min |                   $27.4 · 397 min |
 | 2026-12-19 | Cloudflare Tokens & Access                             | $7.4 · 20 min | $11.7 · 174 min |                   $20.0 · 273 min |
 | 2026-12-19 | Cloudflare Zones, DNS, Workers routing & Email Sending |  $5.4 · 9 min |   $8.7 · 51 min |                    $13.0 · 74 min |
+| 2026-12-24 | Cloudflare R2                                          |  $4.8 · 9 min | $12.3 · 137 min |                   $12.2 · 120 min |
+| 2026-12-24 | Cloudflare R2 (update)                                 |             — |   $5.1 · 30 min |                     $2.4 · 10 min |
 
 ## Service size
 
@@ -70,3 +76,5 @@
 | 2026-12-19 | Cloudflare DNS             |           7,685 |      1,299 |
 | 2026-12-19 | Cloudflare Workers routing |           2,187 |        568 |
 | 2026-12-19 | Cloudflare Email Sending   |           4,496 |        980 |
+| 2026-12-24 | Cloudflare R2              |          16,285 |      5,926 |
+| 2026-12-24 | Cloudflare R2 (update)     |          17,844 |      6,901 |

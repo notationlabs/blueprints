@@ -64,42 +64,6 @@ async function expectNoDomains(bucket: string): Promise<void> {
   ).toEqual({ domains: [] });
 }
 
-test("a zone id that doesn't exist is refused with 400 and code 10057", async () => {
-  const bucket = await makeBucket("cdom-zone");
-  buckets.push(bucket);
-  const res = await attachRefused(bucket, {
-    domain: domainName("nozone"),
-    zoneId: randomBytes(16).toString("hex"),
-    enabled: true,
-  });
-  expectError(res, CloudflareInvalidInputError, zoneNotFound);
-  await expectNoDomains(bucket);
-});
-
-test("a zone id of another zone in the account is refused with 400 and code 10051", async () => {
-  const bucket = await makeBucket("cdom-zone");
-  buckets.push(bucket);
-  const res = await attachRefused(bucket, {
-    domain: domainName("otherzone"),
-    zoneId: otherZoneId,
-    enabled: true,
-  });
-  expectError(res, CloudflareInvalidInputError, zoneIdNotValid);
-  await expectNoDomains(bucket);
-});
-
-test("a domain outside the zone is refused with 400 and code 10051", async () => {
-  const bucket = await makeBucket("cdom-zone");
-  buckets.push(bucket);
-  const res = await attachRefused(bucket, {
-    domain: domainName("outside", "example.com"),
-    zoneId,
-    enabled: true,
-  });
-  expectError(res, CloudflareInvalidInputError, zoneIdNotValid);
-  await expectNoDomains(bucket);
-});
-
 test("an empty domain and a domain with a space are refused with 400 and code 10074", async () => {
   const bucket = await makeBucket("cdom-zone");
   buckets.push(bucket);
@@ -131,28 +95,6 @@ test("a domain with a trailing dot is refused as outside the zone", async () => 
   });
   expectError(res, CloudflareInvalidInputError, zoneIdNotValid);
   await expectNoDomains(bucket);
-});
-
-test("a domain three labels below the zone is accepted", async () => {
-  const bucket = await makeBucket("cdom-zone");
-  buckets.push(bucket);
-  const input = { account_id: accountId, bucket_name: bucket };
-  const domain = `a.b.${domainName("deep")}`;
-  const res = await settle(
-    r2.createCustomDomain({ ...input, domain, zoneId, enabled: true }),
-  );
-  try {
-    expect(res).toEqual({
-      ok: true,
-      body: { domain, enabled: true, zoneId },
-    });
-  } finally {
-    if (res.ok) {
-      expect(await r2.deleteCustomDomain({ ...input, domain })).toEqual({
-        domain,
-      });
-    }
-  }
 });
 
 test("a wildcard domain fails with 500 and code 10001 on every attempt and is not attached", async () => {

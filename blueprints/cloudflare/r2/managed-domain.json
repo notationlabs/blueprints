@@ -1,0 +1,665 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/managed-domain",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "ManagedDomain",
+  "title": "R2 managed r2.dev domain",
+  "summary": "Public read access to a bucket through a Cloudflare-managed r2.dev subdomain.",
+  "identity": {
+    "fields": ["account_id", "jurisdiction", "bucket_name"],
+    "notes": [
+      {
+        "behaviour": "The domain and `bucketId` belong to one bucket. A bucket recreated under the same name gets new ones, with access disabled.",
+        "status": "verified",
+        "claims": {
+          "new": {
+            "statement": "After a delete and recreate, `bucketId` and `domain` differed and `enabled` was false.",
+            "tests": ["T4"]
+          }
+        }
+      }
+    ]
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S6"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S7"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that the configuration belongs to.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S8"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S9"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "10006",
+            "kind": "not found",
+            "message": "The specified bucket does not exist."
+          },
+          "claims": {
+            "refused": {
+              "statement": "The calls of this resource failed with this error for a bucket name that didn't exist.",
+              "tests": ["T5"]
+            }
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
+      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "claims": {
+        "addresses": {
+          "statement": "The header selects the bucket: without it, the calls on an EU bucket failed with 10006.",
+          "tests": ["T6"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "enabled",
+      "type": "boolean",
+      "role": "input",
+      "description": "Whether the bucket's objects are public at the domain.",
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+          "claims": {
+            "required": {
+              "statement": "The call requires `enabled`.",
+              "provider": ["S5"],
+              "tests": ["T3"]
+            }
+          },
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "false",
+        "claims": {
+          "private": {
+            "statement": "Buckets are not publicly accessible by default.",
+            "provider": ["S1"],
+            "tests": ["T1"]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "Turning access on or off changes what the URL serves. Requests to a bucket without access get 401.",
+          "status": "verified",
+          "claims": {
+            "served": {
+              "statement": "The object got 401 before access was enabled, 200 after it was enabled and 401 after it was disabled. The test polls for each status, so it doesn't measure how long a change takes.",
+              "tests": ["T7"]
+            }
+          }
+        },
+        {
+          "behaviour": "The `r2.dev` domain and custom domains are enabled separately. Disabling one does not stop access through the other.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Disabling public development URL access removes exposure through `r2.dev`. Connected domains remain accessible, and disabling a custom domain does not affect `r2.dev`.",
+              "provider": ["S11"]
+            },
+            "observed": {
+              "statement": "A custom domain served an object while `r2.dev` refused it. After the custom domain was disabled, `r2.dev` still served it.",
+              "tests": ["T8"]
+            }
+          }
+        },
+        {
+          "behaviour": "Access controls on a custom domain do not cover `r2.dev`. Keep it disabled on a bucket that WAF or Cloudflare Access protects.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "If public access through `r2.dev` is not disabled, a bucket protected by WAF or Cloudflare Access remains publicly available through it.",
+              "provider": ["S12"]
+            }
+          }
+        },
+        {
+          "behaviour": "WAF custom rules, caching, access controls and Bot Management are not available on `r2.dev`, which is for non-production use.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Those features need a custom domain. The `r2.dev` endpoint is intended for non-production traffic.",
+              "provider": ["S13"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "domain",
+      "type": "string",
+      "role": "output",
+      "description": "The r2.dev host name, `pub-{bucketId}.r2.dev`.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "immutable": {
+        "claims": {
+          "stable": {
+            "statement": "Enabling and disabling access kept the domain.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "claims": {
+        "format": {
+          "statement": "The domain was `pub-` and the bucket ID under `r2.dev`, before access was ever enabled.",
+          "tests": ["T1"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A CNAME record that points to the `r2.dev` domain is unsupported.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A CNAME record to the `r2.dev` subdomain is an unsupported access path, without guaranteed reliability or performance.",
+              "provider": ["S15"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "bucketId",
+      "type": "string",
+      "role": "output",
+      "description": "The ID of the bucket.",
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "immutable": {
+        "claims": {
+          "stable": {
+            "statement": "Enabling and disabling access kept the ID.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+      "clientFunction": "putManagedDomain",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "enabled",
+          "field": "enabled"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.domain",
+          "field": "domain"
+        },
+        {
+          "path": "result.bucketId",
+          "field": "bucketId"
+        }
+      ],
+      "permission": "Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Write can edit bucket configuration.",
+          "provider": ["S10"]
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+      "clientFunction": "getManagedDomain",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.domain",
+          "field": "domain"
+        },
+        {
+          "path": "result.bucketId",
+          "field": "bucketId"
+        }
+      ],
+      "permission": "Workers R2 Storage Read or Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Read can view bucket configuration.",
+          "provider": ["S10"]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+          ]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "claims": {
+          "replaces": {
+            "statement": "A PUT on a configured bucket replaced the configuration with the values sent.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after the PUT returned the new values.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "After a PUT that changes `enabled`, reads can return the previous value for seconds, also after a read that returned the new one. One read with the new value does not show that the change has settled.",
+          "status": "verified",
+          "claims": {
+            "observed": {
+              "statement": "In one run, 2 of 60 and 11 of 60 reads in the 15 seconds after a PUT returned the previous value. Some runs do not show it.",
+              "tests": ["T11"]
+            }
+          }
+        }
+      ],
+      "readLag": {
+        "seconds": 14.25,
+        "claims": {
+          "readLag": {
+            "statement": "Reads returned the previous `enabled` up to 14.25 seconds after a PUT.",
+            "tests": ["T11"]
+          }
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The domain can't be removed. Disabling it is the closest to a delete.",
+          "status": "verified",
+          "claims": {
+            "disabled": {
+              "statement": "After a PUT of false, GET returned the same domain with `enabled` false.",
+              "tests": ["T2"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T9"]
+        }
+      }
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T10"]
+        }
+      }
+    },
+    {
+      "code": "10006",
+      "kind": "not found",
+      "message": "The specified bucket does not exist.",
+      "status": 404,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Calls for a bucket that doesn't exist, or that is in another jurisdiction, failed with this error.",
+          "tests": ["T5", "T6"]
+        }
+      }
+    },
+    {
+      "code": "10040",
+      "kind": "invalid input",
+      "message": "The JSON you provided was not well formed.",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed"
+      ],
+      "claims": {
+        "response": {
+          "statement": "PUT without a boolean `enabled` failed with this error.",
+          "tests": ["T3"]
+        }
+      }
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Request rate of the r2.dev URL",
+      "max": "A variable limit in the hundreds of requests per second",
+      "claims": {
+        "throttled": {
+          "statement": "Above a variable rate limit (hundreds of requests per second), requests to the `r2.dev` endpoint are temporarily throttled with 429. Bandwidth may also be throttled.",
+          "provider": ["S4"]
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/public-buckets/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Public buckets: buckets are never publicly accessible by default",
+        "S11": "Disable public development URL, and Disable domain access",
+        "S12": "Access control: Caution",
+        "S13": "Public buckets and Public development URL",
+        "S14": "Public buckets: note on listing",
+        "S15": "Public development URL: CNAME"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S4": "Rate limiting on managed public buckets through r2.dev"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S5": "components.schemas.r2_edit_managed_domain_request",
+        "S6": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed, path parameter account_id",
+        "S7": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed, path parameter account_id",
+        "S8": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed, path parameter bucket_name",
+        "S9": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed, path parameter bucket_name"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/fundamentals/api/reference/permissions/",
+      "basis": "specification",
+      "locations": {
+        "S10": "Account permissions: Workers R2 Storage Read and Write"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/managed-domain/access.test.ts",
+      "name": "a new bucket has a disabled domain named after its ID",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/managed-domain/access.test.ts",
+      "name": "PUT turns access on and off, and keeps the domain",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/managed-domain/access.test.ts",
+      "name": "PUT without a boolean enabled is refused and changes nothing",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/managed-domain/access.test.ts",
+      "name": "a recreated bucket gets a new ID and domain, with access off",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/managed-domain/access.test.ts",
+      "name": "the calls refuse a bucket that doesn't exist",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/managed-domain/access.test.ts",
+      "name": "the jurisdiction header addresses the bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/managed-domain/access.test.ts",
+      "name": "objects are served only while access is enabled",
+      "verifiedAt": "2026-12-24"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/managed-domain/custom.test.ts",
+      "name": "the managed domain and a custom domain are enabled separately",
+      "verifiedAt": "2026-12-24"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/managed-domain/read-lag.slow.test.ts",
+      "name": "after a PUT that changes the r2.dev domain's enabled, the GET can give the previous enabled for seconds, also after a read that gave the new one",
+      "verifiedAt": "2026-12-25"
+    }
+  }
+}

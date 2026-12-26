@@ -1,0 +1,1257 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/r2/lock",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "R2",
+  "name": "BucketLockConfiguration",
+  "title": "R2 bucket lock rules",
+  "summary": "The rules that stop objects from being overwritten or deleted for a time.",
+  "identity": {
+    "fields": ["account_id", "jurisdiction", "bucket_name"],
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/r2/bucket",
+      "name": "Bucket"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "type": "string",
+      "role": "input",
+      "description": "The account that owns the bucket.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S7"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S8"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+          "claims": {
+            "required": {
+              "statement": "The call requires `account_id` in the path.",
+              "provider": ["S9"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+      ],
+      "notes": []
+    },
+    {
+      "name": "bucket_name",
+      "type": "string",
+      "role": "input",
+      "description": "The bucket that the configuration belongs to.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S10"]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S11"]
+            }
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+          "claims": {
+            "required": {
+              "statement": "The call requires `bucket_name` in the path.",
+              "provider": ["S12"]
+            }
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+      ],
+      "references": {
+        "resource": "cloudflare/r2/bucket",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "10006",
+            "kind": "not found",
+            "message": "The specified bucket does not exist."
+          },
+          "claims": {
+            "refused": {
+              "statement": "The calls of this resource failed with this error for a bucket name that didn't exist.",
+              "tests": ["T5"]
+            }
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "jurisdiction",
+      "type": "enum",
+      "role": "input",
+      "description": "The jurisdiction of the bucket, sent in the `cf-r2-jurisdiction` header.",
+      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+      ],
+      "claims": {
+        "addresses": {
+          "statement": "The header selects the bucket: without it, the calls on an EU bucket failed with 10006.",
+          "tests": ["T6"]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "rules",
+      "type": "list<object>",
+      "role": "input",
+      "description": "The lock rules.",
+      "setOnCreateBy": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+      ],
+      "updatedBy": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"],
+      "returnedBy": [
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+      ],
+      "clearedBy": [
+        "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+      ],
+      "clearRequest": {
+        "removes": true,
+        "claims": {
+          "removed": {
+            "statement": "DELETE removed every rule. A PUT of an empty list did too.",
+            "tests": ["T4"]
+          }
+        }
+      },
+      "onOmittedEntries": {
+        "entries": "removed",
+        "claims": {
+          "replaced": {
+            "statement": "PUT replaces the lock rules of the bucket.",
+            "provider": ["S6"],
+            "tests": ["T2"]
+          }
+        }
+      },
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+          "claims": {
+            "required": {
+              "statement": "The call requires `rules`.",
+              "tests": ["T4"]
+            }
+          },
+          "error": {
+            "code": "10040",
+            "kind": "invalid input",
+            "message": "The JSON you provided was not well formed."
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "[]",
+        "claims": {
+          "empty": {
+            "statement": "GET of a new bucket returned an empty list.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "constraints": "At most 1000 rules, with different prefixes.",
+      "uniqueBy": [
+        {
+          "fields": ["prefix"],
+          "error": {
+            "code": "10072",
+            "kind": "invalid input",
+            "message": "Invalid Bucket Lock Rule Configuration: Unable to add bucket lock rule configuration"
+          },
+          "claims": {
+            "onePrefix": {
+              "statement": "PUT refused two rules with one prefix, whatever their IDs, conditions and `enabled` values. An omitted prefix and an empty one counted as different.",
+              "tests": ["T11", "T12"]
+            }
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "More than 1000 rules",
+          "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"],
+          "error": {
+            "code": "10068",
+            "kind": "quota",
+            "message": "The maximum number of bucket lock rules has been exceeded for this bucket."
+          },
+          "claims": {
+            "refused": {
+              "statement": "PUT accepted 1000 rules, refused 1001 and kept the 1000.",
+              "tests": ["T13"]
+            }
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "role": "input",
+          "description": "A label for the rule.",
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+              "claims": {
+                "required": {
+                  "statement": "The call requires `id` in each rule.",
+                  "provider": ["S5"],
+                  "tests": ["T7"]
+                }
+              },
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              }
+            }
+          ],
+          "claims": {
+            "unique": {
+              "statement": "The ID is a unique identifier for the rule.",
+              "provider": ["S5"]
+            },
+            "shared": {
+              "statement": "PUT stored rules that had different prefixes and the same ID.",
+              "tests": ["T12"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["unique", "shared"],
+              "reason": "The API model calls the ID unique, but PUT accepts the same ID on rules with different prefixes."
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "\"\"",
+              "calls": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ],
+              "error": {
+                "code": "10072",
+                "kind": "invalid input",
+                "message": "Invalid Bucket Lock Rule Configuration: Rule IDs must not be empty."
+              },
+              "claims": {
+                "refused": {
+                  "statement": "PUT refused an empty ID.",
+                  "tests": ["T11"]
+                }
+              }
+            }
+          ],
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ]
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "role": "input",
+          "description": "Whether the rule applies.",
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+              "claims": {
+                "required": {
+                  "statement": "The call requires `enabled` in each rule.",
+                  "provider": ["S5"],
+                  "tests": ["T7"]
+                }
+              },
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              }
+            }
+          ],
+          "claims": {
+            "only": {
+              "statement": "A disabled rule doesn't protect objects.",
+              "tests": ["T15"]
+            }
+          },
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ]
+        },
+        {
+          "name": "prefix",
+          "type": "string",
+          "role": "input",
+          "description": "Key prefix. Without one the rule covers every object.",
+          "claims": {
+            "all": {
+              "statement": "Rules without a prefix apply to all objects in the bucket.",
+              "provider": ["S2"]
+            },
+            "optional": {
+              "statement": "PUT stored a rule without a prefix, and one with an empty prefix, each as sent.",
+              "tests": ["T7"]
+            }
+          },
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ]
+        },
+        {
+          "name": "condition",
+          "type": "object",
+          "role": "input",
+          "description": "How long matching objects stay locked.",
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+              "claims": {
+                "required": {
+                  "statement": "The call requires `condition` in each rule.",
+                  "provider": ["S5"],
+                  "tests": ["T7"]
+                }
+              },
+              "error": {
+                "code": "10040",
+                "kind": "invalid input",
+                "message": "The JSON you provided was not well formed."
+              }
+            }
+          ],
+          "fields": [
+            {
+              "name": "type",
+              "type": "enum",
+              "role": "input",
+              "description": "How the period is given.",
+              "values": ["Age", "Date", "Indefinite"],
+              "requiredBy": [
+                {
+                  "call": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+                  "claims": {
+                    "required": {
+                      "statement": "The call requires `type` in a condition.",
+                      "provider": ["S5"],
+                      "tests": ["T7"]
+                    }
+                  },
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  }
+                }
+              ],
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "Another value",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+                  ],
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT refused an unknown type.",
+                      "tests": ["T8"]
+                    }
+                  }
+                }
+              ],
+              "notes": [],
+              "returnedBy": [
+                "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ],
+              "setOnCreateBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ],
+              "preservesVariantsOnRead": {
+                "claims": {
+                  "variants": {
+                    "statement": "Reads returned `Age`, `Date` and `Indefinite` conditions with only the property of their type.",
+                    "tests": ["T8", "T9", "T10"]
+                  }
+                }
+              }
+            },
+            {
+              "name": "maxAgeSeconds",
+              "type": "integer",
+              "role": "input",
+              "description": "Seconds from upload, for an `Age` condition.",
+              "requiredWhen": {
+                "field": "rules[].condition.type",
+                "is": ["Age"],
+                "error": {
+                  "code": "10040",
+                  "kind": "invalid input",
+                  "message": "The JSON you provided was not well formed."
+                },
+                "claims": {
+                  "needed": {
+                    "statement": "PUT refused an `Age` condition without it.",
+                    "tests": ["T8"]
+                  }
+                }
+              },
+              "constraints": "A positive integer.",
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "0, a negative number or a fraction",
+                  "calls": [
+                    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+                  ],
+                  "error": {
+                    "code": "10040",
+                    "kind": "invalid input",
+                    "message": "The JSON you provided was not well formed."
+                  },
+                  "claims": {
+                    "refused": {
+                      "statement": "PUT refused 0, -1 and 1.5.",
+                      "tests": ["T8"]
+                    }
+                  }
+                }
+              ],
+              "notes": [],
+              "returnedBy": [
+                "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ],
+              "setOnCreateBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ]
+            },
+            {
+              "name": "date",
+              "type": "timestamp",
+              "role": "input",
+              "description": "When the lock ends, for a `Date` condition.",
+              "requiredWhen": {
+                "field": "rules[].condition.type",
+                "is": ["Date"],
+                "error": {
+                  "code": "10040",
+                  "kind": "invalid input",
+                  "message": "The JSON you provided was not well formed."
+                },
+                "claims": {
+                  "needed": {
+                    "statement": "PUT refused a `Date` condition without it.",
+                    "tests": ["T8"]
+                  }
+                }
+              },
+              "constraints": "A date or date-time. Reads return a UTC timestamp with milliseconds.",
+              "claims": {
+                "normalised": {
+                  "statement": "Reads returned `2030-01-02` as `2030-01-02T00:00:00.000Z`, and a past date was accepted.",
+                  "tests": ["T9"]
+                }
+              },
+              "notes": [],
+              "returnedBy": [
+                "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ],
+              "setOnCreateBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+              ]
+            }
+          ],
+          "notes": [],
+          "returnedBy": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Reads return the rules ordered by ID, comparing bytes, not in the order sent. Rules with the same ID keep the order sent.",
+          "status": "verified",
+          "claims": {
+            "sorted": {
+              "statement": "GET returned rules sent as `b`, `a2`, `a10`, `B`, `a10` in the order `B`, `a10`, `a10`, `a2`, `b`, with the two `a10` rules in the order sent.",
+              "tests": ["T3"]
+            }
+          }
+        },
+        {
+          "behaviour": "A locked object can't be overwritten or deleted. REST object writes fail with 10069, with status 409 for an upload and status 200 with `success: false` for a delete. S3 writes fail with 409 `ObjectLockedByBucketPolicy`, and an S3 batch delete reports it for each locked key. New keys under a locked prefix can still be written.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "A single-object S3 request blocked by a lock rule fails with 409 `ObjectLockedByBucketPolicy`, and `DeleteObjects` returns 200 with an error for each locked key.",
+              "provider": ["S2"],
+              "tests": ["T14"]
+            },
+            "rest": {
+              "statement": "The REST upload, delete and batch delete of a locked object failed with 10069 and the object was unchanged.",
+              "tests": ["T14"]
+            }
+          }
+        },
+        {
+          "behaviour": "Rules protect objects that already exist. An `Age` period counts from the object's upload, so an older object can already be free.",
+          "status": "verified",
+          "claims": {
+            "existing": {
+              "statement": "Bucket locks protect both existing and new objects.",
+              "provider": ["S2"],
+              "tests": ["T14", "T16"]
+            },
+            "fromUpload": {
+              "statement": "Under a 15 second rule, a delete of an object uploaded 20 seconds earlier succeeded at once, and a newer object was refused until it was old enough.",
+              "tests": ["T16"]
+            }
+          }
+        },
+        {
+          "behaviour": "Where rules overlap, the longest retention applies.",
+          "status": "verified",
+          "claims": {
+            "longest": {
+              "statement": "If multiple rules apply to an object, the longest retention takes precedence.",
+              "provider": ["S1"],
+              "tests": ["T17"]
+            }
+          }
+        },
+        {
+          "behaviour": "Removing or disabling a rule unlocks its objects at once.",
+          "status": "verified",
+          "claims": {
+            "unlocks": {
+              "statement": "A locked object was deleted after a DELETE of the rules, and another after its rule was disabled.",
+              "tests": ["T15", "T17"]
+            }
+          }
+        },
+        {
+          "behaviour": "A `prefixDelete` job isn't refused while lock rules exist. It deletes the unlocked objects, leaves the locked ones and completes, and its `isBucketClear` is true although locked objects remain.",
+          "status": "verified",
+          "claims": {
+            "refuses": {
+              "statement": "A bucket cannot be emptied while any bucket lock rules are configured. Remove all lock rules before emptying a bucket.",
+              "provider": ["S3"]
+            },
+            "partial": {
+              "statement": "With a rule over one prefix, a job over the whole bucket completed, deleted the unlocked object, kept the locked one and reported `isBucketClear` true.",
+              "tests": ["T18"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["refuses", "partial"],
+              "reason": "The documentation says a bucket with lock rules can't be emptied, but the job runs and empties what isn't locked."
+            }
+          ]
+        },
+        {
+          "behaviour": "Disabled rules, and rules whose prefix matches no object, don't stop a job from emptying the bucket.",
+          "status": "verified",
+          "claims": {
+            "emptied": {
+              "statement": "A job emptied a bucket with a disabled rule, and one with a rule for another prefix.",
+              "tests": ["T19"]
+            }
+          }
+        },
+        {
+          "behaviour": "Unknown properties of a rule, and `maxAgeSeconds` on an `Indefinite` condition, are dropped.",
+          "status": "verified",
+          "claims": {
+            "dropped": {
+              "statement": "GET returned the rule without them.",
+              "tests": ["T10"]
+            }
+          }
+        },
+        {
+          "behaviour": "A storage class migration job skips locked objects and counts them in `skippedObjects`.",
+          "status": "verified",
+          "claims": {
+            "skips": {
+              "statement": "A migration completed with one object migrated and the locked one skipped.",
+              "tests": ["T20"]
+            }
+          }
+        },
+        {
+          "behaviour": "Lock rules take precedence over lifecycle rules.",
+          "status": "unverified",
+          "testBlockedBy": "needs-long-wait",
+          "testBlockReason": "A lifecycle rule takes a day or more to delete an object."
+        },
+        {
+          "behaviour": "Protection starts when the rule update succeeds, and it also blocks the completion of multipart uploads that started earlier.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "Once a rule update succeeds, changes to protected objects are blocked, including overwrites, deletes, completing uploads that started earlier, and removal by lifecycle rules.",
+              "provider": ["S14"]
+            },
+            "observed": {
+              "statement": "Straight after the PUT, completing an earlier multipart upload over a protected object failed with 409 and left the object unchanged.",
+              "tests": ["T21"]
+            }
+          }
+        },
+        {
+          "behaviour": "A blocked multipart completion does not abort the upload, so it can be completed once the object is unlocked.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "On `CompleteMultipartUpload`, a lock refusal does not abort the upload or discard its uploaded parts.",
+              "provider": ["S15"]
+            },
+            "observed": {
+              "statement": "The same upload completed after the rules were deleted.",
+              "tests": ["T21"]
+            }
+          }
+        },
+        {
+          "behaviour": "A conditional write to a locked object fails with the lock error, not with 412 `PreconditionFailed`, except for source conditions of a copy from another object.",
+          "status": "verified",
+          "claims": {
+            "documented": {
+              "statement": "The lock check runs before conditions on the object being written, such as `If-None-Match` or `If-Match`.",
+              "provider": ["S16"]
+            },
+            "observed": {
+              "statement": "A PUT with `If-None-Match: *` on a locked object failed with 409 `ObjectLockedByBucketPolicy`.",
+              "tests": ["T21"]
+            },
+            "source": {
+              "statement": "When `CopyObject` copies to a different key, changes the storage class or uses SSE-C, conditions on the source object are checked before the lock and return 412. When an object is copied onto itself, the lock is checked first and the copy returns 409.",
+              "provider": ["S17"],
+              "tests": ["T22"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+      "clientFunction": "putBucketLock",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "rules",
+          "field": "rules"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.rules",
+          "type": "list<object>",
+          "text": "The ID and `enabled` value of each rule stored."
+        },
+        {
+          "path": "result.rules[].id",
+          "type": "string"
+        },
+        {
+          "path": "result.rules[].enabled",
+          "type": "boolean"
+        }
+      ],
+      "onOmittedFields": "removed",
+      "notes": [
+        {
+          "behaviour": "PUT answers with the `id` and `enabled` value of each rule, which the API model doesn't describe.",
+          "status": "verified",
+          "claims": {
+            "answer": {
+              "statement": "The PUT response listed each rule's `id` and `enabled`.",
+              "tests": ["T2"]
+            }
+          }
+        }
+      ],
+      "claims": {
+        "replaces": {
+          "statement": "PUT replaces the whole configuration. A `prefix` that a later PUT left out of a rule was removed.",
+          "provider": ["S6"],
+          "tests": ["T2"]
+        },
+        "permission": {
+          "statement": "Workers R2 Storage Write can edit bucket configuration.",
+          "provider": ["S13"]
+        }
+      },
+      "permission": "Workers R2 Storage Write"
+    },
+    {
+      "name": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+      "clientFunction": "getBucketLock",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.rules",
+          "field": "rules"
+        }
+      ],
+      "permission": "Workers R2 Storage Read or Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Read can view bucket configuration.",
+          "provider": ["S13"]
+        }
+      }
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+      "clientFunction": "deleteBucketLock",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "bucket_name",
+          "in": "path",
+          "field": "bucket_name"
+        },
+        {
+          "path": "cf-r2-jurisdiction",
+          "in": "header",
+          "field": "jurisdiction"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "object",
+          "text": "An empty object."
+        }
+      ],
+      "notFound": {
+        "succeeds": true,
+        "claims": {
+          "succeeds": {
+            "statement": "DELETE succeeded for a bucket with no rules.",
+            "tests": ["T1"]
+          }
+        }
+      },
+      "permission": "Workers R2 Storage Write",
+      "claims": {
+        "permission": {
+          "statement": "Workers R2 Storage Write can edit bucket configuration.",
+          "provider": ["S13"]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "claims": {
+          "replaces": {
+            "statement": "A PUT on a configured bucket replaced the configuration with the values sent.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "claims": {
+          "immediate": {
+            "statement": "A read straight after the PUT returned the new values.",
+            "tests": ["T2"]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "claims": {
+        "invalid": {
+          "statement": "A call with an invalid token failed this way with status 401.",
+          "tests": ["T23"]
+        }
+      }
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      "status": 400,
+      "missingFromApiModel": true,
+      "claims": {
+        "header": {
+          "statement": "A call without an `Authorization` header failed this way.",
+          "tests": ["T24"]
+        }
+      }
+    },
+    {
+      "code": "10006",
+      "kind": "not found",
+      "message": "The specified bucket does not exist.",
+      "status": 404,
+      "calls": [
+        "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+        "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
+        "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock"
+      ],
+      "claims": {
+        "response": {
+          "statement": "Calls for a bucket that doesn't exist, or that is in another jurisdiction, failed with this error.",
+          "tests": ["T5", "T6"]
+        }
+      }
+    },
+    {
+      "code": "10040",
+      "kind": "invalid input",
+      "message": "The JSON you provided was not well formed.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"],
+      "claims": {
+        "response": {
+          "statement": "PUT of a rule with missing or unaccepted values failed with this error.",
+          "tests": ["T7", "T8", "T4"]
+        }
+      }
+    },
+    {
+      "code": "10072",
+      "kind": "invalid input",
+      "message": "Invalid Bucket Lock Rule Configuration: {detail}",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"],
+      "claims": {
+        "response": {
+          "statement": "PUT of two rules with one prefix failed with this error and the detail `Unable to add bucket lock rule configuration`. PUT of an empty ID gave the detail `Rule IDs must not be empty.`",
+          "tests": ["T11"]
+        }
+      }
+    },
+    {
+      "code": "10068",
+      "kind": "quota",
+      "message": "The maximum number of bucket lock rules has been exceeded for this bucket.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock"],
+      "claims": {
+        "response": {
+          "statement": "PUT of 1001 rules failed with this error.",
+          "tests": ["T13"]
+        }
+      }
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Lock rules of one bucket",
+      "max": "1000",
+      "error": {
+        "code": "10068",
+        "kind": "quota"
+      },
+      "claims": {
+        "maximum": {
+          "statement": "A bucket lock configuration can include up to 1,000 rules.",
+          "provider": ["S1"],
+          "tests": ["T13"]
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/r2/buckets/bucket-locks/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Bucket lock rules: up to 1,000 rules and the longest retention",
+        "S2": "Notes: prefix, existing objects and S3 errors",
+        "S3": "Notes: a bucket cannot be emptied while lock rules are configured",
+        "S14": "Notes: protection after a rule update",
+        "S16": "Notes: lock check and conditional headers"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S5": "components.schemas.r2_bucket-lock-rule",
+        "S6": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock description",
+        "S7": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock, path parameter account_id",
+        "S8": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock, path parameter account_id",
+        "S9": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock, path parameter account_id",
+        "S10": "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock, path parameter bucket_name",
+        "S11": "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock, path parameter bucket_name",
+        "S12": "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock, path parameter bucket_name"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/fundamentals/api/reference/permissions/",
+      "basis": "specification",
+      "locations": {
+        "S13": "Account permissions: Workers R2 Storage Read and Write"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/api/s3/conditional-operations/",
+      "basis": "specification",
+      "locations": {
+        "S15": "Condition failures: bucket lock rules"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/api/error-codes/",
+      "basis": "specification",
+      "locations": {
+        "S17": "10069 ObjectLockedByBucketPolicy"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/r2/lock/rules.test.ts",
+      "name": "a new bucket reads an empty list, and DELETE succeeds",
+      "verifiedAt": "2026-12-24"
+    },
+    "T2": {
+      "path": "tests/cloudflare/r2/lock/rules.test.ts",
+      "name": "PUT replaces every rule and answers with their IDs",
+      "verifiedAt": "2026-12-24"
+    },
+    "T3": {
+      "path": "tests/cloudflare/r2/lock/rules.test.ts",
+      "name": "reads order rules by ID, and keep the sent order for one ID",
+      "verifiedAt": "2026-12-24"
+    },
+    "T4": {
+      "path": "tests/cloudflare/r2/lock/rules.test.ts",
+      "name": "an empty list and DELETE remove every rule, and an empty body is refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T5": {
+      "path": "tests/cloudflare/r2/lock/rules.test.ts",
+      "name": "the calls refuse a bucket that doesn't exist",
+      "verifiedAt": "2026-12-24"
+    },
+    "T6": {
+      "path": "tests/cloudflare/r2/lock/rules.test.ts",
+      "name": "the jurisdiction header addresses the bucket",
+      "verifiedAt": "2026-12-24"
+    },
+    "T7": {
+      "path": "tests/cloudflare/r2/lock/validation.test.ts",
+      "name": "a rule needs an ID, enabled and a condition, but no prefix",
+      "verifiedAt": "2026-12-25"
+    },
+    "T8": {
+      "path": "tests/cloudflare/r2/lock/validation.test.ts",
+      "name": "a condition needs a known type and its value",
+      "verifiedAt": "2026-12-25"
+    },
+    "T9": {
+      "path": "tests/cloudflare/r2/lock/validation.test.ts",
+      "name": "dates are stored as UTC timestamps, past ones included",
+      "verifiedAt": "2026-12-25"
+    },
+    "T10": {
+      "path": "tests/cloudflare/r2/lock/validation.test.ts",
+      "name": "properties that don't belong are dropped",
+      "verifiedAt": "2026-12-25"
+    },
+    "T11": {
+      "path": "tests/cloudflare/r2/lock/validation.test.ts",
+      "name": "an empty ID and two rules with one prefix are refused",
+      "verifiedAt": "2026-12-25"
+    },
+    "T12": {
+      "path": "tests/cloudflare/r2/lock/validation.test.ts",
+      "name": "rules with different prefixes can share an ID or overlap",
+      "verifiedAt": "2026-12-25"
+    },
+    "T13": {
+      "path": "tests/cloudflare/r2/lock/validation.test.ts",
+      "name": "a bucket holds 1000 rules, and 1001 are refused",
+      "verifiedAt": "2026-12-25"
+    },
+    "T14": {
+      "path": "tests/cloudflare/r2/lock/protection.test.ts",
+      "name": "REST and S3 writes to a locked object are refused",
+      "verifiedAt": "2026-12-24"
+    },
+    "T15": {
+      "path": "tests/cloudflare/r2/lock/protection.test.ts",
+      "name": "removing the rules or disabling them unlocks an object",
+      "verifiedAt": "2026-12-24"
+    },
+    "T16": {
+      "path": "tests/cloudflare/r2/lock/protection.test.ts",
+      "name": "an age rule counts from the upload, and covers older objects",
+      "verifiedAt": "2026-12-24"
+    },
+    "T17": {
+      "path": "tests/cloudflare/r2/lock/protection.test.ts",
+      "name": "the longest of overlapping rules applies",
+      "verifiedAt": "2026-12-24"
+    },
+    "T18": {
+      "path": "tests/cloudflare/r2/lock/jobs.test.ts",
+      "name": "emptying leaves locked objects and reports success",
+      "verifiedAt": "2026-12-25"
+    },
+    "T19": {
+      "path": "tests/cloudflare/r2/lock/jobs.test.ts",
+      "name": "disabled and unmatched rules don't stop emptying",
+      "verifiedAt": "2026-12-25"
+    },
+    "T20": {
+      "path": "tests/cloudflare/r2/lock/jobs.test.ts",
+      "name": "a storage class migration skips locked objects",
+      "verifiedAt": "2026-12-24"
+    },
+    "T21": {
+      "path": "tests/cloudflare/r2/lock/uploads.test.ts",
+      "name": "a lock blocks a conditional write and an earlier upload, which survives",
+      "verifiedAt": "2026-12-24"
+    },
+    "T22": {
+      "path": "tests/cloudflare/r2/lock/uploads.test.ts",
+      "name": "a copy checks its source conditions before the lock, except onto itself",
+      "verifiedAt": "2026-12-24"
+    },
+    "T23": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    },
+    "T24": {
+      "path": "tests/cloudflare/r2/auth.test.ts",
+      "name": "calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket",
+      "verifiedAt": "2026-12-25"
+    }
+  }
+}
