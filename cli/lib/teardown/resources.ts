@@ -32,7 +32,7 @@ export type Resource = {
   last?: boolean;
 };
 
-type Mapping = { path: string; field?: string; in?: string };
+type Mapping = { path: string; field?: string; in?: string; const?: unknown };
 type Call = {
   name: string;
   sends: Mapping[];
@@ -86,7 +86,10 @@ async function send(
   const parts: Record<string, Record<string, any>> = {};
   for (const mapping of call.sends) {
     // Some path parameters, such as a zone, have no field in the blueprint.
-    const value = fields[mapping.field ?? mapping.path] ?? extra[mapping.path];
+    const value =
+      mapping.const ??
+      fields[mapping.field ?? mapping.path] ??
+      extra[mapping.path];
     if (value === undefined) continue;
     const part = (parts[mapping.in ?? "body"] ??= {});
     if (mapping.path.startsWith("$[]")) parts.body = [value] as never;
@@ -103,7 +106,7 @@ const pluck = (value: any, path: string): any =>
     .reduce((current, key) => (key ? current?.[key] : current), value);
 
 /** Derives from a blueprint how to record and remove its resource. */
-function fromBlueprint(
+export function fromBlueprint(
   provider: string,
   service: string,
   blueprint: BlueprintJson & { id: string },
@@ -119,7 +122,16 @@ function fromBlueprint(
   // resource. The resources that need that have their own `remove`.
   const removers = named(steps("delete").at(-1)?.oneOfCalls ?? []);
   const reader = named(steps("read")[0]?.oneOfCalls ?? [])[0];
-  const { fields: identity } = blueprint.identity;
+  // A header, such as a jurisdiction, qualifies the resource and can be left
+  // out, so it never is the field that tells the resource from others.
+  const inHeader = new Set(
+    makers.flatMap(({ sends }) =>
+      sends.flatMap((m) => (m.in === "header" && m.field ? [m.field] : [])),
+    ),
+  );
+  const identity = [...blueprint.identity.fields].sort(
+    (a, b) => Number(inHeader.has(b)) - Number(inHeader.has(a)),
+  );
 
   const wanted = new Set([
     ...identity,

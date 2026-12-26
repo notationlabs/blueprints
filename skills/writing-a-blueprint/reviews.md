@@ -17,7 +17,7 @@ Give each reviewer the task, the [scoping skill](../scoping-a-blueprint/SKILL.md
 
 ## Implementation review
 
-If the user named the reviewers, use those. If Opus leads and no reviewers were specified, use a separate Opus session for implementation review and Astra Medium for final review.
+If the user named the reviewers, use those. If Opus leads and no reviewers were specified, use a separate Opus session for implementation review and Astra Medium for final review. If another model leads, use a new session of the same model for each review and skip the final review.
 
 Give the implementation reviewer the following.
 
@@ -35,7 +35,10 @@ Give the implementation reviewer the following.
 
 ## Open a reviewer in Rex
 
-Run the command for your chosen reviewer from the repository root. It opens an interactive pane beside the lead.
+1. Run the command for your chosen reviewer from the repository root. It opens an interactive pane beside the lead, in the same folder as the lead. The reviewer then has the lead's files, and doesn't need to be told to trust the folder.
+2. In `$prompt`, ask the reviewer to write its findings to `<provider>/<service>/scope/review-<name>.md`, and to write `Review complete` as the last line.
+3. Wait until the file has that line, then read it.
+4. To return corrections to the same reviewer, send them to its pane with `rex send`. Name a new findings file for each check.
 
 | Variable | Value |
 |---|---|
@@ -44,7 +47,7 @@ Run the command for your chosen reviewer from the repository root. It opens an i
 | `$model`, `$effort` | The requested model and reasoning level for Claude or Codex. Droid uses its configured default. |
 
 ```sh
-rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- claude --model "$model" --effort "$effort" "$prompt"
+rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- claude --model "$model" --effort "$effort" --permission-mode auto "$prompt"
 rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- codex -m "$model" -c "model_reasoning_effort=$effort" "$prompt"
 rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- droid "$prompt"
 ```

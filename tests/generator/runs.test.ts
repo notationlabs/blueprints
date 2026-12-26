@@ -209,10 +209,30 @@ test("reconciliation requires exact path, title and date and ignores unrelated s
         ? { ...t, ...change }
         : t,
     );
-    const result = reconcile(blueprints, changed, [service]);
+    const result = reconcile(blueprints, changed, [service], () => true);
     expect(result.missing).toHaveLength(1);
     expect(result.uncited).toHaveLength(1);
   }
+});
+
+test("a pass of a deleted test file doesn't count, also when a blueprint cites it", () => {
+  const service = "cloudflare/vectorize";
+  const blueprints = readBlueprints(service).map((f) => f.blueprint);
+  const citations = blueprints.flatMap((b) =>
+    listCitations(b).map((c) => c.test),
+  );
+  const cited = citations[0]!.path;
+  const deleted = { ...first, path: "tests/cloudflare/vectorize/tmp.test.ts" };
+  const result = reconcile(
+    blueprints,
+    [...citations, deleted],
+    [service],
+    (path) => path !== deleted.path && path !== cited,
+  );
+  expect(result.uncited).toEqual([]);
+  expect(result.missing.length).toBeGreaterThan(0);
+  expect(result.missing.every((key) => key.includes(cited))).toBe(true);
+  expect(result.relevant).not.toContain(deleted.path);
 });
 
 test("a replay that judged no file leaves the run as it was, and the account limits reuse", ({

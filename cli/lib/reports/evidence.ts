@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import type { Blueprint, Test } from "../../../schema/index.d.ts";
 import { walkObjects } from "../../utils/json.ts";
 import { claimGroups, listCitations } from "../queries/citations.ts";
@@ -37,10 +38,15 @@ export function evidenceSummary(bp: Blueprint) {
   };
 }
 
+/**
+ * Compares the citations of blueprints with the passes of a run. The run keeps
+ * the passes of a test file that was deleted since, which count for nothing.
+ */
 export function reconcile(
   blueprints: Blueprint[],
   passed: Test[],
   services: string[],
+  exists: (path: string) => boolean = fs.existsSync,
 ) {
   const key = (t: Test) => JSON.stringify([t.path, t.name, t.verifiedAt]);
   const expected = new Set(
@@ -48,8 +54,11 @@ export function reconcile(
   );
   const relevant = passed.filter(
     (t) =>
-      services.some((service) => t.path.startsWith("tests/" + service + "/")) ||
-      expected.has(key(t)),
+      exists(t.path) &&
+      (services.some((service) =>
+        t.path.startsWith("tests/" + service + "/"),
+      ) ||
+        expected.has(key(t))),
   );
   const actual = new Set(relevant.map(key));
   return {
